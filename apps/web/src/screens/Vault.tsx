@@ -1,9 +1,10 @@
 import { ApiError, type LoginData, emptyLogin, isLogin } from '@my-password/core';
-import { Lock, LogOut, Menu, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Preferences } from '../components/Preferences';
 import { Alert, Button, IconButton, cx } from '../components/ui';
 import { useT } from '../i18n';
+import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useSession } from '../session';
 import { CategoryManager } from '../vault/CategoryManager';
 import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
@@ -30,6 +31,7 @@ function Vault() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [genOpen, setGenOpen] = useState(false);
 
   const cats = useMemo(() => listCategories(items), [items]);
   const sites = useMemo(() => siteGroups(items), [items]);
@@ -129,6 +131,9 @@ function Vault() {
           <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
         </Button>
         <div className="ml-auto flex items-center">
+          <IconButton label={t.generator} onClick={() => setGenOpen(true)}>
+            <WandSparkles size={16} />
+          </IconButton>
           <IconButton label={syncing ? t.syncing : t.sync} onClick={() => void sync()} disabled={syncing}>
             <RefreshCw size={16} className={cx(syncing && 'animate-spin')} />
           </IconButton>
@@ -185,6 +190,7 @@ function Vault() {
             <ItemDetail
               mode={mode}
               categories={cats}
+              store={store}
               notice={notice && <Alert tone="info">{notice}</Alert>}
               onBack={() => {
                 setSelectedId(null);
@@ -205,6 +211,7 @@ function Vault() {
           )}
         </section>
       </div>
+      <GeneratorDialog open={genOpen} onOpenChange={setGenOpen} store={store} />
       <CategoryManager open={manageOpen} onOpenChange={setManageOpen} store={store} categories={cats} />
     </div>
   );

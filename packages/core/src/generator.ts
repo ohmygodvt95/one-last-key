@@ -140,3 +140,28 @@ export function estimateEntropyBits(o: GeneratorOptions): number {
   const size = p.upper.length + p.lower.length + p.digits.length + p.symbols.length;
   return size > 1 ? o.chars.length * Math.log2(size) : 0;
 }
+
+const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.floor(Number.isFinite(n) ? n : lo)));
+
+/** Adjusts options so that generate() always succeeds: bounds, at least one
+ * class, a usable symbol set, and minimums that fit in the length. */
+export function clampGeneratorOptions(o: GeneratorOptions): GeneratorOptions {
+  const c = { ...o.chars };
+  c.length = clampInt(c.length, LENGTH_MIN, LENGTH_MAX);
+  if (!c.upper && !c.lower && !c.digits && !c.symbols) c.lower = true;
+  if (!charPools({ ...c, symbols: true }).symbols) c.symbolSet = DEFAULT_SYMBOLS;
+  c.minDigits = clampInt(c.minDigits, 0, LENGTH_MAX);
+  c.minSymbols = clampInt(c.minSymbols, 0, LENGTH_MAX);
+  const letters = (c.upper ? 1 : 0) + (c.lower ? 1 : 0);
+  const budget = c.length - letters;
+  const need = () => (c.digits ? Math.max(1, c.minDigits) : 0) + (c.symbols ? Math.max(1, c.minSymbols) : 0);
+  // Shrink the larger minimum first until everything fits.
+  while (need() > budget) {
+    if (c.symbols && c.minSymbols >= c.minDigits && c.minSymbols > 0) c.minSymbols--;
+    else if (c.digits && c.minDigits > 0) c.minDigits--;
+    else if (c.symbols && c.minSymbols > 0) c.minSymbols--;
+    else break;
+  }
+  const w = { ...o.words, words: clampInt(o.words.words, WORDS_MIN, WORDS_MAX) };
+  return { mode: o.mode === 'words' ? 'words' : 'chars', chars: c, words: w };
+}

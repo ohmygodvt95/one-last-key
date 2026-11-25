@@ -5,5 +5,5 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { port: 5173, strictPort: true },
-  test: { environment: 'jsdom', testTimeout: 30000 },
+  test: { environment: 'jsdom', testTimeout: 30000, setupFiles: ['src/test-setup.ts'] },
 });

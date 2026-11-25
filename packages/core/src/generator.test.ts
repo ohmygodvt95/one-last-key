@@ -3,6 +3,7 @@ import {
   DEFAULT_GENERATOR,
   EFF_WORDS,
   GeneratorError,
+  clampGeneratorOptions,
   estimateEntropyBits,
   generate,
   generatePassphrase,
@@ -117,6 +118,26 @@ describe('generator', () => {
   it('generate dispatches on mode', () => {
     expect(generate({ ...DEFAULT_GENERATOR, mode: 'words' }).split('-')).toHaveLength(5);
     expect(generate(DEFAULT_GENERATOR)).toHaveLength(20);
+  });
+
+  it('clampGeneratorOptions makes any options generatable', () => {
+    const c = (over: Partial<typeof DEFAULT_GENERATOR.chars>) => clampGeneratorOptions({ ...DEFAULT_GENERATOR, chars: chars(over) }).chars;
+    expect(c({ length: 3 }).length).toBe(8);
+    expect(c({ length: 500 }).length).toBe(128);
+    expect(c({ length: 12.7 }).length).toBe(12);
+    expect(c({ upper: false, lower: false, digits: false, symbols: false })).toMatchObject({ lower: true });
+    // 1 upper + 1 lower leave 6 for digits+symbols at length 8.
+    const m = c({ length: 8, minDigits: 10, minSymbols: 10 });
+    expect(m.minDigits + m.minSymbols).toBe(6);
+    expect(() => generatePassword(m)).not.toThrow();
+    expect(c({ minDigits: -3 }).minDigits).toBe(0);
+    expect(c({ symbolSet: '' }).symbolSet).toBe(DEFAULT_GENERATOR.chars.symbolSet);
+    const w = (n: number) => clampGeneratorOptions({ ...DEFAULT_GENERATOR, words: words({ words: n }) }).words.words;
+    expect([w(1), w(99)]).toEqual([3, 10]);
+    for (let i = 0; i < 200; i++) {
+      const random = { length: randomInt(200), upper: !!randomInt(2), lower: !!randomInt(2), digits: !!randomInt(2), symbols: !!randomInt(2), minDigits: randomInt(150), minSymbols: randomInt(150) };
+      expect(() => generatePassword(c(random))).not.toThrow();
+    }
   });
 
   it('entropy estimate', () => {

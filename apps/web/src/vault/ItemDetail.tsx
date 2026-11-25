@@ -1,8 +1,9 @@
-import { ApiError, type LoginData, registrableDomain } from '@my-password/core';
-import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, Pencil, Plus, RotateCcw, Star, Trash2, X } from 'lucide-react';
+import { ApiError, type LoginData, type VaultStore, registrableDomain } from '@my-password/core';
+import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, Pencil, Plus, RotateCcw, Star, Trash2, WandSparkles, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Alert, Button, Field, IconButton, Input, PasswordInput, cx, inputClass } from '../components/ui';
 import { copySecret } from '../clipboard';
+import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useT } from '../i18n';
 import { Avatar } from './ItemList';
 import type { LoginItem } from './filters';
@@ -124,11 +125,13 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
   );
 }
 
-function EditItem({ initial, categories, onSave, onCancel }: { initial: LoginData; categories: Category[]; onSave: (d: LoginData) => Promise<void>; onCancel: () => void }) {
+function EditItem({ initial, categories, store, onSave, onCancel }: { initial: LoginData; categories: Category[]; store: VaultStore; onSave: (d: LoginData) => Promise<void>; onCancel: () => void }) {
   const t = useT();
   const [d, setD] = useState<LoginData>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [genOpen, setGenOpen] = useState(false);
+  const [pwKey, setPwKey] = useState(0);
   const set = <K extends keyof LoginData>(k: K, v: LoginData[K]) => setD((x) => ({ ...x, [k]: v }));
 
   async function submit(e: FormEvent) {
@@ -183,8 +186,26 @@ function EditItem({ initial, categories, onSave, onCancel }: { initial: LoginDat
         {(id) => <Input id={id} autoComplete="off" spellCheck={false} value={d.username} onChange={(e) => set('username', e.target.value)} />}
       </Field>
       <Field label={t.password}>
-        {(id) => <PasswordInput id={id} autoComplete="new-password" value={d.password} onChange={(e) => set('password', e.target.value)} showLabel={t.show} hideLabel={t.hide} />}
+        {(id) => (
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <PasswordInput key={pwKey} id={id} autoComplete="new-password" value={d.password} onChange={(e) => set('password', e.target.value)} showLabel={t.show} hideLabel={t.hide} />
+            </div>
+            <Button type="button" variant="secondary" onClick={() => setGenOpen(true)} aria-label={t.generator} title={t.generator} className="px-3">
+              <WandSparkles size={16} />
+            </Button>
+          </div>
+        )}
       </Field>
+      <GeneratorDialog
+        open={genOpen}
+        onOpenChange={setGenOpen}
+        store={store}
+        onUse={(pw) => {
+          set('password', pw);
+          setPwKey((k) => k + 1);
+        }}
+      />
       <Field label={t.category}>
         {(id) => (
           <select id={id} className={inputClass} value={d.categoryId ?? ''} onChange={(e) => set('categoryId', e.target.value || null)}>
@@ -218,6 +239,7 @@ export type DetailMode = { kind: 'view'; item: LoginItem } | { kind: 'edit'; ite
 export function ItemDetail(props: {
   mode: DetailMode;
   categories: Category[];
+  store: VaultStore;
   notice: ReactNode;
   onBack: () => void;
   onEdit: () => void;
@@ -250,6 +272,7 @@ export function ItemDetail(props: {
           key={mode.item?.id ?? 'new'}
           initial={mode.draft}
           categories={props.categories}
+          store={props.store}
           onSave={(d) => props.onSave(mode.item?.id ?? null, d)}
           onCancel={props.onCancel}
         />
