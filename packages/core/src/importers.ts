@@ -8,6 +8,9 @@ export type ImportedLogin = {
   notes: string;
   favorite: boolean;
   categoryName: string | null;
+  /** Full URL list with match types (own exports only); otherwise `url` is used. */
+  urls?: { url: string; match: 'domain' | 'host' }[];
+  passwordUpdatedAt?: string | null;
 };
 
 export type ImportSource = 'lastpass' | 'chrome' | 'my-password';

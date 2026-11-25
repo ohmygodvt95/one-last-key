@@ -8,3 +8,4 @@ export * from './domain';
 export * from './generator';
 export * from './csv';
 export * from './importers';
+export * from './exporter';
