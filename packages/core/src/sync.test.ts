@@ -66,6 +66,19 @@ describe('VaultStore', () => {
     expect(b.items().map((i) => (i.data as LoginData).name).sort()).toEqual(['first', 'from-a', 'from-b']);
   });
 
+  it('save with the revision captured at edit start detects changes synced meanwhile', async () => {
+    const { a, b } = pair();
+    const x = await a.save(null, login('Mail', 'v1'));
+    await b.sync();
+    const baseAtEditStart = b.get(x.id)!.revision;
+    await a.save(x.id, login('Mail', 'from-a'));
+    await b.sync(); // periodic sync while B's form is open
+    const result = await b.save(x.id, login('Mail', 'from-b'), baseAtEditStart);
+    expect(result.id).not.toBe(x.id);
+    expect((b.get(x.id)!.data as LoginData).password).toBe('from-a');
+    expect((result.data as LoginData).password).toBe('from-b');
+  });
+
   it('conflict creates copy', async () => {
     const { a, b } = pair();
     const x = await a.save(null, login('Mail', 'v1'));

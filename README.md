@@ -64,6 +64,12 @@ docker compose -f deploy/compose.dev.yaml down -v
 cd backend && go test ./...
 ```
 
+Chạy lại test API trên MySQL của stack dev (bảng của app sẽ bị xóa sạch):
+
+```bash
+cd backend && TEST_MYSQL_DSN='vault:vault@tcp(127.0.0.1:3306)/vault?charset=utf8mb4&parseTime=True&loc=UTC' go test ./internal/api/
+```
+
 ```bash
 pnpm install && pnpm test
 ```

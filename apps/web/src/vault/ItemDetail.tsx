@@ -222,7 +222,7 @@ export function ItemDetail(props: {
   onBack: () => void;
   onEdit: () => void;
   onCancel: () => void;
-  onSave: (id: string | null, d: LoginData) => Promise<void>;
+  onSave: (id: string | null, d: LoginData, baseRevision?: number) => Promise<void>;
   onTrash: (id: string) => void;
   onRestore: (id: string) => void;
   onPurge: (id: string) => void;
@@ -243,7 +243,7 @@ export function ItemDetail(props: {
           onTrash={() => props.onTrash(mode.item.id)}
           onRestore={() => props.onRestore(mode.item.id)}
           onPurge={() => props.onPurge(mode.item.id)}
-          onToggleFavorite={() => void props.onSave(mode.item.id, { ...mode.item.data, favorite: !mode.item.data.favorite })}
+          onToggleFavorite={() => void props.onSave(mode.item.id, { ...mode.item.data, favorite: !mode.item.data.favorite }, mode.item.revision)}
         />
       ) : (
         <EditItem

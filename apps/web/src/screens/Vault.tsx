@@ -21,11 +21,11 @@ function Vault() {
   const t = useT();
   const s = useSession();
   const store = s.store!;
-  const { items, errors, sync, syncing, syncError } = useVault(store);
+  const { items, errors, sync, syncing, syncError } = useVault(store, s.expire);
   const [filter, setFilter] = useState<Filter>({ type: 'all' });
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ id: string | null; draft: LoginData } | null>(null);
+  const [editing, setEditing] = useState<{ id: string | null; draft: LoginData; baseRevision: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
@@ -64,6 +64,7 @@ function Vault() {
     try {
       await fn();
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return s.expire();
       setActionError(e instanceof ApiError ? `${e.code}` : e instanceof Error ? e.message : String(e));
     }
   };
@@ -74,11 +75,17 @@ function Vault() {
     if (filter.type === 'favorites') draft.favorite = true;
     setNotice(null);
     setSelectedId(null);
-    setEditing({ id: null, draft });
+    setEditing({ id: null, draft, baseRevision: 0 });
   }
 
-  async function save(id: string | null, d: LoginData) {
-    const saved = await store.save(id, d);
+  async function save(id: string | null, d: LoginData, baseRevision?: number) {
+    let saved;
+    try {
+      saved = await store.save(id, d, baseRevision);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return s.expire();
+      throw e;
+    }
     if (id && saved.id !== id) setNotice(t.conflictSaved);
     else setNotice(null);
     setSelectedId(saved.id);
@@ -183,9 +190,9 @@ function Vault() {
                 setSelectedId(null);
                 setEditing(null);
               }}
-              onEdit={() => selected && setEditing({ id: selected.id, draft: selected.data })}
+              onEdit={() => selected && setEditing({ id: selected.id, draft: selected.data, baseRevision: selected.revision })}
               onCancel={() => setEditing(null)}
-              onSave={save}
+              onSave={(id, d, base) => save(id, d, base ?? (editing && editing.id === id ? editing.baseRevision : undefined))}
               onTrash={(id) => void act(() => store.remove(id))}
               onRestore={(id) => void act(() => store.restore(id))}
               onPurge={(id) => void act(async () => {

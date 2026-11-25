@@ -25,6 +25,15 @@ describe('ApiClient', () => {
     expect(srv.calls).toBe(2);
   });
 
+  it('token failure becomes ApiError 401 session_expired', async () => {
+    const srv = new FakeServer();
+    const api = new ApiClient('http://api.test', async () => {
+      throw new Error('Refresh token expired');
+    }, srv.fetch);
+    await expect(api.getAccount()).rejects.toMatchObject({ status: 401, code: 'session_expired' });
+    expect(srv.calls).toBe(0);
+  });
+
   it('maps error body to ApiError code', async () => {
     const srv = new FakeServer();
     const api = new ApiClient('http://api.test/', async () => 'tok', srv.fetch);

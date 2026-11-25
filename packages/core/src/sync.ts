@@ -68,11 +68,13 @@ export class VaultStore {
     return this.get(id)!;
   }
 
-  /** Creates (id null) or updates an item. On a conflict the server copy wins
-   * and the local edit is saved as a new "(bản xung đột)" item, which is returned. */
-  async save(id: string | null, data: ItemData): Promise<VaultItem> {
+  /** Creates (id null) or updates an item. Pass the revision the edit started
+   * from as baseRevision; otherwise the currently cached one is used. On a
+   * conflict the server copy wins and the local edit is saved as a new
+   * "(bản xung đột)" item, which is returned. */
+  async save(id: string | null, data: ItemData, baseRevision?: number): Promise<VaultItem> {
     const itemId = id ?? crypto.randomUUID();
-    const base = id ? (this.entries.get(id)?.revision ?? 0) : 0;
+    const base = id ? (baseRevision ?? this.entries.get(id)?.revision ?? 0) : 0;
     try {
       const saved = await this.put(itemId, data, base);
       this.emit();

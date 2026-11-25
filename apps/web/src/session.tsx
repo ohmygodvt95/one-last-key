@@ -42,6 +42,8 @@ export type Session = {
   signOut(): Promise<void>;
   /** Marks user activity (resets the auto-lock timer). */
   touch(): void;
+  /** The identity session is gone: drop the vault and show sign-in. */
+  expire(): void;
   retry(): void;
 };
 
@@ -95,13 +97,32 @@ export function SessionProvider(props: {
   }, [auth, api, classify, attempt]);
 
   const openStore = useCallback(
-    async (acct: Account, vaultKey: Uint8Array) => {
+    async (acct: Account, vaultKey: Uint8Array, { sync = true } = {}) => {
       const s = new VaultStore(api, acct.id, vaultKey);
-      await s.sync();
+      if (sync) await s.sync();
       setStore(s);
       return s;
     },
     [api],
+  );
+
+  const expire = useCallback(() => {
+    setStore(null);
+    setAccount(null);
+    setState('signedOut');
+  }, []);
+
+  /** Runs fn; an auth failure (session gone) signs out before rethrowing. */
+  const guard = useCallback(
+    async <T,>(fn: () => Promise<T>): Promise<T> => {
+      try {
+        return await fn();
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) expire();
+        throw e;
+      }
+    },
+    [expire],
   );
 
   const lock = useCallback(() => {
@@ -137,32 +158,44 @@ export function SessionProvider(props: {
       store,
       error,
       login: () => auth.login(),
-      async setup(password) {
-        if (!account) throw new Error('no account');
-        const { setup, vaultKey, recoveryKey } = await createVault(account.id, password, kdf);
-        const acct = await api.setup(setup);
-        setAccount(acct);
-        await openStore(acct, vaultKey);
-        setState('showRecovery');
-        return recoveryKey;
-      },
+      setup: (password) =>
+        guard(async () => {
+          if (!account) throw new Error('no account');
+          const { setup, vaultKey, recoveryKey } = await createVault(account.id, password, kdf);
+          let acct: Account;
+          try {
+            acct = await api.setup(setup);
+          } catch (e) {
+            // A previous attempt committed but its response was lost: go to unlock.
+            if (e instanceof ApiError && e.code === 'already_initialized') classify(await api.getAccount());
+            throw e;
+          }
+          setAccount(acct);
+          // A new vault is empty: no sync needed, so nothing can fail between
+          // committing the setup and showing the recovery key.
+          await openStore(acct, vaultKey, { sync: false });
+          setState('showRecovery');
+          return recoveryKey;
+        }),
       confirmRecovery: () => setState('unlocked'),
-      async unlock(password) {
-        // Re-read the account: the master password may have changed elsewhere.
-        const acct = await api.getAccount();
-        setAccount(acct);
-        const vaultKey = await unlockVault(acct, password);
-        await openStore(acct, vaultKey);
-        setState('unlocked');
-      },
-      async recover(recoveryKey, newPassword) {
-        const current = await api.getAccount();
-        const { vaultKey, request } = await recoverVault(current, recoveryKey, newPassword, kdf);
-        const acct = await api.changeKeys(request);
-        setAccount(acct);
-        await openStore(acct, vaultKey);
-        setState('unlocked');
-      },
+      unlock: (password) =>
+        guard(async () => {
+          // Re-read the account: the master password may have changed elsewhere.
+          const acct = await api.getAccount();
+          setAccount(acct);
+          const vaultKey = await unlockVault(acct, password);
+          await openStore(acct, vaultKey);
+          setState('unlocked');
+        }),
+      recover: (recoveryKey, newPassword) =>
+        guard(async () => {
+          const current = await api.getAccount();
+          const { vaultKey, request } = await recoverVault(current, recoveryKey, newPassword, kdf);
+          const acct = await api.changeKeys(request);
+          setAccount(acct);
+          await openStore(acct, vaultKey);
+          setState('unlocked');
+        }),
       lock,
       async signOut() {
         setStore(null);
@@ -171,12 +204,13 @@ export function SessionProvider(props: {
         setState('signedOut');
       },
       touch,
+      expire,
       retry: () => {
         setState('loading');
         setAttempt((n) => n + 1);
       },
     }),
-    [state, account, store, error, auth, api, kdf, openStore, lock, touch],
+    [state, account, store, error, auth, api, kdf, openStore, lock, touch, expire, guard, classify],
   );
 
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;

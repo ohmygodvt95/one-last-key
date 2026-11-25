@@ -1,10 +1,10 @@
-import type { VaultItem, VaultStore } from '@my-password/core';
+import { ApiError, type VaultItem, type VaultStore } from '@my-password/core';
 import { useEffect, useMemo, useState } from 'react';
 
 export const SYNC_INTERVAL_MS = 5 * 60_000;
 
 /** Re-renders on store changes and syncs periodically while mounted. */
-export function useVault(store: VaultStore) {
+export function useVault(store: VaultStore, onExpired: () => void) {
   const [version, setVersion] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -18,12 +18,13 @@ export function useVault(store: VaultStore) {
         await store.sync();
         setSyncError(null);
       } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return onExpired();
         setSyncError(e instanceof Error ? e.message : String(e));
       } finally {
         setSyncing(false);
       }
     },
-    [store],
+    [store, onExpired],
   );
 
   useEffect(() => {

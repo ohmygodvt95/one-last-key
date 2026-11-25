@@ -42,9 +42,18 @@ export class ApiClient {
     }
   }
 
+  private async token(forceRefresh?: boolean): Promise<string> {
+    try {
+      return await this.getToken(forceRefresh ? { forceRefresh } : undefined);
+    } catch (e) {
+      // The identity session is gone (refresh token expired, signed out elsewhere).
+      throw new ApiError(401, 'session_expired', e);
+    }
+  }
+
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    let res = await this.send(method, path, body, await this.getToken());
-    if (res.status === 401) res = await this.send(method, path, body, await this.getToken({ forceRefresh: true }));
+    let res = await this.send(method, path, body, await this.token());
+    if (res.status === 401) res = await this.send(method, path, body, await this.token(true));
     const text = await res.text();
     let parsed: unknown = undefined;
     try {

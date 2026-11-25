@@ -7,7 +7,7 @@ import { type AuthLike, SessionProvider, useSession } from './session';
 
 const FAST = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
 
-function harness(opts: { signedIn?: boolean; srv?: FakeServer; forbid?: boolean; idleMs?: number } = {}) {
+function harness(opts: { signedIn?: boolean; srv?: FakeServer; forbid?: boolean; idleMs?: number; failSync?: boolean; tokenDead?: () => boolean } = {}) {
   const srv = opts.srv ?? new FakeServer();
   let signedIn = opts.signedIn ?? true;
   const auth: AuthLike = {
@@ -16,11 +16,19 @@ function harness(opts: { signedIn?: boolean; srv?: FakeServer; forbid?: boolean;
     logout: vi.fn(async () => {
       signedIn = false;
     }),
-    getToken: async () => 'tok',
+    getToken: async () => {
+      if (opts.tokenDead?.()) throw new Error('Refresh token expired');
+      return 'tok';
+    },
   };
   const fetchImpl: typeof fetch = opts.forbid
     ? async () => new Response(JSON.stringify({ error: 'email_not_allowed' }), { status: 403 })
-    : srv.fetch;
+    : opts.failSync
+      ? async (input, init) => {
+          if (String(input).includes('/sync')) throw new TypeError('fetch failed');
+          return srv.fetch(input, init);
+        }
+      : srv.fetch;
   const api = new ApiClient('http://api.test', auth.getToken, fetchImpl);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SessionProvider auth={auth} api={api} kdf={FAST} idleMs={opts.idleMs}>
@@ -107,6 +115,47 @@ describe('session', () => {
       await third.result.current.unlock('brand new pass 2');
     });
     expect(third.result.current.state).toBe('unlocked');
+  });
+
+  it('setup still shows the recovery key when the first sync fails', async () => {
+    const { result } = harness({ failSync: true });
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    let key = '';
+    await act(async () => {
+      key = await result.current.setup('correct horse 1');
+    });
+    expect(key).toMatch(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
+    expect(result.current.state).toBe('showRecovery');
+  });
+
+  it('expired identity session on unlock → signedOut', async () => {
+    let dead = false;
+    const srv = new FakeServer();
+    const first = harness({ srv });
+    await waitFor(() => expect(first.result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await first.result.current.setup('correct horse 1');
+    });
+    first.unmount();
+    const { result } = harness({ srv, tokenDead: () => dead });
+    await waitFor(() => expect(result.current.state).toBe('locked'));
+    dead = true;
+    await act(async () => {
+      await result.current.unlock('correct horse 1').catch(() => {});
+    });
+    expect(result.current.state).toBe('signedOut');
+  });
+
+  it('expire() from the vault drops the store and signs out', async () => {
+    const { result } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await result.current.setup('correct horse 1');
+    });
+    act(() => result.current.confirmRecovery());
+    act(() => result.current.expire());
+    expect(result.current.state).toBe('signedOut');
+    expect(result.current.store).toBeNull();
   });
 
   it('auto-lock after 15 minutes idle', async () => {
