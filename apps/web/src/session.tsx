@@ -1,0 +1,189 @@
+import {
+  type Account,
+  ApiError,
+  type ApiClient,
+  type KdfParams,
+  VaultStore,
+  createVault,
+  recoverVault,
+  unlockVault,
+} from '@my-password/core';
+import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+
+export type AuthLike = {
+  /** Restores an existing OIDC session (silently); null when signed out. */
+  restore(): Promise<{ email: string } | null>;
+  login(): Promise<void>;
+  logout(): Promise<void>;
+  getToken(opts?: { forceRefresh?: boolean }): Promise<string>;
+};
+
+export type SessionState =
+  | 'loading'
+  | 'error'
+  | 'signedOut'
+  | 'notAllowed'
+  | 'needsSetup'
+  | 'showRecovery'
+  | 'locked'
+  | 'unlocked';
+
+export type Session = {
+  state: SessionState;
+  account: Account | null;
+  store: VaultStore | null;
+  error: string | null;
+  login(): Promise<void>;
+  setup(password: string): Promise<string>;
+  confirmRecovery(): void;
+  unlock(password: string): Promise<void>;
+  recover(recoveryKey: string, newPassword: string): Promise<void>;
+  lock(): void;
+  signOut(): Promise<void>;
+  /** Marks user activity (resets the auto-lock timer). */
+  touch(): void;
+  retry(): void;
+};
+
+export const DEFAULT_IDLE_MS = 15 * 60_000;
+
+const Ctx = createContext<Session | null>(null);
+
+type KdfOverrides = Partial<Omit<KdfParams, 'salt'>>;
+
+export function SessionProvider(props: {
+  auth: AuthLike;
+  api: ApiClient;
+  kdf?: KdfOverrides;
+  idleMs?: number;
+  children: ReactNode;
+}) {
+  const { auth, api, kdf } = props;
+  const idleMs = props.idleMs ?? DEFAULT_IDLE_MS;
+  const [state, setState] = useState<SessionState>('loading');
+  const [account, setAccount] = useState<Account | null>(null);
+  const [store, setStore] = useState<VaultStore | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const classify = useCallback((acct: Account) => {
+    setAccount(acct);
+    setState(acct.initialized ? 'locked' : 'needsSetup');
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const user = await auth.restore();
+        if (cancelled) return;
+        if (!user) return setState('signedOut');
+        const acct = await api.getAccount();
+        if (!cancelled) classify(acct);
+      } catch (e) {
+        if (cancelled) return;
+        if (e instanceof ApiError && e.code === 'email_not_allowed') return setState('notAllowed');
+        if (e instanceof ApiError && e.status === 401) return setState('signedOut');
+        setError(e instanceof Error ? e.message : String(e));
+        setState('error');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth, api, classify, attempt]);
+
+  const openStore = useCallback(
+    async (acct: Account, vaultKey: Uint8Array) => {
+      const s = new VaultStore(api, acct.id, vaultKey);
+      await s.sync();
+      setStore(s);
+      return s;
+    },
+    [api],
+  );
+
+  const lock = useCallback(() => {
+    setStore(null);
+    setState((s) => (s === 'unlocked' || s === 'showRecovery' ? 'locked' : s));
+  }, []);
+
+  const touch = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(lock, idleMs);
+  }, [idleMs, lock]);
+
+  useEffect(() => {
+    if (state !== 'unlocked') {
+      if (timer.current) clearTimeout(timer.current);
+      return;
+    }
+    touch();
+    const onActivity = () => touch();
+    window.addEventListener('pointerdown', onActivity);
+    window.addEventListener('keydown', onActivity);
+    return () => {
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [state, touch]);
+
+  const value = useMemo<Session>(
+    () => ({
+      state,
+      account,
+      store,
+      error,
+      login: () => auth.login(),
+      async setup(password) {
+        if (!account) throw new Error('no account');
+        const { setup, vaultKey, recoveryKey } = await createVault(account.id, password, kdf);
+        const acct = await api.setup(setup);
+        setAccount(acct);
+        await openStore(acct, vaultKey);
+        setState('showRecovery');
+        return recoveryKey;
+      },
+      confirmRecovery: () => setState('unlocked'),
+      async unlock(password) {
+        // Re-read the account: the master password may have changed elsewhere.
+        const acct = await api.getAccount();
+        setAccount(acct);
+        const vaultKey = await unlockVault(acct, password);
+        await openStore(acct, vaultKey);
+        setState('unlocked');
+      },
+      async recover(recoveryKey, newPassword) {
+        const current = await api.getAccount();
+        const { vaultKey, request } = await recoverVault(current, recoveryKey, newPassword, kdf);
+        const acct = await api.changeKeys(request);
+        setAccount(acct);
+        await openStore(acct, vaultKey);
+        setState('unlocked');
+      },
+      lock,
+      async signOut() {
+        setStore(null);
+        setAccount(null);
+        await auth.logout();
+        setState('signedOut');
+      },
+      touch,
+      retry: () => {
+        setState('loading');
+        setAttempt((n) => n + 1);
+      },
+    }),
+    [state, account, store, error, auth, api, kdf, openStore, lock, touch],
+  );
+
+  return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>;
+}
+
+export function useSession(): Session {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSession outside SessionProvider');
+  return s;
+}

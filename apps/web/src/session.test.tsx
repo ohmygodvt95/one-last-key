@@ -1,0 +1,139 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { ApiClient, WrongPasswordError } from '@my-password/core';
+import { FakeServer } from '@my-password/core/testing';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type AuthLike, SessionProvider, useSession } from './session';
+
+const FAST = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
+
+function harness(opts: { signedIn?: boolean; srv?: FakeServer; forbid?: boolean; idleMs?: number } = {}) {
+  const srv = opts.srv ?? new FakeServer();
+  let signedIn = opts.signedIn ?? true;
+  const auth: AuthLike = {
+    restore: async () => (signedIn ? { email: 'tok@x.com' } : null),
+    login: vi.fn(async () => {}),
+    logout: vi.fn(async () => {
+      signedIn = false;
+    }),
+    getToken: async () => 'tok',
+  };
+  const fetchImpl: typeof fetch = opts.forbid
+    ? async () => new Response(JSON.stringify({ error: 'email_not_allowed' }), { status: 403 })
+    : srv.fetch;
+  const api = new ApiClient('http://api.test', auth.getToken, fetchImpl);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <SessionProvider auth={auth} api={api} kdf={FAST} idleMs={opts.idleMs}>
+      {children}
+    </SessionProvider>
+  );
+  return { srv, auth, ...renderHook(() => useSession(), { wrapper }) };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('session', () => {
+  it('signedOut when there is no OIDC session', async () => {
+    const { result } = harness({ signedIn: false });
+    await waitFor(() => expect(result.current.state).toBe('signedOut'));
+  });
+
+  it('state needsSetup when account not initialized', async () => {
+    const { result } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+  });
+
+  it('403 email_not_allowed → notAllowed', async () => {
+    const { result } = harness({ forbid: true });
+    await waitFor(() => expect(result.current.state).toBe('notAllowed'));
+  });
+
+  it('setup shows recovery key then unlocked', async () => {
+    const { result } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    let key = '';
+    await act(async () => {
+      key = await result.current.setup('correct horse 1');
+    });
+    expect(key).toMatch(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
+    expect(result.current.state).toBe('showRecovery');
+    act(() => result.current.confirmRecovery());
+    expect(result.current.state).toBe('unlocked');
+    expect(result.current.store).not.toBeNull();
+  });
+
+  it('unlock wrong password shows error and stays locked', async () => {
+    const srv = new FakeServer();
+    const first = harness({ srv });
+    await waitFor(() => expect(first.result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await first.result.current.setup('correct horse 1');
+    });
+    first.unmount();
+
+    const { result } = harness({ srv });
+    await waitFor(() => expect(result.current.state).toBe('locked'));
+    await act(async () => {
+      await expect(result.current.unlock('wrong')).rejects.toBeInstanceOf(WrongPasswordError);
+    });
+    expect(result.current.state).toBe('locked');
+    await act(async () => {
+      await result.current.unlock('correct horse 1');
+    });
+    expect(result.current.state).toBe('unlocked');
+  });
+
+  it('recover with recovery key sets new password', async () => {
+    const srv = new FakeServer();
+    const first = harness({ srv });
+    await waitFor(() => expect(first.result.current.state).toBe('needsSetup'));
+    let key = '';
+    await act(async () => {
+      key = await first.result.current.setup('correct horse 1');
+    });
+    first.unmount();
+
+    const second = harness({ srv });
+    await waitFor(() => expect(second.result.current.state).toBe('locked'));
+    await act(async () => {
+      await second.result.current.recover(key, 'brand new pass 2');
+    });
+    expect(second.result.current.state).toBe('unlocked');
+    second.unmount();
+
+    const third = harness({ srv });
+    await waitFor(() => expect(third.result.current.state).toBe('locked'));
+    await act(async () => {
+      await third.result.current.unlock('brand new pass 2');
+    });
+    expect(third.result.current.state).toBe('unlocked');
+  });
+
+  it('auto-lock after 15 minutes idle', async () => {
+    const { result } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await result.current.setup('correct horse 1');
+    });
+    act(() => result.current.confirmRecovery());
+    vi.useFakeTimers();
+    act(() => result.current.touch());
+    act(() => vi.advanceTimersByTime(14 * 60_000));
+    window.dispatchEvent(new KeyboardEvent('keydown'));
+    act(() => vi.advanceTimersByTime(14 * 60_000));
+    expect(result.current.state).toBe('unlocked');
+    act(() => vi.advanceTimersByTime(60_001));
+    expect(result.current.state).toBe('locked');
+    expect(result.current.store).toBeNull();
+  });
+
+  it('signOut clears session', async () => {
+    const { result, auth } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await result.current.signOut();
+    });
+    expect(auth.logout).toHaveBeenCalled();
+    expect(result.current.state).toBe('signedOut');
+  });
+});
