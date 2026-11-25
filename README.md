@@ -1,0 +1,83 @@
+# My Password
+
+Trình quản lý mật khẩu tự host, zero-knowledge: dữ liệu được mã hóa trong trình duyệt bằng master password; server chỉ lưu bản mã.
+
+- Thiết kế: [`docs/superpowers/specs/2026-11-25-password-manager-design.md`](docs/superpowers/specs/2026-11-25-password-manager-design.md)
+- Kế hoạch đang thực hiện: [`docs/superpowers/plans/`](docs/superpowers/plans/)
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `backend/` | API Go Fiber (MySQL hoặc SQLite) |
+| `packages/core/` | TypeScript dùng chung: mật mã, API client, đồng bộ |
+| `apps/web/` | Web vault (React 19, Radix UI, Tailwind) |
+| `deploy/` | Docker compose, realm Keycloak |
+| `e2e/` | Kịch bản Playwright end-to-end |
+
+## Chạy môi trường dev
+
+Yêu cầu: Docker với Compose v2. Nếu muốn chạy test ngoài Docker thì cần thêm Go 1.26+, Node 22 và pnpm 10.
+
+```bash
+cp .env.example deploy/.env
+```
+
+```bash
+docker compose -f deploy/compose.dev.yaml up --build
+```
+
+| Dịch vụ | Địa chỉ |
+|---|---|
+| Web vault | http://localhost:5173 |
+| API | http://localhost:8080 |
+| Keycloak | http://localhost:8081 (quản trị: `admin` / `admin`) |
+| MySQL | localhost:3306 |
+
+Realm dev có sẵn người dùng thử `dev@example.com` / `devpassword`, nên không cần Google để phát triển.
+
+Muốn API tự build lại khi sửa code Go:
+
+```bash
+docker compose -f deploy/compose.dev.yaml watch
+```
+
+Xóa sạch dữ liệu (DB của app và Keycloak):
+
+```bash
+docker compose -f deploy/compose.dev.yaml down -v
+```
+
+### Bật đăng nhập Google
+
+1. Trên Google Cloud Console, tạo OAuth client loại *Web application* với redirect URI `http://localhost:8081/realms/my-password/broker/google/endpoint`.
+2. Trong `deploy/.env`, đặt `GOOGLE_IDP_ENABLED=true`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`.
+3. Realm chỉ được nhập lần đầu Keycloak khởi động. Nếu Keycloak đã chạy trước đó, chạy `down -v` rồi `up` lại, hoặc bật provider *google* trong trang quản trị Keycloak.
+
+### Giới hạn người dùng
+
+Đặt `ALLOWED_EMAILS=ban@gmail.com,nguoi-khac@gmail.com` trong `deploy/.env`. Khi biến này được đặt, API từ chối mọi email khác. Nếu để trống, bất kỳ ai đăng nhập được vào Keycloak (kể cả qua Google) đều tạo được kho trên server của bạn.
+
+## Chạy test
+
+```bash
+cd backend && go test ./...
+```
+
+```bash
+pnpm install && pnpm test
+```
+
+Kịch bản end-to-end cần stack dev đang chạy trên DB sạch:
+
+```bash
+docker compose -f deploy/compose.dev.yaml down -v && docker compose -f deploy/compose.dev.yaml up -d --build
+```
+
+```bash
+pnpm --filter e2e test
+```
+
+## SQLite
+
+API dùng SQLite khi `DB_DRIVER=sqlite` (mặc định khi chạy ngoài Docker); file mặc định là `backend/data/vault.db`. MySQL là lựa chọn chính cho production. Keycloak luôn dùng DB riêng của nó.
