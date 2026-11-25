@@ -35,7 +35,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("auth: %v", err)
 	}
-	app := api.NewApp(api.Deps{DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins})
+	app := api.NewApp(api.Deps{
+		DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins,
+		Public: api.PublicConfig{OIDCIssuer: cfg.OIDCPublicIssuer, ExtensionClientID: cfg.OIDCExtensionClientID},
+	})
 	go func() {
 		for {
 			if n, err := api.PurgeTrash(db, time.Now()); err != nil {

@@ -1,0 +1,29 @@
+package api_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/ohmygodvt95/my-password/backend/internal/api"
+	"github.com/ohmygodvt95/my-password/backend/internal/store"
+)
+
+func TestConfigIsPublic(t *testing.T) {
+	db, _ := store.Open("sqlite", "file::memory:")
+	deny := func(c fiber.Ctx) error { return c.Status(401).JSON(fiber.Map{"error": "unauthorized"}) }
+	app := api.NewApp(api.Deps{DB: db, Auth: deny, Public: api.PublicConfig{OIDCIssuer: "https://id.example/realms/x", ExtensionClientID: "vault-extension"}})
+	resp, _ := app.Test(httptest.NewRequest("GET", "/api/v1/config", nil))
+	body, _ := io.ReadAll(resp.Body)
+	var got map[string]string
+	_ = json.Unmarshal(body, &got)
+	if resp.StatusCode != 200 || got["oidcIssuer"] != "https://id.example/realms/x" || got["extensionClientId"] != "vault-extension" {
+		t.Fatalf("got %d %s", resp.StatusCode, body)
+	}
+	resp, _ = app.Test(httptest.NewRequest("GET", "/api/v1/account", nil))
+	if resp.StatusCode != 401 {
+		t.Fatalf("account without token: %d", resp.StatusCode)
+	}
+}

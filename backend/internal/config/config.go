@@ -7,14 +7,17 @@ import (
 )
 
 type Config struct {
-	Port          string
-	DBDriver      string
-	DBDSN         string
-	OIDCIssuer    string
-	OIDCJWKSURL   string
-	OIDCAudience  string
-	AllowedEmails []string
-	CORSOrigins   []string
+	Port         string
+	DBDriver     string
+	DBDSN        string
+	OIDCIssuer   string
+	OIDCJWKSURL  string
+	OIDCAudience string
+	// OIDCPublicIssuer is the issuer URL as browsers reach it (defaults to OIDCIssuer).
+	OIDCPublicIssuer      string
+	OIDCExtensionClientID string
+	AllowedEmails         []string
+	CORSOrigins           []string
 }
 
 func Load() (Config, error) {
@@ -27,6 +30,8 @@ func Load() (Config, error) {
 		AllowedEmails: list(os.Getenv("ALLOWED_EMAILS")),
 		CORSOrigins:   list(os.Getenv("CORS_ORIGINS")),
 	}
+	c.OIDCPublicIssuer = strings.TrimRight(env("OIDC_PUBLIC_ISSUER", c.OIDCIssuer), "/")
+	c.OIDCExtensionClientID = env("OIDC_EXTENSION_CLIENT_ID", "vault-extension")
 	c.OIDCJWKSURL = env("OIDC_JWKS_URL", c.OIDCIssuer+"/protocol/openid-connect/certs")
 	return c, nil
 }

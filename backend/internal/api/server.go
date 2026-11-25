@@ -9,7 +9,15 @@ import (
 	"gorm.io/gorm"
 )
 
+// PublicConfig is served unauthenticated so the extension can discover the
+// identity provider from the server URL alone.
+type PublicConfig struct {
+	OIDCIssuer        string `json:"oidcIssuer"`
+	ExtensionClientID string `json:"extensionClientId"`
+}
+
 type Deps struct {
+	Public      PublicConfig
 	DB          *gorm.DB
 	Auth        fiber.Handler
 	CORSOrigins []string
@@ -36,6 +44,7 @@ func NewApp(d Deps) *fiber.App {
 	}
 	app.Get("/healthz", func(c fiber.Ctx) error { return c.JSON(fiber.Map{"status": "ok"}) })
 
+	app.Get("/api/v1/config", func(c fiber.Ctx) error { return c.JSON(d.Public) })
 	v1 := app.Group("/api/v1", d.Auth)
 	s.routes(v1)
 	return app
