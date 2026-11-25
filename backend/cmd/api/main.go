@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ohmygodvt95/my-password/backend/internal/api"
+	"github.com/ohmygodvt95/my-password/backend/internal/auth"
 	"github.com/ohmygodvt95/my-password/backend/internal/config"
 	"github.com/ohmygodvt95/my-password/backend/internal/store"
 )
@@ -23,6 +24,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("open database: %v", err)
 	}
-	app := api.NewApp(api.Deps{DB: db, CORSOrigins: cfg.CORSOrigins})
+	if cfg.OIDCIssuer == "" {
+		log.Fatal("OIDC_ISSUER is required")
+	}
+	authMW, err := auth.New(auth.Config{
+		Issuer: cfg.OIDCIssuer, JWKSURL: cfg.OIDCJWKSURL, Audience: cfg.OIDCAudience,
+		AllowedEmails: cfg.AllowedEmails,
+	}, db)
+	if err != nil {
+		log.Fatalf("auth: %v", err)
+	}
+	app := api.NewApp(api.Deps{DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins})
 	log.Fatal(app.Listen(":" + cfg.Port))
 }

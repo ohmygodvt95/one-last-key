@@ -6,10 +6,10 @@ import "time"
 // User is one vault owner. Only ciphertext and wrapped keys are stored.
 type User struct {
 	ID                        string `gorm:"primaryKey;size:36"`
-	OIDCSubject               string `gorm:"uniqueIndex;size:255;not null"`
+	OIDCSubject               string `gorm:"column:oidc_subject;uniqueIndex;size:255;not null"`
 	Email                     string `gorm:"size:320"`
-	KDFSalt                   string `gorm:"size:64"`
-	KDFParams                 string `gorm:"size:255"`
+	KDFSalt                   string `gorm:"column:kdf_salt;size:64"`
+	KDFParams                 string `gorm:"column:kdf_params;size:255"`
 	ProtectedVaultKey         string `gorm:"type:text"`
 	RecoveryProtectedVaultKey string `gorm:"type:text"`
 	MasterProofHash           string `gorm:"size:64"`
