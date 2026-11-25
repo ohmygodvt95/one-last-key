@@ -125,7 +125,14 @@ func (s *server) putItem(c fiber.Ctx) error {
 	now := s.now()
 	var out, current store.VaultItem
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		err := tx.First(&current, "user_id = ? AND id = ?", uid, id).Error
+		// Bump first: it locks the user row, so the read below cannot be stale
+		// (on MySQL a plain SELECT before the lock would let two writers with
+		// the same base both pass). A conflict rolls the bump back.
+		rev, err := bumpRevision(tx, uid)
+		if err != nil {
+			return err
+		}
+		err = tx.First(&current, "user_id = ? AND id = ?", uid, id).Error
 		exists := err == nil
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
@@ -133,10 +140,6 @@ func (s *server) putItem(c fiber.Ctx) error {
 		if (!exists && *req.BaseRevision != 0) ||
 			(exists && (current.Revision != *req.BaseRevision || current.PurgedAt != nil)) {
 			return errConflict
-		}
-		rev, err := bumpRevision(tx, uid)
-		if err != nil {
-			return err
 		}
 		if exists {
 			out = current
@@ -169,21 +172,25 @@ func (s *server) mutate(c fiber.Ctx, fn func(it *store.VaultItem) (string, bool)
 	uid := auth.CurrentUser(c).ID
 	var it store.VaultItem
 	var code string
+	errNoChange := errors.New("no change")
 	err := s.db.Transaction(func(tx *gorm.DB) error {
+		rev, err := bumpRevision(tx, uid) // lock before reading; see putItem
+		if err != nil {
+			return err
+		}
 		if err := tx.First(&it, "user_id = ? AND id = ?", uid, id).Error; err != nil {
 			return err
 		}
 		var changed bool
 		if code, changed = fn(&it); code != "" || !changed {
-			return nil
-		}
-		rev, err := bumpRevision(tx, uid)
-		if err != nil {
-			return err
+			return errNoChange // roll the bump back
 		}
 		it.Revision, it.UpdatedAt = rev, s.now()
 		return tx.Save(&it).Error
 	})
+	if errors.Is(err, errNoChange) {
+		err = nil
+	}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return apiError(c, fiber.StatusNotFound, "not_found")
 	}

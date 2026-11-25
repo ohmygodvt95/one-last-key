@@ -1,7 +1,9 @@
 package api_test
 
 import (
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -175,5 +177,38 @@ func TestItemsIsolatedBetweenUsers(t *testing.T) {
 	e.do("a", "DELETE", "/api/v1/items/"+idA, nil)
 	if _, items := syncItems(e, "b", "0"); items[0]["deletedAt"] != nil {
 		t.Fatalf("a's delete affected b: %v", items)
+	}
+}
+
+func TestConcurrentUpdatesSameBaseOnlyOneWins(t *testing.T) {
+	e := newTestApp(t)
+	e.setup("a")
+	put(e, "a", idA, "v1.base.x", 0)
+	const n = 8
+	codes := make(chan int, n)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			code, _ := put(e, "a", idA, fmt.Sprintf("v1.edit%d.x", i), 1)
+			codes <- code
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	close(codes)
+	ok := 0
+	for c := range codes {
+		if c == 200 {
+			ok++
+		} else if c != 409 {
+			t.Errorf("unexpected status %d", c)
+		}
+	}
+	if ok != 1 {
+		t.Fatalf("%d concurrent writes with the same base succeeded, want exactly 1", ok)
 	}
 }

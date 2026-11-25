@@ -88,3 +88,22 @@ func TestRejectsEmailNotInAllowlist(t *testing.T) {
 		t.Fatalf("allowed email got %d", code)
 	}
 }
+
+func TestAllowlistRequiresVerifiedEmail(t *testing.T) {
+	app, iss, db := setup(t, []string{"me@x.com"})
+	if code, body := call(t, app, iss.Token("s1", "me@x.com", testutil.WithEmailUnverified())); code != 403 || body != `{"error":"email_not_allowed"}` {
+		t.Fatalf("got %d %s", code, body)
+	}
+	var n int64
+	db.Model(&store.User{}).Count(&n)
+	if n != 0 {
+		t.Fatalf("user created for unverified email")
+	}
+}
+
+func TestNoAllowlistAcceptsUnverifiedEmail(t *testing.T) {
+	app, iss, _ := setup(t, nil)
+	if code, _ := call(t, app, iss.Token("s1", "me@x.com", testutil.WithEmailUnverified())); code != 200 {
+		t.Fatalf("got %d", code)
+	}
+}

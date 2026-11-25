@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -19,6 +20,26 @@ import (
 	"gorm.io/gorm"
 )
 
+// testDB opens SQLite in memory, or the MySQL database in TEST_MYSQL_DSN
+// (tables are emptied first) so the same suite runs on both.
+func testDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	if dsn := os.Getenv("TEST_MYSQL_DSN"); dsn != "" {
+		db, err := store.Open("mysql", dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		db.Exec("DELETE FROM vault_items")
+		db.Exec("DELETE FROM users")
+		return db
+	}
+	db, err := store.Open("sqlite", "file::memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
 type testEnv struct {
 	t   *testing.T
 	app *fiber.App
@@ -29,10 +50,7 @@ type testEnv struct {
 
 func newTestApp(t *testing.T) *testEnv {
 	t.Helper()
-	db, err := store.Open("sqlite", "file::memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := testDB(t)
 	iss := testutil.NewIssuer(t)
 	mw, err := auth.New(auth.Config{Issuer: testutil.DefaultIssuer, Audience: "vault-api", Keyfunc: iss.Keyfunc()}, db)
 	if err != nil {

@@ -65,7 +65,8 @@ func New(cfg Config, db *gorm.DB) (fiber.Handler, error) {
 		if sub == "" {
 			return unauthorized(c)
 		}
-		if len(allowed) > 0 && !allowed[strings.ToLower(email)] {
+		verified, _ := claims["email_verified"].(bool)
+		if len(allowed) > 0 && (!verified || !allowed[strings.ToLower(email)]) {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "email_not_allowed"})
 		}
 		user, err := loadUser(db, sub, email)
