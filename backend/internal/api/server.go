@@ -14,6 +14,7 @@ import (
 type PublicConfig struct {
 	OIDCIssuer        string `json:"oidcIssuer"`
 	ExtensionClientID string `json:"extensionClientId"`
+	WebURL            string `json:"webUrl"`
 }
 
 type Deps struct {

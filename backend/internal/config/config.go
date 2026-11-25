@@ -16,8 +16,10 @@ type Config struct {
 	// OIDCPublicIssuer is the issuer URL as browsers reach it (defaults to OIDCIssuer).
 	OIDCPublicIssuer      string
 	OIDCExtensionClientID string
-	AllowedEmails         []string
-	CORSOrigins           []string
+	// PublicWebURL is where users open the web vault (shown by the extension).
+	PublicWebURL  string
+	AllowedEmails []string
+	CORSOrigins   []string
 }
 
 func Load() (Config, error) {
@@ -31,6 +33,7 @@ func Load() (Config, error) {
 		CORSOrigins:   list(os.Getenv("CORS_ORIGINS")),
 	}
 	c.OIDCPublicIssuer = strings.TrimRight(env("OIDC_PUBLIC_ISSUER", c.OIDCIssuer), "/")
+	c.PublicWebURL = strings.TrimRight(os.Getenv("PUBLIC_WEB_URL"), "/")
 	c.OIDCExtensionClientID = env("OIDC_EXTENSION_CLIENT_ID", "vault-extension")
 	c.OIDCJWKSURL = env("OIDC_JWKS_URL", c.OIDCIssuer+"/protocol/openid-connect/certs")
 	return c, nil

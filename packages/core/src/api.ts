@@ -46,6 +46,7 @@ export class ApiClient {
     try {
       return await this.getToken(forceRefresh ? { forceRefresh } : undefined);
     } catch (e) {
+      if (e instanceof ApiError) throw e; // e.g. offline while refreshing
       // The identity session is gone (refresh token expired, signed out elsewhere).
       throw new ApiError(401, 'session_expired', e);
     }

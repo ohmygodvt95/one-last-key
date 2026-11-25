@@ -34,6 +34,13 @@ describe('ApiClient', () => {
     expect(srv.calls).toBe(0);
   });
 
+  it('token network failure stays a network error', async () => {
+    const api = new ApiClient('http://api.test', async () => {
+      throw new ApiError(0, 'network', null);
+    }, new FakeServer().fetch);
+    await expect(api.getAccount()).rejects.toMatchObject({ status: 0, code: 'network' });
+  });
+
   it('maps error body to ApiError code', async () => {
     const srv = new FakeServer();
     const api = new ApiClient('http://api.test/', async () => 'tok', srv.fetch);

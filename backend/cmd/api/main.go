@@ -37,7 +37,7 @@ func main() {
 	}
 	app := api.NewApp(api.Deps{
 		DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins,
-		Public: api.PublicConfig{OIDCIssuer: cfg.OIDCPublicIssuer, ExtensionClientID: cfg.OIDCExtensionClientID},
+		Public: api.PublicConfig{OIDCIssuer: cfg.OIDCPublicIssuer, ExtensionClientID: cfg.OIDCExtensionClientID, WebURL: cfg.PublicWebURL},
 	})
 	go func() {
 		for {

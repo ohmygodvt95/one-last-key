@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@my-password/core": "workspace:*",
+    "@my-password/ui": "workspace:*",
     "@zxcvbn-ts/core": "4.3.0",
     "@zxcvbn-ts/language-common": "^4.2.0",
     "lucide-react": "^1.80.0",

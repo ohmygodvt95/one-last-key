@@ -1,0 +1,91 @@
+const vi = {
+  appName: 'My Password',
+  loading: 'Đang tải…',
+  serverTitle: 'Kết nối máy chủ',
+  serverBody: 'Nhập địa chỉ máy chủ My Password của bạn.',
+  serverUrl: 'Địa chỉ máy chủ',
+  connect: 'Kết nối',
+  connecting: 'Đang kết nối…',
+  signIn: 'Đăng nhập',
+  signInBody: 'Đăng nhập bằng tài khoản của bạn (Google hoặc Keycloak). Một tab mới sẽ mở ra.',
+  changeServer: 'Đổi máy chủ',
+  needsSetupBody: 'Tài khoản này chưa có kho. Hãy tạo master password trong web vault trước.',
+  openWebVault: 'Mở web vault',
+  unlockTitle: 'Mở khóa kho',
+  masterPassword: 'Master password',
+  unlock: 'Mở khóa',
+  unlocking: 'Đang mở khóa…',
+  signOut: 'Đăng xuất',
+  lock: 'Khóa',
+  sync: 'Đồng bộ',
+  search: 'Tìm trong kho…',
+  thisPage: 'Trang này',
+  allItems: 'Tất cả',
+  noMatches: 'Chưa có tài khoản cho trang này.',
+  noItems: 'Kho trống.',
+  noResults: 'Không tìm thấy.',
+  copyUsername: 'Sao chép username',
+  copyPassword: 'Sao chép mật khẩu',
+  copied: 'Đã sao chép',
+  offline: 'Đang offline: dùng dữ liệu đã lưu trên máy, chưa thể lưu thay đổi.',
+  insecure: 'Trang này không dùng HTTPS',
+  errors: {
+    wrong_password: 'Sai master password.',
+    offline: 'Không kết nối được máy chủ.',
+    bad_server: 'Địa chỉ này không phải máy chủ My Password.',
+    invalid_url: 'Địa chỉ không hợp lệ.',
+    session_expired: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+    locked: 'Kho đang khóa.',
+  } as Record<string, string>,
+};
+
+export type Dict = typeof vi;
+
+const en: Dict = {
+  appName: 'My Password',
+  loading: 'Loading…',
+  serverTitle: 'Connect to your server',
+  serverBody: 'Enter the address of your My Password server.',
+  serverUrl: 'Server address',
+  connect: 'Connect',
+  connecting: 'Connecting…',
+  signIn: 'Sign in',
+  signInBody: 'Sign in with your account (Google or Keycloak). A new tab will open.',
+  changeServer: 'Change server',
+  needsSetupBody: 'This account has no vault yet. Create a master password in the web vault first.',
+  openWebVault: 'Open web vault',
+  unlockTitle: 'Unlock your vault',
+  masterPassword: 'Master password',
+  unlock: 'Unlock',
+  unlocking: 'Unlocking…',
+  signOut: 'Sign out',
+  lock: 'Lock',
+  sync: 'Sync',
+  search: 'Search vault…',
+  thisPage: 'This page',
+  allItems: 'All items',
+  noMatches: 'No accounts for this page yet.',
+  noItems: 'Your vault is empty.',
+  noResults: 'No results.',
+  copyUsername: 'Copy username',
+  copyPassword: 'Copy password',
+  copied: 'Copied',
+  offline: 'Offline: using data saved on this device; changes cannot be saved yet.',
+  insecure: 'This page does not use HTTPS',
+  errors: {
+    wrong_password: 'Wrong master password.',
+    offline: 'Cannot reach the server.',
+    bad_server: 'This address is not a My Password server.',
+    invalid_url: 'Invalid address.',
+    session_expired: 'Your session expired. Please sign in again.',
+    locked: 'The vault is locked.',
+  },
+};
+
+// The browser UI language picks the dictionary; Vietnamese is the default.
+export const t: Dict = navigator.language.toLowerCase().startsWith('en') ? en : vi;
+
+export const errorText = (e: unknown) => {
+  const code = (e as { code?: string })?.code;
+  return (code && t.errors[code]) || (e instanceof Error ? e.message : String(e));
+};

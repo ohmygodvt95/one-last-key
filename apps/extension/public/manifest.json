@@ -48,6 +48,7 @@
     {
       "resources": [
         "frame.html",
+        "callback.html",
         "assets/*"
       ],
       "matches": [
@@ -64,5 +65,8 @@
       },
       "description": "Mở menu điền tài khoản"
     }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   }
 }

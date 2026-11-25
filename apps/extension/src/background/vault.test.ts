@@ -1,0 +1,89 @@
+import { ApiClient, type LoginData, createVault } from '@my-password/core';
+import { FakeServer } from '@my-password/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { installFakeChrome } from '../test/fakeChrome';
+
+const FAST = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
+const PASSWORD = 'correct horse 1';
+let chromeFake: ReturnType<typeof installFakeChrome>;
+let srv: FakeServer;
+
+const login = (name: string): LoginData => ({ kind: 'login', name, urls: [{ url: 'https://example.com', match: 'domain' }], username: 'me', password: 'pw', notes: '', categoryId: null, favorite: false, passwordUpdatedAt: null });
+const freshModule = async () => {
+  vi.resetModules(); // a new service worker instance: module state is gone
+  return import('./vault');
+};
+
+beforeEach(async () => {
+  chromeFake = installFakeChrome();
+  srv = new FakeServer();
+  globalThis.fetch = srv.fetch as typeof fetch;
+  const api = new ApiClient('http://api.test', async () => 'tok', srv.fetch);
+  const acct = await api.getAccount();
+  const { setup } = await createVault(acct.id, PASSWORD, FAST);
+  await api.setup(setup);
+  await chromeFake.storage.local.set({
+    serverUrl: 'http://api.test',
+    config: { oidcIssuer: 'http://id.test', extensionClientId: 'ext', webUrl: '' },
+    tokens: { access: 'tok', refresh: 'r', accessExp: Date.now() + 3_600_000, email: 'tok@x.com' },
+  });
+});
+
+describe('background vault', () => {
+  it('rebuilds the store from storage after a service worker restart', async () => {
+    const v1 = await freshModule();
+    await v1.unlock(PASSWORD);
+    await (await v1.getStore()).save(null, login('Kept'));
+    globalThis.fetch = (async () => {
+      throw new TypeError('offline');
+    }) as typeof fetch;
+    const v2 = await freshModule();
+    expect((await v2.getState()).status).toBe('unlocked');
+    expect((await v2.list(null)).all.map((i) => i.name)).toEqual(['Kept']);
+  });
+
+  it('unlocks offline from the cached account and snapshot', async () => {
+    const v1 = await freshModule();
+    await v1.unlock(PASSWORD);
+    await (await v1.getStore()).save(null, login('Cached'));
+    await v1.lock();
+    globalThis.fetch = (async () => {
+      throw new TypeError('offline');
+    }) as typeof fetch;
+    const v2 = await freshModule();
+    const state = await v2.getState();
+    expect(state).toMatchObject({ status: 'locked', offline: true });
+    expect(await v2.unlock(PASSWORD)).toEqual({ offline: true });
+    expect((await v2.list(null)).all.map((i) => i.name)).toEqual(['Cached']);
+    await expect((await v2.getStore()).save(null, login('New'))).rejects.toMatchObject({ code: 'network' });
+  });
+
+  it('wrong password is reported and leaves the vault locked', async () => {
+    const v = await freshModule();
+    await expect(v.unlock('nope')).rejects.toMatchObject({ code: 'wrong_password' });
+    expect((await v.getState()).status).toBe('locked');
+  });
+
+  it('auto-locks after the idle timeout', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const now = Date.now();
+    await v.checkAutoLock(now + 14 * 60_000);
+    expect((await v.getState()).status).toBe('unlocked');
+    await v.checkAutoLock(now + 16 * 60_000);
+    expect((await v.getState()).status).toBe('locked');
+    expect(chromeFake.storage.session.data.vaultKey).toBeUndefined();
+  });
+
+  it('expired identity session signs out', async () => {
+    srv.expired.add('tok');
+    await chromeFake.storage.local.set({ tokens: { access: 'tok', refresh: 'r', accessExp: 0, email: '' } });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/token')) return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+      return srv.fetch(input, init);
+    }) as typeof fetch;
+    const v = await freshModule();
+    expect((await v.getState()).status).toBe('signedOut');
+    expect(chromeFake.storage.local.data.tokens).toBeUndefined();
+  });
+});

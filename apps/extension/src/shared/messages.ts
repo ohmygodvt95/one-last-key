@@ -1,0 +1,50 @@
+// Messages between extension pages / content scripts and the service worker.
+
+export type Status = 'noServer' | 'signedOut' | 'needsSetup' | 'locked' | 'unlocked';
+
+export type StateInfo = {
+  status: Status;
+  serverUrl: string | null;
+  webUrl: string | null;
+  email: string | null;
+  offline: boolean;
+};
+
+export type ItemSummary = {
+  id: string;
+  name: string;
+  username: string;
+  url: string;
+  favorite: boolean;
+  insecure: boolean;
+};
+
+export type PopupRequest =
+  | { type: 'state' }
+  | { type: 'setServer'; url: string }
+  | { type: 'signIn' }
+  | { type: 'signOut' }
+  | { type: 'unlock'; password: string }
+  | { type: 'lock' }
+  | { type: 'sync' }
+  | { type: 'list' }
+  | { type: 'reveal'; id: string }
+  | { type: 'authCallback'; url: string };
+
+export type ListResult = { pageUrl: string | null; current: ItemSummary[]; all: ItemSummary[] };
+
+export type Response<T = unknown> = { ok: true; data: T } | { ok: false; code: string; message: string };
+
+export class RpcError extends Error {
+  constructor(public code: string, message = code) {
+    super(message);
+  }
+}
+
+/** Sends a message to the service worker and unwraps the response. */
+export async function rpc<T>(msg: object): Promise<T> {
+  const res = (await chrome.runtime.sendMessage(msg)) as Response<T> | undefined;
+  if (!res) throw new RpcError('no_response');
+  if (!res.ok) throw new RpcError(res.code, res.message);
+  return res.data;
+}
