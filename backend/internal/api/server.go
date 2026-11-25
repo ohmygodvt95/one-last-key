@@ -6,6 +6,9 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/limiter"
+
+	"github.com/ohmygodvt95/my-password/backend/internal/auth"
 	"gorm.io/gorm"
 )
 
@@ -15,14 +18,26 @@ type PublicConfig struct {
 	OIDCIssuer        string `json:"oidcIssuer"`
 	ExtensionClientID string `json:"extensionClientId"`
 	WebURL            string `json:"webUrl"`
+	WebClientID       string `json:"webClientId"`
+}
+
+// RateLimit caps requests per authenticated user and, for public routes, per IP.
+// Zero values use the defaults (300 and 60 per minute).
+type RateLimit struct {
+	PerUser int
+	PerIP   int
+	Window  time.Duration
 }
 
 type Deps struct {
-	Public      PublicConfig
-	DB          *gorm.DB
-	Auth        fiber.Handler
-	CORSOrigins []string
-	Now         func() time.Time
+	Public    PublicConfig
+	RateLimit RateLimit
+	// TrustedProxies lists proxy IPs/CIDRs whose X-Forwarded-For is believed (e.g. Caddy).
+	TrustedProxies []string
+	DB             *gorm.DB
+	Auth           fiber.Handler
+	CORSOrigins    []string
+	Now            func() time.Time
 }
 
 type server struct {
@@ -35,7 +50,34 @@ func NewApp(d Deps) *fiber.App {
 		d.Now = time.Now
 	}
 	s := &server{db: d.DB, now: d.Now}
-	app := fiber.New(fiber.Config{BodyLimit: 256 * 1024, ErrorHandler: errorHandler})
+	cfg := fiber.Config{BodyLimit: 256 * 1024, ErrorHandler: errorHandler}
+	if len(d.TrustedProxies) > 0 {
+		cfg.TrustProxy = true
+		cfg.ProxyHeader = fiber.HeaderXForwardedFor
+		cfg.TrustProxyConfig = fiber.TrustProxyConfig{Proxies: d.TrustedProxies}
+	}
+	app := fiber.New(cfg)
+	rl := d.RateLimit
+	if rl.PerUser == 0 {
+		rl.PerUser = 300
+	}
+	if rl.PerIP == 0 {
+		rl.PerIP = 60
+	}
+	if rl.Window == 0 {
+		rl.Window = time.Minute
+	}
+	limited := func(c fiber.Ctx) error { return apiError(c, fiber.StatusTooManyRequests, "rate_limited") }
+	perIP := limiter.New(limiter.Config{Max: rl.PerIP, Expiration: rl.Window, LimitReached: limited})
+	perUser := limiter.New(limiter.Config{
+		Max: rl.PerUser, Expiration: rl.Window, LimitReached: limited,
+		KeyGenerator: func(c fiber.Ctx) string {
+			if u := auth.CurrentUser(c); u != nil {
+				return "user:" + u.ID
+			}
+			return "ip:" + c.IP()
+		},
+	})
 	if len(d.CORSOrigins) > 0 {
 		app.Use(cors.New(cors.Config{
 			AllowOrigins: d.CORSOrigins,
@@ -45,8 +87,8 @@ func NewApp(d Deps) *fiber.App {
 	}
 	app.Get("/healthz", func(c fiber.Ctx) error { return c.JSON(fiber.Map{"status": "ok"}) })
 
-	app.Get("/api/v1/config", func(c fiber.Ctx) error { return c.JSON(d.Public) })
-	v1 := app.Group("/api/v1", d.Auth)
+	app.Get("/api/v1/config", perIP, func(c fiber.Ctx) error { return c.JSON(d.Public) })
+	v1 := app.Group("/api/v1", d.Auth, perUser)
 	s.routes(v1)
 	return app
 }

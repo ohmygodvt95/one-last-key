@@ -17,9 +17,12 @@ type Config struct {
 	OIDCPublicIssuer      string
 	OIDCExtensionClientID string
 	// PublicWebURL is where users open the web vault (shown by the extension).
-	PublicWebURL  string
-	AllowedEmails []string
-	CORSOrigins   []string
+	PublicWebURL    string
+	OIDCWebClientID string
+	// TrustedProxies are reverse proxies whose X-Forwarded-For is trusted (comma-separated IPs/CIDRs).
+	TrustedProxies []string
+	AllowedEmails  []string
+	CORSOrigins    []string
 }
 
 func Load() (Config, error) {
@@ -34,6 +37,8 @@ func Load() (Config, error) {
 	}
 	c.OIDCPublicIssuer = strings.TrimRight(env("OIDC_PUBLIC_ISSUER", c.OIDCIssuer), "/")
 	c.PublicWebURL = strings.TrimRight(os.Getenv("PUBLIC_WEB_URL"), "/")
+	c.OIDCWebClientID = env("OIDC_WEB_CLIENT_ID", "vault-web")
+	c.TrustedProxies = list(os.Getenv("TRUSTED_PROXIES"))
 	c.OIDCExtensionClientID = env("OIDC_EXTENSION_CLIENT_ID", "vault-extension")
 	c.OIDCJWKSURL = env("OIDC_JWKS_URL", c.OIDCIssuer+"/protocol/openid-connect/certs")
 	return c, nil

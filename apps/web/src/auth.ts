@@ -1,11 +1,14 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts';
-import { config } from './config';
+import type { RuntimeConfig } from './config';
 import type { AuthLike } from './session';
 
 const origin = window.location.origin;
 
+export let userManager: UserManager;
+
 // Tokens live only in memory; a reload restores the session silently from Keycloak.
-export const userManager = new UserManager({
+export function initAuth(config: RuntimeConfig) {
+  userManager = new UserManager({
   authority: config.oidcAuthority,
   client_id: config.oidcClientId,
   redirect_uri: `${origin}/callback`,
@@ -14,8 +17,12 @@ export const userManager = new UserManager({
   response_type: 'code',
   scope: 'openid email profile',
   userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
+  // Sign-in state (PKCE verifier, nonce) only needs to survive the redirect in this tab.
+  stateStore: new WebStorageStateStore({ store: window.sessionStorage }),
   automaticSilentRenew: true,
-});
+  });
+  return userManager;
+}
 
 let restoring: Promise<{ email: string } | null> | null = null;
 

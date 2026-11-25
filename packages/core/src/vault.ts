@@ -142,3 +142,13 @@ export function parseRecoveryKey(input: string): Uint8Array {
   }
   return new Uint8Array(out.slice(0, 32));
 }
+
+/** A fresh recovery key wrapping the same vault key (the old one stops working once saved). */
+export async function rotateRecoveryKey(account: Account, vaultKey: Uint8Array) {
+  const recovery = generateKey();
+  return {
+    recoveryProtectedVaultKey: await encrypt(recovery, vaultKey, wrapAad(account.id, 'recovery')),
+    recoveryProofHash: await proofHash(await deriveProof(recovery)),
+    recoveryKey: formatRecoveryKey(recovery),
+  };
+}

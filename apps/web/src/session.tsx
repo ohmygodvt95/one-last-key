@@ -4,8 +4,14 @@ import {
   type ApiClient,
   type KdfParams,
   VaultStore,
+  DEFAULT_AUTO_LOCK_MINUTES,
+  changeMasterPassword,
   createVault,
+  deleteProof,
+  getSettings,
   recoverVault,
+  rotateRecoveryKey,
+  saveAutoLockMinutes,
   unlockVault,
 } from '@my-password/core';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -44,10 +50,14 @@ export type Session = {
   touch(): void;
   /** The identity session is gone: drop the vault and show sign-in. */
   expire(): void;
+  /** Changes the master password; returns a new recovery key when rotateRecovery is set. */
+  changePassword(oldPassword: string, newPassword: string, rotateRecovery: boolean): Promise<string | null>;
+  deleteAccount(password: string): Promise<void>;
+  setAutoLock(minutes: number): Promise<void>;
   retry(): void;
 };
 
-export const DEFAULT_IDLE_MS = 15 * 60_000;
+export const DEFAULT_IDLE_MS = DEFAULT_AUTO_LOCK_MINUTES * 60_000;
 
 const Ctx = createContext<Session | null>(null);
 
@@ -61,7 +71,7 @@ export function SessionProvider(props: {
   children: ReactNode;
 }) {
   const { auth, api, kdf } = props;
-  const idleMs = props.idleMs ?? DEFAULT_IDLE_MS;
+  const [settingsVersion, setSettingsVersion] = useState(0);
   const [state, setState] = useState<SessionState>('loading');
   const [account, setAccount] = useState<Account | null>(null);
   const [store, setStore] = useState<VaultStore | null>(null);
@@ -129,6 +139,14 @@ export function SessionProvider(props: {
     setStore(null);
     setState((s) => (s === 'unlocked' || s === 'showRecovery' ? 'locked' : s));
   }, []);
+
+  // The idle timeout follows the synced settings item unless a test overrides it.
+  const idleMs = useMemo(
+    () => props.idleMs ?? (store ? getSettings(store.items()).data.autoLockMinutes * 60_000 : DEFAULT_IDLE_MS),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [props.idleMs, store, settingsVersion],
+  );
+  useEffect(() => store?.subscribe(() => setSettingsVersion((v) => v + 1)), [store]);
 
   const touch = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -205,6 +223,33 @@ export function SessionProvider(props: {
       },
       touch,
       expire,
+      changePassword: (oldPassword, newPassword, rotateRecovery) =>
+        guard(async () => {
+          const current = await api.getAccount();
+          const req = await changeMasterPassword(current, oldPassword, newPassword, kdf);
+          let recoveryKey: string | null = null;
+          if (rotateRecovery) {
+            const r = await rotateRecoveryKey(current, await unlockVault(current, oldPassword));
+            req.recoveryProtectedVaultKey = r.recoveryProtectedVaultKey;
+            req.recoveryProofHash = r.recoveryProofHash;
+            recoveryKey = r.recoveryKey;
+          }
+          setAccount(await api.changeKeys(req));
+          return recoveryKey;
+        }),
+      deleteAccount: (password) =>
+        guard(async () => {
+          const current = await api.getAccount();
+          await api.deleteAccount(await deleteProof(current, password));
+          setStore(null);
+          setAccount(null);
+          await auth.logout();
+          setState('signedOut');
+        }),
+      setAutoLock: async (minutes) => {
+        if (!store) throw new Error('locked');
+        await guard(() => saveAutoLockMinutes(store, minutes));
+      },
       retry: () => {
         setState('loading');
         setAttempt((n) => n + 1);

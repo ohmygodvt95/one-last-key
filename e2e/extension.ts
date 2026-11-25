@@ -42,9 +42,11 @@ export async function setUpExtension(context: BrowserContext, opts: { addItems?:
   const popup = await openPopup(context);
   await popup.getByLabel('Địa chỉ máy chủ').fill(SERVER);
   await popup.getByRole('button', { name: 'Kết nối' }).click();
-  const authTab = context.waitForEvent('page');
+  const authTab = context.waitForEvent('page', { timeout: 15_000 });
   await popup.getByRole('button', { name: 'Đăng nhập' }).click();
-  const tab = await authTab;
+  const tab = await authTab.catch(async (e) => {
+    throw new Error(`no sign-in tab; popup shows: ${(await popup.textContent('body').catch(() => '(closed)'))?.slice(0, 300)}`, { cause: e });
+  });
   // Keycloak already has a session from the web vault, so it redirects straight
   // back to callback.html, which completes sign-in and closes itself.
   if (!tab.isClosed()) {

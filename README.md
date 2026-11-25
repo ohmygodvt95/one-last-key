@@ -12,6 +12,8 @@ Trình quản lý mật khẩu tự host, zero-knowledge: dữ liệu được m
 | `backend/` | API Go Fiber (MySQL hoặc SQLite) |
 | `packages/core/` | TypeScript dùng chung: mật mã, API client, đồng bộ |
 | `apps/web/` | Web vault (React 19, Radix UI, Tailwind) |
+| `apps/extension/` | Extension Chromium (MV3): điền, lưu, sinh mật khẩu, hồ sơ |
+| `packages/ui/` | Component giao diện dùng chung |
 | `deploy/` | Docker compose, realm Keycloak |
 | `e2e/` | Kịch bản Playwright end-to-end |
 
@@ -74,15 +76,27 @@ cd backend && TEST_MYSQL_DSN='vault:vault@tcp(127.0.0.1:3306)/vault?charset=utf8
 pnpm install && pnpm test
 ```
 
-Kịch bản end-to-end cần stack dev đang chạy trên DB sạch:
+Kịch bản end-to-end cần stack dev đang chạy (các test tự xóa dữ liệu của app trước mỗi kịch bản) và extension đã build:
 
 ```bash
-docker compose -f deploy/compose.dev.yaml down -v && docker compose -f deploy/compose.dev.yaml up -d --build
+docker compose -f deploy/compose.dev.yaml up -d --build
 ```
 
 ```bash
-pnpm --filter e2e test
+pnpm --filter extension build && pnpm --filter e2e test
 ```
+
+## Extension khi phát triển
+
+```bash
+pnpm --filter extension build
+```
+
+Nạp thư mục `apps/extension/dist` ở `chrome://extensions` (bật *Developer mode* → *Load unpacked*). Trong popup, nhập máy chủ `http://localhost:8080`.
+
+## Triển khai production
+
+Xem [`docs/operations.md`](docs/operations.md): compose production, Caddy/TLS, Google, sao lưu/khôi phục, cài extension.
 
 ## SQLite
 

@@ -4,6 +4,11 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // Same-origin /api in development, like production behind Caddy.
+    proxy: { '/api': process.env.VITE_PROXY_API ?? 'http://localhost:8080' },
+  },
   test: { environment: 'jsdom', testTimeout: 30000, setupFiles: ['src/test-setup.ts'] },
 });

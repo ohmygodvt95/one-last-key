@@ -23,7 +23,7 @@ export type ProfileField = (typeof PROFILE_FIELDS)[number];
 
 export type ProfileData = { kind: 'profile'; name: string; categoryId: string | null } & Record<ProfileField, string>;
 
-export type SettingsData = { kind: 'settings'; neverSave: string[]; generator: GeneratorOptions };
+export type SettingsData = { kind: 'settings'; neverSave: string[]; generator: GeneratorOptions; autoLockMinutes: number };
 
 /** Item kinds this client does not understand are carried through untouched. */
 export type UnknownData = { kind: string; [k: string]: unknown };

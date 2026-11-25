@@ -3,21 +3,32 @@ import { ApiClient } from '@my-password/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { auth, userManager } from './auth';
-import { config } from './config';
+import { auth, initAuth } from './auth';
+import { loadConfig } from './config';
 import { getLang } from './i18n';
 import { SessionProvider } from './session';
 import { applyTheme, watchSystemTheme } from './theme';
 
-if (window.location.pathname === '/silent') {
-  // Hidden iframe used by oidc-client-ts for silent sign-in/renewal.
-  void userManager.signinSilentCallback();
-} else {
+async function start() {
+  const root = document.getElementById('root')!;
+  let config;
+  try {
+    config = await loadConfig();
+  } catch (e) {
+    root.textContent = `Không tải được cấu hình máy chủ / Cannot load server configuration: ${e instanceof Error ? e.message : e}`;
+    return;
+  }
+  const userManager = initAuth(config);
+  if (window.location.pathname === '/silent') {
+    // Hidden iframe used by oidc-client-ts for silent sign-in/renewal.
+    await userManager.signinSilentCallback();
+    return;
+  }
   applyTheme();
   watchSystemTheme();
   document.documentElement.lang = getLang();
   const api = new ApiClient(config.apiUrl, auth.getToken);
-  createRoot(document.getElementById('root')!).render(
+  createRoot(root).render(
     <StrictMode>
       <SessionProvider auth={auth} api={api}>
         <App />
@@ -25,3 +36,5 @@ if (window.location.pathname === '/silent') {
     </StrictMode>,
   );
 }
+
+void start();

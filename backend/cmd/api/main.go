@@ -36,8 +36,11 @@ func main() {
 		log.Fatalf("auth: %v", err)
 	}
 	app := api.NewApp(api.Deps{
-		DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins,
-		Public: api.PublicConfig{OIDCIssuer: cfg.OIDCPublicIssuer, ExtensionClientID: cfg.OIDCExtensionClientID, WebURL: cfg.PublicWebURL},
+		DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies,
+		Public: api.PublicConfig{
+			OIDCIssuer: cfg.OIDCPublicIssuer, ExtensionClientID: cfg.OIDCExtensionClientID,
+			WebURL: cfg.PublicWebURL, WebClientID: cfg.OIDCWebClientID,
+		},
 	})
 	go func() {
 		for {

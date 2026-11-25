@@ -3,7 +3,7 @@ import { ApiClient } from './api';
 import { generateKey } from './crypto';
 import { DEFAULT_GENERATOR } from './generator';
 import type { VaultItem } from './items';
-import { getSettings, saveGeneratorOptions } from './settings';
+import { getSettings, saveAutoLockMinutes, saveGeneratorOptions } from './settings';
 import { VaultStore } from './sync';
 import { FakeServer } from './testing/fakeServer';
 
@@ -11,7 +11,7 @@ const newStore = () => new VaultStore(new ApiClient('http://api.test', async () 
 
 describe('settings', () => {
   it('defaults when absent', () => {
-    expect(getSettings([])).toEqual({ id: null, data: { kind: 'settings', neverSave: [], generator: DEFAULT_GENERATOR } });
+    expect(getSettings([])).toEqual({ id: null, data: { kind: 'settings', neverSave: [], generator: DEFAULT_GENERATOR, autoLockMinutes: 15 } });
   });
 
   it('save then read back', async () => {
@@ -55,6 +55,19 @@ describe('settings', () => {
     const settings = a.items().filter((i) => i.data.kind === 'settings');
     expect(settings).toHaveLength(1);
     expect(getSettings(a.items()).data.generator.chars.length).toBe(40);
+  });
+
+  it('auto-lock minutes: saved, bounded, defaulted', async () => {
+    const store = newStore();
+    await saveAutoLockMinutes(store, 60);
+    expect(getSettings(store.items()).data.autoLockMinutes).toBe(60);
+    await expect(saveAutoLockMinutes(store, 0)).rejects.toThrow();
+    await expect(saveAutoLockMinutes(store, 241)).rejects.toThrow();
+    const bad: VaultItem[] = [{ id: 'a', revision: 1, deletedAt: null, data: { kind: 'settings', autoLockMinutes: 'soon' } }];
+    expect(getSettings(bad).data.autoLockMinutes).toBe(15);
+    // Saving one setting keeps the others.
+    await saveGeneratorOptions(store, { ...DEFAULT_GENERATOR, mode: 'words' });
+    expect(getSettings(store.items()).data).toMatchObject({ autoLockMinutes: 60, generator: { mode: 'words' } });
   });
 
   it('picks lowest id when two exist', () => {

@@ -52,6 +52,13 @@ export class FakeServer {
       }
       return json(200, u.account);
     }
+    if (path === '/account' && method === 'DELETE') {
+      const { proofHash } = await import('../crypto');
+      const h = await proofHash(body.proof).catch(() => '');
+      if (!u.account.initialized || (h !== u.masterProofHash && h !== u.recoveryProofHash)) return json(403, { error: 'invalid_proof' });
+      this.users.delete(token.replace(/^fresh-/, ''));
+      return new Response(null, { status: 204 });
+    }
     if (path === '/sync') {
       const since = Number(url.searchParams.get('since') ?? 0);
       const items = [...u.items.values()].filter((r) => r.revision > since).sort((a, b) => a.revision - b.revision);

@@ -1,0 +1,39 @@
+# Production entry point: TLS, the web vault, and the API/Keycloak behind one domain.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Keycloak's admin console and master realm are only reachable from ADMIN_ALLOW_CIDR.
+	@admin {
+		path /auth/admin* /auth/realms/master*
+		not remote_ip {$ADMIN_ALLOW_CIDR:127.0.0.1/32}
+	}
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:8080}
+	}
+
+	handle /auth/* {
+		# Inside the handle: at site level, Caddy would run `handle` before `respond`.
+		respond @admin 404
+		reverse_proxy {$KEYCLOAK_UPSTREAM:keycloak:8080}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		header {
+			# 'wasm-unsafe-eval' is needed for Argon2id (WebAssembly); frame-ancestors 'self'
+			# keeps the silent sign-in iframe working while blocking other sites.
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		}
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /assets/*
+		header @html Cache-Control "no-cache"
+	}
+}

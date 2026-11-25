@@ -6,6 +6,7 @@ import {
   VaultStore,
   WrongPasswordError,
   b64urlDecode,
+  DEFAULT_AUTO_LOCK_MINUTES,
   b64urlEncode,
   getSettings,
   isLogin,
@@ -16,7 +17,6 @@ import { type ItemSummary, type ListResult, RpcError, type StateInfo } from '../
 import { getToken } from './auth';
 import { getLocal, getSession, removeLocal, removeSession, setLocal, setSession } from './storage';
 
-export const DEFAULT_AUTO_LOCK_MINUTES = 15;
 
 let store: VaultStore | null = null;
 
@@ -138,9 +138,7 @@ export async function touch(): Promise<void> {
 
 export async function autoLockMinutes(): Promise<number> {
   try {
-    const s = await getStore();
-    const v = (getSettings(s.items()).data as { autoLockMinutes?: unknown }).autoLockMinutes;
-    return typeof v === 'number' && v >= 1 && v <= 240 ? v : DEFAULT_AUTO_LOCK_MINUTES;
+    return getSettings((await getStore()).items()).data.autoLockMinutes;
   } catch {
     return DEFAULT_AUTO_LOCK_MINUTES;
   }

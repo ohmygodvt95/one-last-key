@@ -1,8 +1,10 @@
 import type { VaultStore } from '@my-password/core';
 import { ArrowLeft } from 'lucide-react';
 import { useT } from '../i18n';
+import { AccountSection } from './AccountSection';
 import { ExportSection } from './ExportSection';
 import { ImportSection } from './ImportSection';
+import { SecuritySection } from './SecuritySection';
 
 export function SettingsView({ store, onBack }: { store: VaultStore; onBack: () => void }) {
   const t = useT();
@@ -15,10 +17,16 @@ export function SettingsView({ store, onBack }: { store: VaultStore; onBack: () 
         <h1 className="text-xl font-semibold tracking-tight">{t.settings}</h1>
       </div>
       <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <SecuritySection />
+      </div>
+      <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <ImportSection store={store} />
       </div>
       <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <ExportSection store={store} />
+      </div>
+      <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <AccountSection />
       </div>
     </div>
   );

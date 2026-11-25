@@ -176,6 +176,73 @@ describe('session', () => {
     expect(result.current.store).toBeNull();
   });
 
+  it('change master password (with a new recovery key) then unlock with the new one', async () => {
+    const srv = new FakeServer();
+    const first = harness({ srv });
+    await waitFor(() => expect(first.result.current.state).toBe('needsSetup'));
+    let oldKey = '';
+    await act(async () => {
+      oldKey = await first.result.current.setup('correct horse 1');
+    });
+    act(() => first.result.current.confirmRecovery());
+    await act(async () => {
+      await expect(first.result.current.changePassword('wrong', 'brand new pass 2', false)).rejects.toBeInstanceOf(WrongPasswordError);
+    });
+    let newKey: string | null = null;
+    await act(async () => {
+      newKey = await first.result.current.changePassword('correct horse 1', 'brand new pass 2', true);
+    });
+    expect(newKey).toMatch(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
+    expect(newKey).not.toBe(oldKey);
+    first.unmount();
+
+    const second = harness({ srv });
+    await waitFor(() => expect(second.result.current.state).toBe('locked'));
+    await act(async () => {
+      await expect(second.result.current.unlock('correct horse 1')).rejects.toBeInstanceOf(WrongPasswordError);
+    });
+    await act(async () => {
+      await second.result.current.recover(newKey!, 'third password 3');
+    });
+    expect(second.result.current.state).toBe('unlocked');
+  });
+
+  it('delete account needs the master password and signs out', async () => {
+    const { result, auth, srv } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await result.current.setup('correct horse 1');
+    });
+    act(() => result.current.confirmRecovery());
+    await act(async () => {
+      await expect(result.current.deleteAccount('nope')).rejects.toBeInstanceOf(WrongPasswordError);
+    });
+    await act(async () => {
+      await result.current.deleteAccount('correct horse 1');
+    });
+    expect(auth.logout).toHaveBeenCalled();
+    expect(result.current.state).toBe('signedOut');
+    expect(srv.user('tok').account.initialized).toBe(false);
+  });
+
+  it('autoLockMinutes from settings drives the idle timer', async () => {
+    const { result } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await result.current.setup('correct horse 1');
+    });
+    act(() => result.current.confirmRecovery());
+    await act(async () => {
+      await result.current.setAutoLock(1);
+    });
+    vi.useFakeTimers();
+    act(() => result.current.touch());
+    act(() => vi.advanceTimersByTime(59_000));
+    expect(result.current.state).toBe('unlocked');
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(result.current.state).toBe('locked');
+  });
+
   it('signOut clears session', async () => {
     const { result, auth } = harness();
     await waitFor(() => expect(result.current.state).toBe('needsSetup'));

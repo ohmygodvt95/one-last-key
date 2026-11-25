@@ -9,6 +9,7 @@ import {
   formatRecoveryKey,
   parseRecoveryKey,
   recoverVault,
+  rotateRecoveryKey,
   unlockVault,
 } from './vault';
 
@@ -70,6 +71,17 @@ describe('vault keys', () => {
   it('recover rejects wrong recovery key', async () => {
     const { setup } = await createVault('u1', 'old password 1', FAST);
     await expect(recoverVault(accountFrom('u1', setup), formatRecoveryKey(generateKey()), 'new password 2', FAST)).rejects.toBeInstanceOf(WrongPasswordError);
+  });
+
+  it('rotateRecoveryKey makes a new working recovery key', async () => {
+    const { setup, vaultKey, recoveryKey: oldKey } = await createVault('u1', 'old password 1', FAST);
+    const acct = accountFrom('u1', setup);
+    const r = await rotateRecoveryKey(acct, vaultKey);
+    expect(r.recoveryKey).not.toBe(oldKey);
+    expect(r.recoveryProofHash).toBe(await proofHash(await deriveProof(parseRecoveryKey(r.recoveryKey))));
+    const next = { ...acct, recoveryProtectedVaultKey: r.recoveryProtectedVaultKey };
+    expect((await recoverVault(next, r.recoveryKey, 'new password 2', FAST)).vaultKey).toEqual(vaultKey);
+    await expect(recoverVault(next, oldKey, 'x'.repeat(12), FAST)).rejects.toBeInstanceOf(WrongPasswordError);
   });
 
   it('change password keeps vault key', async () => {
