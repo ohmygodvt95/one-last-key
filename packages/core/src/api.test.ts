@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { ApiClient, ApiError } from './api';
+import { FakeServer } from './testing/fakeServer';
+
+describe('ApiClient', () => {
+  it('api client retries once after 401 with fresh token', async () => {
+    const srv = new FakeServer();
+    srv.expired.add('tok');
+    const requested: (boolean | undefined)[] = [];
+    const api = new ApiClient('http://api.test', async (o) => {
+      requested.push(o?.forceRefresh);
+      return o?.forceRefresh ? 'fresh-tok' : 'tok';
+    }, srv.fetch);
+    const acct = await api.getAccount();
+    expect(acct.email).toBe('tok@x.com');
+    expect(srv.calls).toBe(2);
+    expect(requested).toEqual([undefined, true]);
+  });
+
+  it('gives up after a second 401', async () => {
+    const srv = new FakeServer();
+    srv.expired.add('tok');
+    const api = new ApiClient('http://api.test', async () => 'tok', srv.fetch);
+    await expect(api.getAccount()).rejects.toMatchObject({ status: 401, code: 'unauthorized' });
+    expect(srv.calls).toBe(2);
+  });
+
+  it('maps error body to ApiError code', async () => {
+    const srv = new FakeServer();
+    const api = new ApiClient('http://api.test/', async () => 'tok', srv.fetch);
+    const err = await api.restoreItem('missing').catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 404, code: 'not_found' });
+  });
+
+  it('network failure becomes ApiError with status 0', async () => {
+    const api = new ApiClient('http://api.test', async () => 'tok', async () => {
+      throw new TypeError('fetch failed');
+    });
+    await expect(api.getAccount()).rejects.toMatchObject({ status: 0, code: 'network' });
+  });
+});
