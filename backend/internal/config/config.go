@@ -1,0 +1,49 @@
+// Package config loads runtime configuration from environment variables.
+package config
+
+import (
+	"os"
+	"strings"
+)
+
+type Config struct {
+	Port          string
+	DBDriver      string
+	DBDSN         string
+	OIDCIssuer    string
+	OIDCJWKSURL   string
+	OIDCAudience  string
+	AllowedEmails []string
+	CORSOrigins   []string
+}
+
+func Load() (Config, error) {
+	c := Config{
+		Port:          env("PORT", "8080"),
+		DBDriver:      env("DB_DRIVER", "sqlite"),
+		DBDSN:         env("DB_DSN", "file:data/vault.db?_pragma=foreign_keys(1)"),
+		OIDCIssuer:    strings.TrimRight(os.Getenv("OIDC_ISSUER"), "/"),
+		OIDCAudience:  env("OIDC_AUDIENCE", "vault-api"),
+		AllowedEmails: list(os.Getenv("ALLOWED_EMAILS")),
+		CORSOrigins:   list(os.Getenv("CORS_ORIGINS")),
+	}
+	c.OIDCJWKSURL = env("OIDC_JWKS_URL", c.OIDCIssuer+"/protocol/openid-connect/certs")
+	return c, nil
+}
+
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func list(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
