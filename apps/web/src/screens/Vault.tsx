@@ -1,3 +1,204 @@
+import { ApiError, type LoginData, emptyLogin, isLogin } from '@my-password/core';
+import { Lock, LogOut, Menu, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Preferences } from '../components/Preferences';
+import { Alert, Button, IconButton, cx } from '../components/ui';
+import { useT } from '../i18n';
+import { useSession } from '../session';
+import { CategoryManager } from '../vault/CategoryManager';
+import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
+import { ItemList } from '../vault/ItemList';
+import { Sidebar } from '../vault/Sidebar';
+import { type Filter, type LoginItem, applyFilter, categories as listCategories, siteGroups } from '../vault/filters';
+import { useVault } from '../vault/useVault';
+
 export function VaultScreen() {
-  return null;
+  const s = useSession();
+  return s.store ? <Vault key={s.account?.id} /> : null;
+}
+
+function Vault() {
+  const t = useT();
+  const s = useSession();
+  const store = s.store!;
+  const { items, errors, sync, syncing, syncError } = useVault(store);
+  const [filter, setFilter] = useState<Filter>({ type: 'all' });
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string | null; draft: LoginData } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+
+  const cats = useMemo(() => listCategories(items), [items]);
+  const sites = useMemo(() => siteGroups(items), [items]);
+  const visible = useMemo(() => applyFilter(items, filter, query), [items, filter, query]);
+  const counts = useMemo(() => {
+    const live = applyFilter(items, { type: 'all' }, '');
+    const byCategory = new Map<string, number>();
+    for (const i of live) if (i.data.categoryId) byCategory.set(i.data.categoryId, (byCategory.get(i.data.categoryId) ?? 0) + 1);
+    return {
+      all: live.length,
+      favorites: live.filter((i) => i.data.favorite).length,
+      trash: applyFilter(items, { type: 'trash' }, '').length,
+      uncategorized: applyFilter(items, { type: 'category', id: null }, '').length,
+      byCategory,
+    };
+  }, [items]);
+
+  // If the filter's category disappears (deleted elsewhere), fall back to All.
+  useEffect(() => {
+    if (filter.type === 'category' && filter.id && !cats.some((c) => c.id === filter.id)) setFilter({ type: 'all' });
+  }, [cats, filter]);
+
+  const selected = items.find((i): i is LoginItem => i.id === selectedId && isLogin(i.data)) ?? null;
+  const mode: DetailMode | null = editing
+    ? { kind: 'edit', item: editing.id ? selected : null, draft: editing.draft }
+    : selected
+      ? { kind: 'view', item: selected }
+      : null;
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setActionError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setActionError(e instanceof ApiError ? `${e.code}` : e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  function startNew() {
+    const draft = emptyLogin();
+    if (filter.type === 'category' && filter.id) draft.categoryId = filter.id;
+    if (filter.type === 'favorites') draft.favorite = true;
+    setNotice(null);
+    setSelectedId(null);
+    setEditing({ id: null, draft });
+  }
+
+  async function save(id: string | null, d: LoginData) {
+    const saved = await store.save(id, d);
+    if (id && saved.id !== id) setNotice(t.conflictSaved);
+    else setNotice(null);
+    setSelectedId(saved.id);
+    setEditing(null);
+  }
+
+  const pickFilter = (f: Filter) => {
+    setFilter(f);
+    setSelectedId(null);
+    setEditing(null);
+    setNavOpen(false);
+  };
+
+  const sidebar = (
+    <Sidebar filter={filter} onFilter={pickFilter} categories={cats} sites={sites} counts={counts} onManageCategories={() => setManageOpen(true)} />
+  );
+  const showDetail = mode !== null;
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 sm:px-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <IconButton label={t.categories} className="md:hidden" onClick={() => setNavOpen(true)}>
+          <Menu size={18} />
+        </IconButton>
+        <div className="hidden w-52 shrink-0 items-center gap-2 font-semibold md:flex">
+          <img src="/favicon.svg" alt="" className="size-6" />
+          {t.appName}
+        </div>
+        <div className="relative max-w-xl flex-1">
+          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.search}
+            aria-label={t.search}
+            className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 pr-3 pl-9 text-sm focus:border-accent-500 focus:bg-white focus:ring-2 focus:ring-accent-500/30 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:focus:bg-zinc-900"
+          />
+        </div>
+        <Button size="sm" onClick={startNew} className="shrink-0">
+          <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
+        </Button>
+        <div className="ml-auto flex items-center">
+          <IconButton label={syncing ? t.syncing : t.sync} onClick={() => void sync()} disabled={syncing}>
+            <RefreshCw size={16} className={cx(syncing && 'animate-spin')} />
+          </IconButton>
+          <Preferences />
+          <IconButton label={t.lock} onClick={s.lock}>
+            <Lock size={16} />
+          </IconButton>
+          <IconButton label={`${t.signOut} (${s.account?.email ?? ''})`} onClick={() => void s.signOut()}>
+            <LogOut size={16} />
+          </IconButton>
+        </div>
+      </header>
+
+      {(syncError || actionError || errors.length > 0) && (
+        <div className="space-y-1 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
+          {syncError && <Alert>{`${t.syncFailed}: ${syncError}`}</Alert>}
+          {actionError && <Alert>{actionError}</Alert>}
+          {errors.length > 0 && <Alert tone="warning">{`${errors.length} ${t.corruptItems}`}</Alert>}
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white md:block dark:border-zinc-800 dark:bg-zinc-900">{sidebar}</aside>
+        {navOpen && (
+          <div className="fixed inset-0 z-40 md:hidden">
+            <div className="absolute inset-0 bg-zinc-950/40" onClick={() => setNavOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-white shadow-xl dark:bg-zinc-900">
+              <div className="flex justify-end p-2">
+                <IconButton label={t.close} onClick={() => setNavOpen(false)}>
+                  <X size={16} />
+                </IconButton>
+              </div>
+              {sidebar}
+            </aside>
+          </div>
+        )}
+        <section
+          aria-label={t.all}
+          className={cx('min-w-0 flex-1 overflow-y-auto border-r border-zinc-200 bg-white md:max-w-sm dark:border-zinc-800 dark:bg-zinc-900', showDetail && 'hidden md:block')}
+        >
+          <ItemList
+            items={visible}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              setSelectedId(id);
+              setEditing(null);
+              setNotice(null);
+            }}
+            emptyText={query ? t.noResults : t.empty}
+          />
+        </section>
+        <section className={cx('min-w-0 flex-1 overflow-y-auto', !showDetail && 'hidden md:block')}>
+          {mode ? (
+            <ItemDetail
+              mode={mode}
+              categories={cats}
+              notice={notice && <Alert tone="info">{notice}</Alert>}
+              onBack={() => {
+                setSelectedId(null);
+                setEditing(null);
+              }}
+              onEdit={() => selected && setEditing({ id: selected.id, draft: selected.data })}
+              onCancel={() => setEditing(null)}
+              onSave={save}
+              onTrash={(id) => void act(() => store.remove(id))}
+              onRestore={(id) => void act(() => store.restore(id))}
+              onPurge={(id) => void act(async () => {
+                await store.purge(id);
+                setSelectedId(null);
+              })}
+            />
+          ) : (
+            <p className="hidden p-10 text-center text-sm text-zinc-500 md:block">{t.selectItem}</p>
+          )}
+        </section>
+      </div>
+      <CategoryManager open={manageOpen} onOpenChange={setManageOpen} store={store} categories={cats} />
+    </div>
+  );
 }
