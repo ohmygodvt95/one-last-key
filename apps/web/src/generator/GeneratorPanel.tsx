@@ -3,7 +3,7 @@ import { Switch, ToggleGroup } from 'radix-ui';
 import { Check, Copy, RefreshCw } from 'lucide-react';
 import { type ReactNode, useId, useMemo, useState } from 'react';
 import { copySecret } from '../clipboard';
-import { Button, IconButton, cx, inputClass } from '../components/ui';
+import { Button, IconButton, cx, inputBaseClass } from '../components/ui';
 import { useT } from '../i18n';
 
 function Toggle({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
@@ -42,7 +42,7 @@ function NumberRow({ label, value, min, max, disabled, onChange, slider }: { lab
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="w-32 accent-accent-600 sm:w-44"
+          className="w-28 shrink-0 accent-accent-600 sm:w-40"
         />
       )}
       <input
@@ -53,7 +53,7 @@ function NumberRow({ label, value, min, max, disabled, onChange, slider }: { lab
         value={value}
         disabled={disabled}
         onChange={(e) => e.target.value !== '' && onChange(Number(e.target.value))}
-        className={cx(inputClass, 'h-8 w-16 px-2 text-center tabular-nums disabled:opacity-50')}
+        className={cx(inputBaseClass, 'h-8 w-16 shrink-0 px-2 text-center tabular-nums disabled:opacity-50')}
       />
     </div>
   );
@@ -208,7 +208,7 @@ function SymbolSetRow({ label, value, onChange, disabled, maxLength }: { label: 
           setText(e.target.value);
           if (e.target.value !== '' || maxLength) onChange(e.target.value);
         }}
-        className={cx(inputClass, 'h-8 w-44 px-2 font-mono disabled:opacity-50', !!maxLength && 'w-16 text-center')}
+        className={cx(inputBaseClass, 'h-8 shrink-0 px-2 font-mono disabled:opacity-50', maxLength ? 'w-16 text-center' : 'w-40 sm:w-44')}
       />
     </div>
   );

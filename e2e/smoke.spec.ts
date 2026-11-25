@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { MASTER, resetDb } from './helpers';
 
-const MASTER = 'correct horse battery 9';
+test.beforeEach(() => resetDb());
 
 test('web vault: sign in, set up, add, lock, unlock, trash, restore', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);

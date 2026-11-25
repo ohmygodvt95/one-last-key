@@ -1,0 +1,8 @@
+url,username,password,totp,extra,name,grouping,fav
+https://github.com/login,octo,gh-Pass#1,,,GitHub,,1
+https://vcbdigibank.vietcombank.com.vn,0912345678,"vcb,""pw""",,"Ghi chú dòng 1, có dấu phẩy
+dòng 2 ""trích dẫn""",Vietcombank,Ngân hàng,0
+https://shopee.vn/buyer/login,người_mua,mật-khẩu-đẹp,,,Shopee Việt Nam,,0
+https://accounts.google.com,me@gmail.com,gmail-pw,,,Gmail,,0
+http://sn,,,,secret wifi note,Wifi nhà,Notes,0
+https://github.com/login,octo,gh-Pass#1,,,GitHub copy,,0
