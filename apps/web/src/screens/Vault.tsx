@@ -6,6 +6,7 @@ import { Alert, Button, IconButton, cx } from '../components/ui';
 import { useT } from '../i18n';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useSession } from '../session';
+import { SettingsView } from '../settings/SettingsView';
 import { CategoryManager } from '../vault/CategoryManager';
 import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
 import { ItemList } from '../vault/ItemList';
@@ -32,6 +33,7 @@ function Vault() {
   const [manageOpen, setManageOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
+  const [view, setView] = useState<'vault' | 'settings'>('vault');
 
   const cats = useMemo(() => listCategories(items), [items]);
   const sites = useMemo(() => siteGroups(items), [items]);
@@ -72,6 +74,7 @@ function Vault() {
   };
 
   function startNew() {
+    setView('vault');
     const draft = emptyLogin();
     if (filter.type === 'category' && filter.id) draft.categoryId = filter.id;
     if (filter.type === 'favorites') draft.favorite = true;
@@ -95,6 +98,7 @@ function Vault() {
   }
 
   const pickFilter = (f: Filter) => {
+    setView('vault');
     setFilter(f);
     setSelectedId(null);
     setEditing(null);
@@ -102,7 +106,19 @@ function Vault() {
   };
 
   const sidebar = (
-    <Sidebar filter={filter} onFilter={pickFilter} categories={cats} sites={sites} counts={counts} onManageCategories={() => setManageOpen(true)} />
+    <Sidebar
+      filter={filter}
+      onFilter={pickFilter}
+      categories={cats}
+      sites={sites}
+      counts={counts}
+      onManageCategories={() => setManageOpen(true)}
+      settingsActive={view === 'settings'}
+      onOpenSettings={() => {
+        setView('settings');
+        setNavOpen(false);
+      }}
+    />
   );
   const showDetail = mode !== null;
 
@@ -170,6 +186,12 @@ function Vault() {
             </aside>
           </div>
         )}
+        {view === 'settings' ? (
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <SettingsView store={store} onBack={() => setView('vault')} />
+          </main>
+        ) : (
+          <>
         <section
           aria-label={t.all}
           className={cx('min-w-0 flex-1 overflow-y-auto border-r border-zinc-200 bg-white md:max-w-sm dark:border-zinc-800 dark:bg-zinc-900', showDetail && 'hidden md:block')}
@@ -210,6 +232,8 @@ function Vault() {
             <p className="hidden p-10 text-center text-sm text-zinc-500 md:block">{t.selectItem}</p>
           )}
         </section>
+          </>
+        )}
       </div>
       <GeneratorDialog open={genOpen} onOpenChange={setGenOpen} store={store} />
       <CategoryManager open={manageOpen} onOpenChange={setManageOpen} store={store} categories={cats} />
