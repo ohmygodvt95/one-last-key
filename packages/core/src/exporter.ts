@@ -66,7 +66,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 export function parseExportJson(text: string): PlainExport | EncryptedExport {
   let v: unknown;
   try {
-    v = JSON.parse(text);
+    v = JSON.parse(text.replace(/^\uFEFF/, '').trim());
   } catch {
     throw new ImportFormatError('invalid_json');
   }

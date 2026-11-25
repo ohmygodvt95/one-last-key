@@ -15,7 +15,12 @@ export function normalizeUrl(url: string): string {
   }
 }
 
-const dupKey = (url: string, username: string, password: string) => JSON.stringify([normalizeUrl(url), username, password]);
+/** Same URL, username and password is a duplicate. Without a URL that is too
+ * weak (reused email + password), so the name and notes must match as well. */
+const dupKey = (url: string, username: string, password: string, name: string, notes: string) => {
+  const u = normalizeUrl(url);
+  return JSON.stringify(u ? [u, username, password] : ['', username, password, name.trim(), notes]);
+};
 const foldName = (s: string) => s.trim().toLocaleLowerCase('vi');
 
 /** Decides what to create: skips exact duplicates (url, username, password) of live
@@ -26,12 +31,12 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
     if (i.deletedAt || !isLogin(i.data)) continue;
     const d = i.data;
     const urls = d.urls.length ? d.urls.map((u) => u.url) : [''];
-    for (const u of urls) seen.add(dupKey(u, d.username, d.password));
+    for (const u of urls) seen.add(dupKey(u, d.username, d.password, d.name, d.notes));
   }
   const logins: ImportedLogin[] = [];
   let duplicates = 0;
   for (const l of parsed.logins) {
-    const key = dupKey(l.url, l.username, l.password);
+    const key = dupKey(l.url, l.username, l.password, l.name, l.notes);
     if (seen.has(key)) {
       duplicates++;
       continue;
@@ -98,4 +103,11 @@ export async function runImport(
     step();
   }
   return { imported, failed };
+}
+
+/** Syncs first, then plans: the local cache may miss items written by another
+ * device or by an earlier import whose responses were lost. */
+export async function prepareImport(store: VaultStore, parsed: ParsedImport): Promise<ImportPlan> {
+  await store.sync();
+  return planImport(store.items(), parsed);
 }

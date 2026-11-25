@@ -63,6 +63,11 @@ describe('exporter', () => {
     expect(() => parseExportJson(JSON.stringify({ ...plain, version: 2 }))).toThrow(expect.objectContaining({ code: 'unsupported_version' }));
   });
 
+  it('accepts files that start with a BOM or whitespace', async () => {
+    const enc = await encryptExport(buildPlainExport(items, NOW), 'export password 1', FAST);
+    expect(parseExportJson('\uFEFF\n' + JSON.stringify(enc))).toEqual(enc);
+  });
+
   it('rejects garbage json', () => {
     expect(() => parseExportJson('{not json')).toThrow(expect.objectContaining({ code: 'invalid_json' }));
     expect(() => parseExportJson('{"hello":1}')).toThrow(expect.objectContaining({ code: 'unknown_format' }));

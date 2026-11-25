@@ -1,4 +1,5 @@
 import {
+  ApiError,
   type EncryptedExport,
   type ImportPlan,
   type ParsedImport,
@@ -8,7 +9,7 @@ import {
   decryptExport,
   detectAndParse,
   parseExportJson,
-  planImport,
+  prepareImport,
   plainExportToImport,
   runImport,
 } from '@my-password/core';
@@ -32,20 +33,22 @@ export function ImportSection({ store }: { store: VaultStore }) {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const preview = (file: string, parsed: ParsedImport) => setStep({ kind: 'preview', file, parsed, plan: planImport(store.items(), parsed) });
+  const preview = async (file: string, parsed: ParsedImport) =>
+    setStep({ kind: 'preview', file, parsed, plan: await prepareImport(store, parsed) });
 
   async function onFile(f: File | undefined) {
     if (!f) return;
     setError(null);
     const text = await f.text();
     try {
-      preview(f.name, detectAndParse(text));
+      await preview(f.name, detectAndParse(text));
     } catch (e) {
       if (e instanceof ImportFormatError && e.code === 'encrypted') {
         const enc = parseExportJson(text) as EncryptedExport;
         setPw('');
         setStep({ kind: 'password', file: f.name, enc });
       } else if (e instanceof ImportFormatError) setError(t.importErrors[e.code]);
+      else if (e instanceof ApiError) setError(`${t.syncFailed}: ${e.code}`);
       else setError(e instanceof Error ? e.message : String(e));
     } finally {
       if (fileRef.current) fileRef.current.value = '';
@@ -58,7 +61,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
     setBusy(true);
     setError(null);
     try {
-      preview(step.file, plainExportToImport(await decryptExport(step.enc, pw)));
+      await preview(step.file, plainExportToImport(await decryptExport(step.enc, pw)));
       setPw('');
     } catch (err) {
       setError(err instanceof WrongPasswordError ? t.wrongFilePassword : err instanceof ImportFormatError ? t.importErrors[err.code] : String(err));
@@ -69,10 +72,17 @@ export function ImportSection({ store }: { store: VaultStore }) {
 
   async function run() {
     if (step.kind !== 'preview') return;
-    const plan = step.plan;
-    setStep({ kind: 'running', done: 0, total: plan.newCategories.length + plan.logins.length });
-    const res = await runImport(store, plan, (done, total) => setStep({ kind: 'running', done, total }));
-    setStep({ kind: 'done', ...res });
+    const parsed = step.parsed;
+    setStep({ kind: 'running', done: 0, total: step.plan.newCategories.length + step.plan.logins.length });
+    try {
+      // Re-plan right before writing: something may have synced since the preview.
+      const plan = await prepareImport(store, parsed);
+      const res = await runImport(store, plan, (done, total) => setStep({ kind: 'running', done, total }));
+      setStep({ kind: 'done', ...res });
+    } catch (e) {
+      setError(e instanceof ApiError ? `${t.syncFailed}: ${e.code}` : String(e));
+      setStep({ kind: 'idle' });
+    }
   }
 
   const reset = () => {

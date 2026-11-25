@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiClient } from './api';
 import { generateKey } from './crypto';
 import type { ImportedLogin, ParsedImport } from './importers';
-import { planImport, runImport } from './importPlan';
+import { planImport, prepareImport, runImport } from './importPlan';
 import { type CategoryData, type LoginData, type VaultItem, isLogin } from './items';
 import { VaultStore } from './sync';
 import { FakeServer } from './testing/fakeServer';
@@ -33,6 +33,16 @@ describe('planImport', () => {
     const plan = planImport(existing, parsed([imp('GitHub'), imp('Old'), imp('Mail'), imp('Mail'), imp('Mail', { password: 'other' })]));
     expect(plan.logins.map((l) => `${l.name}:${l.password}`)).toEqual(['Old:Old-pw', 'Mail:Mail-pw', 'Mail:other']);
     expect(plan.duplicates).toBe(2);
+  });
+
+  it('entries without a URL are told apart by name and notes', () => {
+    const noUrl = (name: string, notes = '') => imp(name, { url: '', username: 'me@x.com', password: 'reused', notes });
+    const plan = planImport([], parsed([noUrl('Steam'), noUrl('Epic'), noUrl('Note A', 'a'), noUrl('Note A', 'b'), noUrl('Steam')]));
+    expect(plan.logins.map((l) => `${l.name}/${l.notes}`)).toEqual(['Steam/', 'Epic/', 'Note A/a', 'Note A/b']);
+    expect(plan.duplicates).toBe(1);
+    // …and still deduplicate against the vault on re-import
+    const existing = [{ ...existingLogin('e', '', 'me@x.com', 'reused'), data: { ...(existingLogin('e', '', 'me@x.com', 'reused').data as LoginData), name: 'Epic', urls: [] } }];
+    expect(planImport(existing, parsed([noUrl('Epic')])).duplicates).toBe(1);
   });
 
   it('plan creates only missing categories case-insensitively', () => {
@@ -108,5 +118,42 @@ describe('runImport', () => {
     const seen: [number, number][] = [];
     await runImport(store, planImport([], parsed([imp('A', { categoryName: 'C' }), imp('B')])), (d, t) => seen.push([d, t]));
     expect(seen).toEqual([[1, 3], [2, 3], [3, 3]]);
+  });
+});
+
+describe('prepareImport', () => {
+  it('re-import after a lost response creates no duplicate', async () => {
+    const srv = new FakeServer();
+    const key = generateKey();
+    let dropNext = false;
+    const api = new ApiClient('http://api.test', async () => 'tok', async (input, init) => {
+      const res = await srv.fetch(input, init);
+      if (dropNext && init?.method === 'PUT') {
+        dropNext = false;
+        throw new TypeError('network connection lost'); // the server stored it, the client never heard
+      }
+      return res;
+    });
+    const store = new VaultStore(api, 'u1', key);
+    const file = parsed([imp('A'), imp('B'), imp('C')]);
+    const plan = await prepareImport(store, file);
+    let n = 0;
+    const res = await runImport(store, plan, () => {
+      if (++n === 1) dropNext = true; // the second PUT (B) loses its response
+    });
+    expect(res.failed.map((f) => f.name)).toEqual(['B']);
+    const again = await prepareImport(store, file);
+    expect(again.logins).toHaveLength(0);
+    expect(again.duplicates).toBe(3);
+  });
+
+  it('sees items added on another device since the last sync', async () => {
+    const srv = new FakeServer();
+    const key = generateKey();
+    const api = new ApiClient('http://api.test', async () => 'tok', srv.fetch);
+    const a = new VaultStore(api, 'u1', key);
+    const b = new VaultStore(api, 'u1', key);
+    await runImport(a, await prepareImport(a, parsed([imp('A')])));
+    expect((await prepareImport(b, parsed([imp('A')]))).duplicates).toBe(1);
   });
 });

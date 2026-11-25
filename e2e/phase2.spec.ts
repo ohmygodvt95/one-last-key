@@ -28,6 +28,10 @@ test('password generator: options, copy, use in form, remembered', async ({ page
   await page.getByRole('banner').getByRole('button', { name: 'Tạo mật khẩu' }).click();
   const dialog = page.getByRole('dialog');
   await expect(generated(page)).toHaveText(/^.{20}$/);
+  // Typed key by key, like a person would
+  await dialog.getByRole('spinbutton', { name: 'Độ dài' }).fill('');
+  await dialog.getByRole('spinbutton', { name: 'Độ dài' }).pressSequentially('16');
+  await expect(generated(page)).toHaveText(/^.{16}$/);
   await dialog.getByRole('spinbutton', { name: 'Độ dài' }).fill('32');
   await expect(generated(page)).toHaveText(/^.{32}$/);
 

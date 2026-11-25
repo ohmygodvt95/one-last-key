@@ -1,5 +1,6 @@
 import { DEFAULT_GENERATOR, EFF_WORDS, type GeneratorOptions } from '@my-password/core';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { GeneratorPanel } from './GeneratorPanel';
@@ -33,6 +34,7 @@ describe('GeneratorPanel', () => {
     render(<Harness />);
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Độ dài' }), { target: { value: '8' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Số chữ số tối thiểu' }), { target: { value: '50' } });
+    fireEvent.blur(screen.getByRole('spinbutton', { name: 'Số chữ số tối thiểu' }));
     const minDigits = Number((screen.getByRole('spinbutton', { name: 'Số chữ số tối thiểu' }) as HTMLInputElement).value);
     expect(minDigits).toBeLessThanOrEqual(5);
     expect(output()).toHaveLength(8);
@@ -55,6 +57,30 @@ describe('GeneratorPanel', () => {
     for (const w of words) expect(EFF_WORDS).toContain(w);
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Số từ' }), { target: { value: '7' } });
     expect(output().split('-')).toHaveLength(7);
+  });
+
+  it('length and word count can be typed key by key', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const length = screen.getByRole('spinbutton', { name: 'Độ dài' });
+    await user.clear(length);
+    await user.type(length, '16');
+    expect(output()).toHaveLength(16);
+    await user.clear(length);
+    await user.type(length, '120');
+    expect(output()).toHaveLength(120);
+    // Out-of-range text is corrected when the field loses focus.
+    await user.clear(length);
+    await user.type(length, '3');
+    await user.tab();
+    expect((length as HTMLInputElement).value).toBe('8');
+    expect(output()).toHaveLength(8);
+
+    await user.click(screen.getByRole('radio', { name: 'Cụm từ' }));
+    const words = screen.getByRole('spinbutton', { name: 'Số từ' });
+    await user.clear(words);
+    await user.type(words, '10');
+    expect(output().split('-')).toHaveLength(10);
   });
 
   it('shows the entropy', () => {

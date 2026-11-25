@@ -28,6 +28,14 @@ function Toggle({ label, checked, disabled, onChange }: { label: string; checked
 
 function NumberRow({ label, value, min, max, disabled, onChange, slider }: { label: string; value: number; min: number; max: number; disabled?: boolean; onChange: (n: number) => void; slider?: boolean }) {
   const id = useId();
+  // While focused, show what is being typed ("1" on the way to "16") and only
+  // apply values inside [min, max]; correct the rest when focus leaves.
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (text: string) => {
+    const n = Math.floor(Number(text));
+    if (text.trim() !== '' && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+    setDraft(null);
+  };
   return (
     <div className="flex items-center gap-3 py-1.5">
       <label htmlFor={id} className={cx('min-w-0 flex-1 text-sm', disabled ? 'text-zinc-400' : 'text-zinc-700 dark:text-zinc-300')}>
@@ -48,11 +56,19 @@ function NumberRow({ label, value, min, max, disabled, onChange, slider }: { lab
       <input
         id={id}
         type="number"
+        inputMode="numeric"
         min={min}
         max={max}
-        value={value}
+        value={draft ?? String(value)}
         disabled={disabled}
-        onChange={(e) => e.target.value !== '' && onChange(Number(e.target.value))}
+        onChange={(e) => {
+          const text = e.target.value;
+          setDraft(text);
+          const n = Number(text);
+          if (text !== '' && Number.isInteger(n) && n >= min && n <= max) onChange(n);
+        }}
+        onBlur={(e) => commit(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && commit((e.target as HTMLInputElement).value)}
         className={cx(inputBaseClass, 'h-8 w-16 shrink-0 px-2 text-center tabular-nums disabled:opacity-50')}
       />
     </div>
