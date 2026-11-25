@@ -21,7 +21,10 @@ export type SessionState = {
   /** URL of each frame that runs our content script, from the browser (sender.url). */
   frames?: Record<string, string>;
   /** The menu a content script opened, per tab; the frame must present its token. */
-  menus?: Record<string, { token: string; frameId: number; mode: 'fill' | 'signup'; until: number }>;
+  /** Keyed "<tabId>:menu" or "<tabId>:bar". */
+  menus?: Record<string, { token: string; frameId: number; mode: 'fill' | 'signup' | 'save'; until: number }>;
+  /** Credentials a page just submitted, waiting for the user to save them (max 5 minutes). */
+  pendingSave?: Record<string, { url: string; username: string; password: string; until: number }>;
   /** Username filled on step 1 of a multi-step login; the password follows on step 2. */
   pendingFill?: Record<string, { domain: string; id: string; until: number }>;
 };

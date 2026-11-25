@@ -56,6 +56,13 @@ describe('content and menu frame messages', () => {
     await expect(content.handleFrame({ type: 'frame:list', frameId: 3, token: 'guess' }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
   });
 
+  it('the web vault itself is excluded', async () => {
+    const { content } = await setup();
+    await chromeFake.storage.local.set({ config: { oidcIssuer: 'http://id.test', extensionClientId: 'ext', webUrl: 'https://vault.example' } });
+    expect(await content.handleContent({ type: 'cs:hello' }, tab('https://vault.example/'))).toEqual({ frameId: 0, disabled: true });
+    await expect(content.handleContent({ type: 'cs:capture', username: 'me', password: 'master' }, tab('https://vault.example/'))).rejects.toMatchObject({ code: 'disabled' });
+  });
+
   it('content scripts on non-web URLs are refused', async () => {
     const { content } = await setup();
     await expect(content.handleContent({ type: 'cs:hello' }, tab('chrome-extension://evil/x'))).rejects.toMatchObject({ code: 'bad_sender' });

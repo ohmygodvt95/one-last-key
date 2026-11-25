@@ -68,3 +68,27 @@ export class MenuFrame {
     this.frame.remove();
   }
 }
+
+export class SaveBarFrame {
+  frame: HTMLIFrameElement;
+  private onMessage = (e: MessageEvent) => {
+    if (e.source !== this.frame.contentWindow || typeof e.data !== 'object' || !e.data) return;
+    if (e.data.type === 'mp-resize') this.frame.style.height = `${Math.min(Number(e.data.height) || 0, 320)}px`;
+  };
+  constructor(src: string) {
+    this.frame = document.createElement('iframe');
+    this.frame.setAttribute('data-mp-savebar', '');
+    this.frame.src = src;
+    this.frame.title = 'My Password';
+    Object.assign(this.frame.style, {
+      position: 'fixed', zIndex: Z, top: '12px', right: '12px', width: '360px', maxWidth: 'calc(100vw - 24px)', height: '150px',
+      border: '0', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.08)', colorScheme: 'normal',
+    });
+    window.addEventListener('message', this.onMessage);
+    document.documentElement.append(this.frame);
+  }
+  remove() {
+    window.removeEventListener('message', this.onMessage);
+    this.frame.remove();
+  }
+}

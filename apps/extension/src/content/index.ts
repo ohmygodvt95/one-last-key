@@ -1,6 +1,7 @@
+import { CaptureWatcher } from './capture';
 import { type LoginForm, detectLoginForms } from './detect';
 import { setFieldValue } from './fill';
-import { FieldIcon, MenuFrame } from './ui';
+import { FieldIcon, MenuFrame, SaveBarFrame } from './ui';
 
 type BgReply<T> = { ok: true; data: T } | { ok: false; code: string };
 const send = async <T,>(msg: object): Promise<T | null> => {
@@ -16,6 +17,19 @@ let frameId = 0;
 let forms: LoginForm[] = [];
 const icons = new Map<HTMLInputElement, FieldIcon>();
 let menu: MenuFrame | null = null;
+let bar: SaveBarFrame | null = null;
+
+function showBar(token: string) {
+  bar?.remove();
+  bar = new SaveBarFrame(chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(token)}&mode=save`));
+}
+
+const watcher = new CaptureWatcher(
+  () => forms,
+  (c) => {
+    void send<{ token: string | null }>({ type: 'cs:capture', username: c.username, password: c.password }).then((r) => r?.token && showBar(r.token));
+  },
+);
 
 function formOf(input: HTMLInputElement): LoginForm | undefined {
   return forms.find((f) => f.username === input || f.password === input || f.newPasswords.includes(input));
@@ -52,6 +66,7 @@ async function offerPending(form: LoginForm) {
 
 function scan() {
   forms = detectLoginForms(document);
+  watcher.rescan();
   const wanted = new Set<HTMLInputElement>();
   for (const f of forms) {
     for (const el of [f.username, f.password, ...f.newPasswords]) if (el) wanted.add(el);
@@ -89,6 +104,9 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
     reply({ filledPassword: !!pw });
   } else if (msg.type === 'closeMenu') {
     closeMenu();
+  } else if (msg.type === 'closeBar') {
+    bar?.remove();
+    bar = null;
   } else if (msg.type === 'openMenu') {
     const active = document.activeElement;
     const target = active instanceof HTMLInputElement && formOf(active) ? active : (forms[0]?.username ?? forms[0]?.password ?? null);
@@ -107,9 +125,16 @@ window.addEventListener('scroll', placeAll, { passive: true, capture: true });
 window.addEventListener('resize', placeAll, { passive: true });
 
 void (async () => {
-  const hello = await send<{ frameId: number }>({ type: 'cs:hello' });
-  if (!hello) return;
+  const hello = await send<{ frameId: number; disabled?: boolean }>({ type: 'cs:hello' });
+  if (!hello || hello.disabled) {
+    watcher.stop();
+    return;
+  }
   frameId = hello.frameId;
   scan();
+  if (window === window.top) {
+    const pending = await send<{ token: string | null }>({ type: 'cs:pendingSave' });
+    if (pending?.token) showBar(pending.token);
+  }
   new MutationObserver(scheduleScan).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['type', 'style', 'class', 'hidden'] });
 })();
