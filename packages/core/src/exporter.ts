@@ -1,13 +1,15 @@
 import { type KdfParams, decrypt, deriveMasterKey, encrypt, newKdfParams, DecryptError } from './crypto';
 import { utf8Decode, utf8Encode } from './encoding';
-import { ImportFormatError, type ParsedImport, registerJsonImporter } from './importers';
-import { type LoginData, type VaultItem, isCategory, isLogin } from './items';
+import { ImportFormatError, type ImportedProfile, type ParsedImport, registerJsonImporter } from './importers';
+import { type LoginData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isProfile } from './items';
 import { WrongPasswordError } from './vault';
 
 export const EXPORT_FORMAT = 'my-password-export';
 export const EXPORT_VERSION = 1;
 
 export type ExportedLogin = Omit<LoginData, 'kind' | 'categoryId'> & { category: string | null };
+
+export type ExportedProfile = Omit<ProfileData, 'kind' | 'categoryId'> & { category: string | null };
 
 export type PlainExport = {
   format: typeof EXPORT_FORMAT;
@@ -16,6 +18,8 @@ export type PlainExport = {
   exportedAt: string;
   categories: { id: string; name: string }[];
   logins: ExportedLogin[];
+  /** Absent in files from before profiles existed. */
+  profiles?: ExportedProfile[];
 };
 
 export type EncryptedExport = {
@@ -37,7 +41,11 @@ export function buildPlainExport(items: VaultItem[], now = new Date()): PlainExp
     const { kind: _kind, categoryId, ...rest } = i.data as LoginData;
     return { ...rest, category: (categoryId && names.get(categoryId)) || null };
   });
-  return { format: EXPORT_FORMAT, version: EXPORT_VERSION, encrypted: false, exportedAt: now.toISOString(), categories, logins };
+  const profiles = live.filter((i) => isProfile(i.data)).map((i) => {
+    const { kind: _kind, categoryId, ...rest } = i.data as ProfileData;
+    return { ...rest, category: (categoryId && names.get(categoryId)) || null };
+  });
+  return { format: EXPORT_FORMAT, version: EXPORT_VERSION, encrypted: false, exportedAt: now.toISOString(), categories, logins, profiles };
 }
 
 export async function encryptExport(plain: PlainExport, password: string, kdfOverrides?: Partial<Omit<KdfParams, 'salt'>>): Promise<EncryptedExport> {
@@ -104,9 +112,16 @@ export function plainExportToImport(p: PlainExport): ParsedImport {
       passwordUpdatedAt: typeof l.passwordUpdatedAt === 'string' ? l.passwordUpdatedAt : null,
     };
   });
+  const profiles = (Array.isArray(p.profiles) ? p.profiles : []).filter((x) => x && typeof x === 'object').map((x) => {
+    const categoryName = typeof x.category === 'string' && x.category ? x.category : null;
+    if (categoryName && !categories.includes(categoryName)) categories.push(categoryName);
+    const out = { name: str(x.name), categoryName } as ImportedProfile;
+    for (const f of PROFILE_FIELDS) out[f] = str(x[f]);
+    return out;
+  });
   // Empty categories are kept too, so a restore recreates the full structure.
   for (const c of p.categories) if (c && typeof c.name === 'string' && c.name && !categories.includes(c.name)) categories.push(c.name);
-  return { source: 'my-password', logins, categories, skipped: [] };
+  return { source: 'my-password', logins, categories, skipped: [], profiles };
 }
 
 registerJsonImporter((text) => {

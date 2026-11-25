@@ -1,4 +1,4 @@
-import { ApiError, type LoginData, emptyLogin, isLogin } from '@my-password/core';
+import { ApiError, type LoginData, type ProfileData, emptyLogin, emptyProfile, isLogin } from '@my-password/core';
 import { Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Preferences } from '../components/Preferences';
@@ -11,7 +11,8 @@ import { CategoryManager } from '../vault/CategoryManager';
 import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
 import { ItemList } from '../vault/ItemList';
 import { Sidebar } from '../vault/Sidebar';
-import { type Filter, type LoginItem, applyFilter, categories as listCategories, siteGroups } from '../vault/filters';
+import { type Filter, type LoginItem, applyFilter, categories as listCategories, profileItems, siteGroups } from '../vault/filters';
+import { ProfileDetail, ProfileList } from '../vault/Profiles';
 import { useVault } from '../vault/useVault';
 
 export function VaultScreen() {
@@ -34,6 +35,7 @@ function Vault() {
   const [navOpen, setNavOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
   const [view, setView] = useState<'vault' | 'settings'>('vault');
+  const [profileEdit, setProfileEdit] = useState<{ id: string | null; draft: ProfileData } | null>(null);
 
   const cats = useMemo(() => listCategories(items), [items]);
   const sites = useMemo(() => siteGroups(items), [items]);
@@ -45,7 +47,8 @@ function Vault() {
     return {
       all: live.length,
       favorites: live.filter((i) => i.data.favorite).length,
-      trash: applyFilter(items, { type: 'trash' }, '').length,
+      trash: applyFilter(items, { type: 'trash' }, '').length + profileItems(items, true).length,
+      profiles: profileItems(items).length,
       uncategorized: applyFilter(items, { type: 'category', id: null }, '').length,
       byCategory,
     };
@@ -73,8 +76,32 @@ function Vault() {
     }
   };
 
+  const profileMode = filter.type === 'profiles' || filter.type === 'trash';
+  const profiles = useMemo(() => (filter.type === 'profiles' ? profileItems(items) : filter.type === 'trash' ? profileItems(items, true) : []), [items, filter]);
+  const selectedProfile = profiles.find((p) => p.id === selectedId) ?? null;
+
+  async function saveProfile(id: string | null, d: ProfileData, baseRevision?: number) {
+    let saved;
+    try {
+      saved = await store.save(id, d, baseRevision);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return s.expire();
+      throw e;
+    }
+    setNotice(id && saved.id !== id ? t.conflictSaved : null);
+    setSelectedId(saved.id);
+    setProfileEdit(null);
+  }
+
   function startNew() {
     setView('vault');
+    setNotice(null);
+    if (filter.type === 'profiles') {
+      setSelectedId(null);
+      setEditing(null);
+      setProfileEdit({ id: null, draft: emptyProfile() });
+      return;
+    }
     const draft = emptyLogin();
     if (filter.type === 'category' && filter.id) draft.categoryId = filter.id;
     if (filter.type === 'favorites') draft.favorite = true;
@@ -99,6 +126,7 @@ function Vault() {
 
   const pickFilter = (f: Filter) => {
     setView('vault');
+    setProfileEdit(null);
     setFilter(f);
     setSelectedId(null);
     setEditing(null);
@@ -120,7 +148,8 @@ function Vault() {
       }}
     />
   );
-  const showDetail = mode !== null;
+  const profileShown = profileMode && (profileEdit !== null || !!selectedProfile);
+  const showDetail = mode !== null || profileShown;
 
   return (
     <div className="flex h-full flex-col">
@@ -196,19 +225,54 @@ function Vault() {
           aria-label={t.all}
           className={cx('min-w-0 flex-1 overflow-y-auto border-r border-zinc-200 bg-white md:max-w-sm dark:border-zinc-800 dark:bg-zinc-900', showDetail && 'hidden md:block')}
         >
-          <ItemList
-            items={visible}
-            selectedId={selectedId}
-            onSelect={(id) => {
-              setSelectedId(id);
-              setEditing(null);
-              setNotice(null);
-            }}
-            emptyText={query ? t.noResults : t.empty}
-          />
+          {filter.type !== 'profiles' && (
+            <ItemList
+              items={visible}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setEditing(null);
+                setProfileEdit(null);
+                setNotice(null);
+              }}
+              emptyText={query ? t.noResults : filter.type === 'trash' && profiles.length ? '' : t.empty}
+            />
+          )}
+          {profileMode && (filter.type === 'profiles' || profiles.length > 0) && (
+            <ProfileList
+              items={profiles}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setEditing(null);
+                setProfileEdit(null);
+                setNotice(null);
+              }}
+              emptyText={t.noProfiles}
+            />
+          )}
         </section>
         <section className={cx('min-w-0 flex-1 overflow-y-auto', !showDetail && 'hidden md:block')}>
-          {mode ? (
+          {profileShown ? (
+            <ProfileDetail
+              item={profileEdit ? (profileEdit.id ? selectedProfile : null) : selectedProfile}
+              draft={profileEdit?.draft ?? null}
+              categories={cats}
+              onEdit={() => selectedProfile && setProfileEdit({ id: selectedProfile.id, draft: selectedProfile.data })}
+              onCancel={() => setProfileEdit(null)}
+              onBack={() => {
+                setSelectedId(null);
+                setProfileEdit(null);
+              }}
+              onSave={saveProfile}
+              onTrash={(id) => void act(() => store.remove(id))}
+              onRestore={(id) => void act(() => store.restore(id))}
+              onPurge={(id) => void act(async () => {
+                await store.purge(id);
+                setSelectedId(null);
+              })}
+            />
+          ) : mode ? (
             <ItemDetail
               mode={mode}
               categories={cats}

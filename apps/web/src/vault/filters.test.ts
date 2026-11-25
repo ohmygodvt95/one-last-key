@@ -52,3 +52,14 @@ describe('siteGroups', () => {
     ]);
   });
 });
+
+describe('profileItems', () => {
+  it('separates live and trashed profiles, sorted by name', async () => {
+    const { profileItems } = await import('./filters');
+    const p = (id: string, name: string, deletedAt: string | null = null): VaultItem => ({ id, revision: 1, deletedAt, data: { kind: 'profile', name, categoryId: null, fullName: '', email: '', phone: '', company: '', address1: '', address2: '', city: '', state: '', postalCode: '', country: '' } });
+    const all = [p('1', 'Work'), p('2', 'Home'), p('3', 'Old', '2026-01-01'), ...items];
+    expect(profileItems(all).map((i) => i.data.name)).toEqual(['Home', 'Work']);
+    expect(profileItems(all, true).map((i) => i.data.name)).toEqual(['Old']);
+    expect(applyFilter(all, { type: 'profiles' }, '')).toEqual([]);
+  });
+});

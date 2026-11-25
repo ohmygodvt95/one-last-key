@@ -1,6 +1,8 @@
 import { CaptureWatcher } from './capture';
 import { type LoginForm, detectLoginForms } from './detect';
-import { setFieldValue } from './fill';
+import { setFieldValue, setSelectValue } from './fill';
+import { type ProfileForm, detectProfileForms, profileValues } from './profileDetect';
+import type { ProfileData } from '@my-password/core';
 import { FieldIcon, MenuFrame, SaveBarFrame } from './ui';
 
 type BgReply<T> = { ok: true; data: T } | { ok: false; code: string };
@@ -15,6 +17,8 @@ const send = async <T,>(msg: object): Promise<T | null> => {
 
 let frameId = 0;
 let forms: LoginForm[] = [];
+let profileForms: ProfileForm[] = [];
+const profileFormOf = (el: HTMLInputElement) => profileForms.find((f) => f.fields.has(el));
 const icons = new Map<HTMLInputElement, FieldIcon>();
 let menu: MenuFrame | null = null;
 let bar: SaveBarFrame | null = null;
@@ -42,7 +46,13 @@ function closeMenu() {
 
 async function openMenu(input: HTMLInputElement) {
   const form = formOf(input);
-  if (!form) return;
+  if (!form) {
+    if (!profileFormOf(input)) return;
+    closeMenu();
+    const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode: 'profile' });
+    if (opened) menu = new MenuFrame(input, chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=profile`));
+    return;
+  }
   closeMenu();
   const mode = form.kind === 'signup' && (form.newPasswords.includes(input) || !form.password || form.newPasswords.includes(form.password)) ? 'signup' : 'fill';
   const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode });
@@ -72,6 +82,8 @@ function scan() {
     for (const el of [f.username, f.password, ...f.newPasswords]) if (el) wanted.add(el);
     void offerPending(f);
   }
+  profileForms = detectProfileForms(document);
+  for (const pf of profileForms) for (const el of pf.fields.keys()) if (el instanceof HTMLInputElement && !wanted.has(el)) wanted.add(el);
   for (const [el, icon] of icons) {
     if (!wanted.has(el) || !el.isConnected) {
       icon.remove();
@@ -102,6 +114,19 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
     const pw = form.password && !form.newPasswords.includes(form.password) ? form.password : null;
     if (pw && msg.password !== undefined) setFieldValue(pw, msg.password);
     reply({ filledPassword: !!pw });
+  } else if (msg.type === 'fillProfile') {
+    const anchor = menu?.anchor;
+    const pf = (anchor && profileFormOf(anchor)) ?? profileForms[0];
+    closeMenu();
+    if (pf) {
+      const values = profileValues((msg as unknown as { profile: ProfileData }).profile);
+      for (const [el, kind] of pf.fields) {
+        const v = values[kind];
+        if (!v) continue;
+        if (el instanceof HTMLSelectElement) setSelectValue(el, v);
+        else setFieldValue(el, v);
+      }
+    }
   } else if (msg.type === 'closeMenu') {
     closeMenu();
   } else if (msg.type === 'closeBar') {

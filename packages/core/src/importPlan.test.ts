@@ -113,6 +113,18 @@ describe('runImport', () => {
     expect(store.items()).toHaveLength(0);
   });
 
+  it('imports profiles and skips identical ones', async () => {
+    const store = newStore();
+    const profile = { name: 'Nhà', fullName: 'An', email: 'a@x', phone: '', company: '', address1: '', address2: '', city: '', state: '', postalCode: '', country: '', categoryName: null };
+    const file: ParsedImport = { source: 'my-password', logins: [], categories: [], skipped: [], profiles: [profile, { ...profile }] };
+    const plan = planImport(store.items(), file);
+    expect(plan.profiles).toHaveLength(1);
+    expect(plan.duplicates).toBe(1);
+    await runImport(store, plan);
+    expect(store.items().filter((i) => i.data.kind === 'profile').map((i) => (i.data as { fullName: string }).fullName)).toEqual(['An']);
+    expect(planImport(store.items(), file).profiles).toHaveLength(0);
+  });
+
   it('progress reports every item', async () => {
     const store = newStore();
     const seen: [number, number][] = [];

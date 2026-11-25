@@ -13,6 +13,8 @@ export type ImportedLogin = {
   passwordUpdatedAt?: string | null;
 };
 
+export type ImportedProfile = Omit<import('./items').ProfileData, 'kind' | 'categoryId'> & { categoryName: string | null };
+
 export type ImportSource = 'lastpass' | 'chrome' | 'my-password';
 
 export type ParsedImport = {
@@ -20,6 +22,8 @@ export type ParsedImport = {
   logins: ImportedLogin[];
   categories: string[];
   skipped: { row: number; reason: 'secure_note' | 'empty' }[];
+  /** Address profiles (own exports only). */
+  profiles?: ImportedProfile[];
 };
 
 export type ImportFormatErrorCode = 'unknown_format' | 'missing_columns' | 'invalid_json' | 'unsupported_version' | 'encrypted';

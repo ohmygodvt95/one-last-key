@@ -1,4 +1,4 @@
-import { type CategoryData, DEFAULT_GENERATOR, type LoginData, b64urlEncode, generate, getSettings, isCategory, isLogin, matchLogin, matchingLogins, randomBytes, registrableDomain } from '@my-password/core';
+import { type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isCategory, isLogin, isProfile, matchLogin, matchingLogins, randomBytes, registrableDomain } from '@my-password/core';
 import { RpcError } from '../shared/messages';
 import { getLocal, getSession, setSession } from './storage';
 import { getState, getStore, list, touch } from './vault';
@@ -12,7 +12,7 @@ const key = (tabId: number, frameId: number) => `${tabId}:${frameId}`;
 type Sender = chrome.runtime.MessageSender;
 type ContentMsg =
   | { type: 'cs:hello' }
-  | { type: 'cs:openMenu'; mode: 'fill' | 'signup' }
+  | { type: 'cs:openMenu'; mode: 'fill' | 'signup' | 'profile' }
   | { type: 'cs:pending' }
   | { type: 'cs:capture'; username: string; password: string }
   | { type: 'cs:pendingSave' };
@@ -20,6 +20,7 @@ type Slot = { frameId: number; token: string; slot?: 'menu' | 'bar' };
 export type FrameMsg =
   | ({ type: 'frame:list' } & Slot)
   | ({ type: 'frame:fill'; id: string } & Slot)
+  | ({ type: 'frame:fillProfile'; id: string } & Slot)
   | ({ type: 'frame:close' } & Slot)
   | ({ type: 'frame:generate' } & Slot)
   | ({ type: 'frame:useGenerated'; password: string } & Slot)
@@ -30,7 +31,7 @@ export type FrameMsg =
 export type SaveInfo = { decision: Decision['kind']; host: string; username: string; categories: { id: string; name: string }[] };
 type Decision = { kind: 'save' } | { kind: 'update'; id: string } | { kind: 'none' } | { kind: 'never' } | { kind: 'locked' };
 
-export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save'; items: { id: string; name: string; username: string; insecure: boolean }[] };
+export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile'; items: { id: string; name: string; username: string; insecure: boolean }[] };
 
 async function update<K extends 'frames' | 'menus' | 'pendingFill' | 'pendingSave'>(k: K, fn: (v: NonNullable<Awaited<ReturnType<typeof getSession<K>>>[K]>) => void) {
   const cur = ((await getSession(k))[k] ?? {}) as never;
@@ -58,7 +59,7 @@ export async function handleContent(msg: ContentMsg, sender: Sender): Promise<un
     case 'cs:openMenu': {
       await update('frames', (f) => (f[key(tabId, frameId)] = url));
       const token = b64urlEncode(randomBytes(16));
-      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, mode: msg.mode === 'signup' ? 'signup' : 'fill', until: Date.now() + MENU_TTL_MS }));
+      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, mode: msg.mode === 'signup' || msg.mode === 'profile' ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
       return { token };
     }
     case 'cs:capture': {
@@ -134,6 +135,18 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       const { status } = await getState();
       if (status !== 'unlocked') return { status, host, mode: menu.mode, items: [] } satisfies FrameList;
       await touch();
+      if (menu.mode === 'profile') {
+        const store = await getStore();
+        const items = store
+          .items()
+          .filter((i) => !i.deletedAt && isProfile(i.data))
+          .map((i) => {
+            const d = i.data as ProfileData;
+            return { id: i.id, name: d.name || d.fullName, username: [d.fullName, d.email].filter(Boolean).join(' · '), insecure: false };
+          })
+          .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        return { status, host, mode: menu.mode, items } satisfies FrameList;
+      }
       const { current } = await list(url);
       return { status, host, mode: menu.mode, items: current.map(({ id, name, username, insecure }) => ({ id, name, username, insecure })) } satisfies FrameList;
     }
@@ -148,6 +161,14 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
         const domain = registrableDomain(url);
         if (domain) await update('pendingFill', (p) => (p[String(tabId)] = { domain, id: it.id, until: Date.now() + PENDING_FILL_MS }));
       }
+      return { ok: true };
+    }
+    case 'frame:fillProfile': {
+      await touch();
+      const it = (await getStore()).get(msg.id);
+      if (menu.mode !== 'profile' || !it || it.deletedAt || !isProfile(it.data)) throw new RpcError('not_found');
+      await chrome.tabs.sendMessage(tabId, { type: 'fillProfile', profile: it.data }, { frameId: menu.frameId });
+      await update('menus', (m) => delete m[slotKey]);
       return { ok: true };
     }
     case 'frame:close':

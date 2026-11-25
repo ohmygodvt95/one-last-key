@@ -1,11 +1,12 @@
-import { type LoginData, type VaultItem, isCategory, isLogin, registrableDomain } from '@my-password/core';
+import { type LoginData, type ProfileData, type VaultItem, isCategory, isLogin, isProfile, registrableDomain } from '@my-password/core';
 
 export type Filter =
   | { type: 'all' }
   | { type: 'favorites' }
   | { type: 'category'; id: string | null }
   | { type: 'site'; domain: string }
-  | { type: 'trash' };
+  | { type: 'trash' }
+  | { type: 'profiles' };
 
 export type LoginItem = VaultItem & { data: LoginData };
 
@@ -31,6 +32,8 @@ export function applyFilter(items: VaultItem[], filter: Filter, query: string): 
           return filter.id === null ? !d.categoryId || !categoryIds.has(d.categoryId) : d.categoryId === filter.id;
         case 'site':
           return itemDomains(d).includes(filter.domain);
+        case 'profiles':
+          return false;
         default:
           return true;
       }
@@ -53,4 +56,13 @@ export function categories(items: VaultItem[]) {
     .filter((i) => isCategory(i.data) && !i.deletedAt)
     .map((i) => ({ id: i.id, name: (i.data as { name: string }).name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'vi', { sensitivity: 'base' }));
+}
+
+export type ProfileItem = VaultItem & { data: ProfileData };
+
+/** Profiles: live ones, or the trashed ones when `trash` is true. */
+export function profileItems(items: VaultItem[], trash = false): ProfileItem[] {
+  return items
+    .filter((i): i is ProfileItem => isProfile(i.data) && (trash ? !!i.deletedAt : !i.deletedAt))
+    .sort((a, b) => a.data.name.localeCompare(b.data.name, 'vi', { sensitivity: 'base' }));
 }

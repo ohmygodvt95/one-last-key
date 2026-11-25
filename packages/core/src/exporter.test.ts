@@ -88,6 +88,18 @@ describe('exporter', () => {
     expect(() => detectAndParse(JSON.stringify(enc))).toThrow(expect.objectContaining({ code: 'encrypted' }));
   });
 
+  it('profiles roundtrip through export and import', async () => {
+    const profile = { kind: 'profile', name: 'Nhà', fullName: 'Nguyễn Văn An', email: 'an@x.vn', phone: '0912', company: '', address1: '1 Lê Lợi', address2: '', city: 'Quận 1', state: 'TP Hồ Chí Minh', postalCode: '700000', country: 'Việt Nam', categoryId: 'c1' };
+    const withProfile: VaultItem[] = [...items, { id: 'pr', revision: 1, deletedAt: null, data: profile }];
+    const e = buildPlainExport(withProfile, NOW);
+    expect(e.profiles).toEqual([{ ...profile, kind: undefined, categoryId: undefined, category: 'Ngân hàng' }].map(({ kind: _k, categoryId: _c, ...rest }) => rest));
+    const back = plainExportToImport(JSON.parse(JSON.stringify(e)));
+    expect(back.profiles).toEqual([{ ...profile, categoryName: 'Ngân hàng', categoryId: undefined, kind: undefined }].map(({ kind: _k, categoryId: _c, ...rest }) => rest));
+    // Older exports without profiles still parse.
+    const { profiles: _p, ...old } = e;
+    expect(plainExportToImport(old as never).profiles).toEqual([]);
+  });
+
   it('own exports keep every url and its match type', () => {
     const multi = buildPlainExport([login('m', { urls: [{ url: 'https://a.com', match: 'domain' }, { url: 'https://b.com', match: 'host' }] })], NOW);
     const r = plainExportToImport(multi);

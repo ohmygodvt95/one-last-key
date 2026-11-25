@@ -1,9 +1,11 @@
 import { ApiError } from './api';
-import type { ImportedLogin, ParsedImport } from './importers';
-import { type CategoryData, type LoginData, type VaultItem, isCategory, isLogin } from './items';
+import type { ImportedLogin, ImportedProfile, ParsedImport } from './importers';
+import { type CategoryData, type LoginData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isProfile } from './items';
 import type { VaultStore } from './sync';
 
-export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; duplicates: number };
+export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; duplicates: number };
+
+const profileKey = (p: { name: string } & Record<string, unknown>) => JSON.stringify([p.name, ...PROFILE_FIELDS.map((f) => p[f])]);
 
 export function normalizeUrl(url: string): string {
   const raw = url.trim();
@@ -44,8 +46,19 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
     seen.add(key);
     logins.push(l);
   }
+  const seenProfiles = new Set(existing.filter((i) => !i.deletedAt && isProfile(i.data)).map((i) => profileKey(i.data as ProfileData)));
+  const profiles: ImportedProfile[] = [];
+  for (const p of parsed.profiles ?? []) {
+    const k = profileKey(p);
+    if (seenProfiles.has(k)) {
+      duplicates++;
+      continue;
+    }
+    seenProfiles.add(k);
+    profiles.push(p);
+  }
   const have = new Set(existing.filter((i) => !i.deletedAt && isCategory(i.data)).map((i) => foldName((i.data as CategoryData).name)));
-  const used = new Set(logins.map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
+  const used = new Set([...logins, ...profiles].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
   const wanted = parsed.source === 'my-password' ? parsed.categories : parsed.categories.filter((c) => used.has(foldName(c)));
   const newCategories: string[] = [];
   for (const c of wanted) {
@@ -55,7 +68,7 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
       newCategories.push(c);
     }
   }
-  return { newCategories, logins, duplicates };
+  return { newCategories, logins, profiles, duplicates };
 }
 
 /** Creates the planned categories and logins one by one; a failing item does not stop the rest. */
@@ -64,7 +77,7 @@ export async function runImport(
   plan: ImportPlan,
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ imported: number; failed: { name: string; error: string }[] }> {
-  const total = plan.newCategories.length + plan.logins.length;
+  const total = plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0);
   let done = 0;
   const step = () => onProgress?.(++done, total);
   const failed: { name: string; error: string }[] = [];
@@ -99,6 +112,17 @@ export async function runImport(
       imported++;
     } catch (e) {
       failed.push({ name: l.name, error: errorCode(e) });
+    }
+    step();
+  }
+  for (const p of plan.profiles ?? []) {
+    const { categoryName, ...fields } = p;
+    const data: ProfileData = { ...fields, kind: 'profile', categoryId: (categoryName && categoryIds.get(foldName(categoryName))) || null };
+    try {
+      await store.save(null, data);
+      imported++;
+    } catch (e) {
+      failed.push({ name: p.name, error: errorCode(e) });
     }
     step();
   }
