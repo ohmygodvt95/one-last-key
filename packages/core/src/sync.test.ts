@@ -29,6 +29,34 @@ describe('VaultStore', () => {
     expect(b.revision).toBe(1);
   });
 
+  it('snapshot restore roundtrip without network', async () => {
+    const { a, key, api } = pair();
+    await a.save(null, login('Offline'));
+    await a.sync();
+    const snap = JSON.parse(JSON.stringify(a.snapshot()));
+    const offline = new VaultStore(new ApiClient('http://api.test', async () => 'tok', async () => {
+      throw new TypeError('offline');
+    }), 'u1', key);
+    await offline.loadSnapshot(snap);
+    expect(offline.items().map((i) => (i.data as LoginData).name)).toEqual(['Offline']);
+    expect(offline.revision).toBe(1);
+    expect(api).toBeDefined();
+  });
+
+  it('restore then sync continues from revision', async () => {
+    const { a, b, srv } = pair();
+    await a.save(null, login('one'));
+    await b.sync();
+    const snap = b.snapshot();
+    await a.save(null, login('two'));
+    const calls = srv.calls;
+    const c = new VaultStore(new ApiClient('http://api.test', async () => 'tok', srv.fetch), 'u1', (b as unknown as { vaultKey: Uint8Array }).vaultKey);
+    await c.loadSnapshot(snap);
+    await c.sync();
+    expect(c.items().map((i) => (i.data as LoginData).name).sort()).toEqual(['one', 'two']);
+    expect(srv.calls).toBe(calls + 1);
+  });
+
   it('notifies subscribers on change', async () => {
     const { a } = pair();
     let n = 0;

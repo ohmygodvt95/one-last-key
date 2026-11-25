@@ -10,6 +10,8 @@ export class VaultStore {
   revision = 0;
   errors: { id: string; error: string }[] = [];
   private entries = new Map<string, Entry>();
+  /** Last ciphertext row per item, kept so the store can be persisted and restored. */
+  private rows = new Map<string, RemoteItem>();
   private listeners = new Set<() => void>();
 
   constructor(private api: ApiClient, private userId: string, private vaultKey: Uint8Array) {}
@@ -34,6 +36,7 @@ export class VaultStore {
   }
 
   private async apply(r: RemoteItem) {
+    this.rows.set(r.id, r);
     this.errors = this.errors.filter((e) => e.id !== r.id);
     if (r.purged) {
       this.entries.set(r.id, { revision: r.revision, deletedAt: r.deletedAt, data: null });
@@ -46,6 +49,18 @@ export class VaultStore {
       this.entries.set(r.id, { revision: r.revision, deletedAt: r.deletedAt, data: null });
       this.errors.push({ id: r.id, error: 'decrypt_failed' });
     }
+  }
+
+  /** Ciphertext-only state, safe to persist (e.g. chrome.storage.local). */
+  snapshot(): { revision: number; rows: RemoteItem[] } {
+    return { revision: this.revision, rows: [...this.rows.values()] };
+  }
+
+  /** Rebuilds the decrypted view from a snapshot without touching the network. */
+  async loadSnapshot(s: { revision: number; rows: RemoteItem[] }): Promise<void> {
+    for (const r of s.rows) await this.apply(r);
+    this.revision = Math.max(this.revision, s.revision);
+    this.emit();
   }
 
   async sync(): Promise<void> {
