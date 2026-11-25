@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/ohmygodvt95/my-password/backend/internal/api"
 	"github.com/ohmygodvt95/my-password/backend/internal/auth"
@@ -35,5 +36,15 @@ func main() {
 		log.Fatalf("auth: %v", err)
 	}
 	app := api.NewApp(api.Deps{DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins})
+	go func() {
+		for {
+			if n, err := api.PurgeTrash(db, time.Now()); err != nil {
+				log.Printf("purge trash: %v", err)
+			} else if n > 0 {
+				log.Printf("purged %d trashed items", n)
+			}
+			time.Sleep(time.Hour)
+		}
+	}()
 	log.Fatal(app.Listen(":" + cfg.Port))
 }

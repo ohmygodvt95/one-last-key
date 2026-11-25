@@ -43,6 +43,7 @@ func NewApp(d Deps) *fiber.App {
 
 func (s *server) routes(r fiber.Router) {
 	s.accountRoutes(r)
+	s.itemRoutes(r)
 }
 
 // apiError writes the uniform {"error": code} body.
