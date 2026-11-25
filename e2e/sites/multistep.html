@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Multi-step login</title>
+<style>body{font-family:sans-serif;max-width:360px;margin:40px auto}input{display:block;width:100%;padding:8px;margin:6px 0 14px;box-sizing:border-box}</style>
+<h1>Đăng nhập</h1>
+<form id="f" method="post" action="/welcome">
+  <div id="step1"><label for="email">Email</label><input id="email" name="identifier" type="email" autocomplete="username"><button type="button" id="next">Tiếp tục</button></div>
+</form>
+<script>
+document.getElementById('next').onclick = () => {
+  document.getElementById('step1').style.display = 'none';
+  const wrap = document.createElement('div');
+  wrap.innerHTML = '<label for="pw">Mật khẩu</label><input id="pw" name="password" type="password" autocomplete="current-password"><button id="submit">Đăng nhập</button>';
+  document.getElementById('f').append(wrap);
+};
+</script>

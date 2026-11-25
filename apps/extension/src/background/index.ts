@@ -1,6 +1,7 @@
 import { ApiError } from '@my-password/core';
 import { type PopupRequest, type Response, RpcError } from '../shared/messages';
 import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './auth';
+import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
 import { checkAutoLock, getState, list, lock, reveal, syncStore, touch, unlock } from './vault';
 
@@ -46,9 +47,18 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
   }
 }
 
+function route(msg: { type?: string }, sender: chrome.runtime.MessageSender): Promise<unknown> | null {
+  if (sender.id !== chrome.runtime.id || typeof msg?.type !== 'string') return null;
+  if (msg.type.startsWith('cs:')) return isExtensionPage(sender) ? null : handleContent(msg as never, sender);
+  if (!isExtensionPage(sender)) return null; // web pages / content scripts cannot use the rest
+  if (msg.type.startsWith('frame:')) return handleFrame(msg as FrameMsg, sender);
+  return handlePopup(msg as PopupRequest);
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!isExtensionPage(sender)) return false; // content-script messages are handled in later tasks
-  handlePopup(msg as PopupRequest)
+  const work = route(msg, sender);
+  if (!work) return false;
+  work
     .then((data) => sendResponse({ ok: true, data } satisfies Response))
     .catch((e: unknown) => {
       const code = e instanceof RpcError ? e.code : e instanceof ApiError ? e.code : 'error';
@@ -65,6 +75,10 @@ async function rememberTab(tabId: number) {
 chrome.tabs.onActivated.addListener(({ tabId }) => void rememberTab(tabId));
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (tab.active && (info.url || info.status === 'complete')) void rememberTab(tabId);
+});
+
+chrome.commands.onCommand.addListener((cmd) => {
+  if (cmd === 'open-menu') void openMenuInActiveTab();
 });
 
 chrome.alarms.create('autolock', { periodInMinutes: 1 });

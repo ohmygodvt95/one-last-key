@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Shadow DOM login</title>
+<my-login></my-login>
+<script>
+customElements.define('my-login', class extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: 'open' });
+    r.innerHTML = '<style>input{display:block;padding:8px;margin:8px 0;width:300px}</style><form><input id="su" autocomplete="username" placeholder="User"><input id="sp" type="password" placeholder="Password"><button>Go</button></form>';
+  }
+});
+</script>

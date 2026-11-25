@@ -1,1 +1,115 @@
-export {};
+import { type LoginForm, detectLoginForms } from './detect';
+import { setFieldValue } from './fill';
+import { FieldIcon, MenuFrame } from './ui';
+
+type BgReply<T> = { ok: true; data: T } | { ok: false; code: string };
+const send = async <T,>(msg: object): Promise<T | null> => {
+  try {
+    const r = (await chrome.runtime.sendMessage(msg)) as BgReply<T> | undefined;
+    return r && r.ok ? r.data : null;
+  } catch {
+    return null; // extension reloaded or service worker unavailable
+  }
+};
+
+let frameId = 0;
+let forms: LoginForm[] = [];
+const icons = new Map<HTMLInputElement, FieldIcon>();
+let menu: MenuFrame | null = null;
+
+function formOf(input: HTMLInputElement): LoginForm | undefined {
+  return forms.find((f) => f.username === input || f.password === input || f.newPasswords.includes(input));
+}
+
+function closeMenu() {
+  menu?.remove();
+  menu = null;
+}
+
+async function openMenu(input: HTMLInputElement) {
+  const form = formOf(input);
+  if (!form) return;
+  closeMenu();
+  const mode = form.kind === 'signup' && (form.newPasswords.includes(input) || !form.password || form.newPasswords.includes(form.password)) ? 'signup' : 'fill';
+  const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode });
+  if (!opened) return;
+  const src = chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=${mode}`);
+  menu = new MenuFrame(input, src);
+}
+
+function placeAll() {
+  icons.forEach((i) => i.place());
+  menu?.place();
+}
+
+async function offerPending(form: LoginForm) {
+  if (form.kind !== 'login' || !form.password || form.password.value) return;
+  const pending = await send<{ username: string; password: string } | null>({ type: 'cs:pending' });
+  if (!pending) return;
+  if (form.username && !form.username.value) setFieldValue(form.username, pending.username);
+  setFieldValue(form.password, pending.password);
+}
+
+function scan() {
+  forms = detectLoginForms(document);
+  const wanted = new Set<HTMLInputElement>();
+  for (const f of forms) {
+    for (const el of [f.username, f.password, ...f.newPasswords]) if (el) wanted.add(el);
+    void offerPending(f);
+  }
+  for (const [el, icon] of icons) {
+    if (!wanted.has(el) || !el.isConnected) {
+      icon.remove();
+      icons.delete(el);
+    }
+  }
+  for (const el of wanted) if (!icons.has(el)) icons.set(el, new FieldIcon(el, (i) => void openMenu(i)));
+  placeAll();
+}
+
+let scanTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleScan = () => {
+  if (scanTimer) clearTimeout(scanTimer);
+  scanTimer = setTimeout(scan, 250);
+};
+
+chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; password?: string; target?: 'login' | 'signup' }, _sender, reply) => {
+  if (msg.type === 'fill') {
+    const anchor = menu?.anchor;
+    const form = (anchor && formOf(anchor)) ?? forms[0];
+    closeMenu();
+    if (!form) return reply({ filledPassword: false });
+    if (msg.target === 'signup') {
+      for (const p of form.newPasswords) setFieldValue(p, msg.password ?? '');
+      return reply({ filledPassword: true });
+    }
+    if (form.username && msg.username !== undefined) setFieldValue(form.username, msg.username);
+    const pw = form.password && !form.newPasswords.includes(form.password) ? form.password : null;
+    if (pw && msg.password !== undefined) setFieldValue(pw, msg.password);
+    reply({ filledPassword: !!pw });
+  } else if (msg.type === 'closeMenu') {
+    closeMenu();
+  } else if (msg.type === 'openMenu') {
+    const active = document.activeElement;
+    const target = active instanceof HTMLInputElement && formOf(active) ? active : (forms[0]?.username ?? forms[0]?.password ?? null);
+    if (target) void openMenu(target);
+  }
+  return false;
+});
+
+document.addEventListener('mousedown', (e) => {
+  if (menu && e.target !== menu.frame) closeMenu();
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeMenu();
+}, true);
+window.addEventListener('scroll', placeAll, { passive: true, capture: true });
+window.addEventListener('resize', placeAll, { passive: true });
+
+void (async () => {
+  const hello = await send<{ frameId: number }>({ type: 'cs:hello' });
+  if (!hello) return;
+  frameId = hello.frameId;
+  scan();
+  new MutationObserver(scheduleScan).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['type', 'style', 'class', 'hidden'] });
+})();

@@ -29,6 +29,9 @@ const vi = {
   copied: 'Đã sao chép',
   offline: 'Đang offline: dùng dữ liệu đã lưu trên máy, chưa thể lưu thay đổi.',
   insecure: 'Trang này không dùng HTTPS',
+  insecureConfirm: 'Tài khoản này được lưu cho HTTPS nhưng trang hiện tại dùng HTTP không mã hóa. Bấm lần nữa nếu vẫn muốn điền.',
+  menuLocked: 'Kho đang khóa. Bấm biểu tượng My Password trên thanh công cụ để mở khóa.',
+  menuSignedOut: 'Chưa đăng nhập. Bấm biểu tượng My Password trên thanh công cụ.',
   errors: {
     wrong_password: 'Sai master password.',
     offline: 'Không kết nối được máy chủ.',
@@ -72,6 +75,9 @@ const en: Dict = {
   copied: 'Copied',
   offline: 'Offline: using data saved on this device; changes cannot be saved yet.',
   insecure: 'This page does not use HTTPS',
+  insecureConfirm: 'This login was saved for HTTPS but this page uses unencrypted HTTP. Click again if you still want to fill it.',
+  menuLocked: 'Your vault is locked. Click the My Password toolbar icon to unlock it.',
+  menuSignedOut: 'Not signed in. Click the My Password toolbar icon.',
   errors: {
     wrong_password: 'Wrong master password.',
     offline: 'Cannot reach the server.',

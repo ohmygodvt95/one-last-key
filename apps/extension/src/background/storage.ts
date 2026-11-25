@@ -18,6 +18,12 @@ export type SessionState = {
   lastActivity?: number;
   pkce?: { state: string; verifier: string; redirectUri: string };
   lastWebTab?: { id: number; url: string };
+  /** URL of each frame that runs our content script, from the browser (sender.url). */
+  frames?: Record<string, string>;
+  /** The menu a content script opened, per tab; the frame must present its token. */
+  menus?: Record<string, { token: string; frameId: number; mode: 'fill' | 'signup'; until: number }>;
+  /** Username filled on step 1 of a multi-step login; the password follows on step 2. */
+  pendingFill?: Record<string, { domain: string; id: string; until: number }>;
 };
 
 export async function getLocal<K extends keyof LocalState>(...keys: K[]): Promise<Pick<LocalState, K>> {
