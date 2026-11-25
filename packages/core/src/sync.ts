@@ -83,7 +83,14 @@ export class VaultStore {
       if (!(e instanceof ApiError) || e.code !== 'conflict') throw e;
       const server = (e.body as { item?: RemoteItem }).item;
       if (server) await this.apply(server);
-      const name = typeof data.name === 'string' ? data.name : '';
+      // Settings are a single record: the latest write wins instead of forking a copy.
+      if (data.kind === 'settings' && server && !server.purged) {
+        const saved = await this.put(itemId, data, server.revision);
+        this.emit();
+        return saved;
+      }
+      const raw = (data as { name?: unknown }).name;
+      const name = typeof raw === 'string' ? raw : '';
       const copy = await this.put(crypto.randomUUID(), { ...data, name: name + CONFLICT_SUFFIX }, 0);
       this.emit();
       return copy;

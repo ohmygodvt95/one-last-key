@@ -1,5 +1,6 @@
 import { decrypt, encrypt } from './crypto';
 import { utf8Decode, utf8Encode } from './encoding';
+import type { GeneratorOptions } from './generator';
 
 export type UrlMatch = 'domain' | 'host';
 
@@ -17,15 +18,18 @@ export type LoginData = {
 
 export type CategoryData = { kind: 'category'; name: string };
 
+export type SettingsData = { kind: 'settings'; neverSave: string[]; generator: GeneratorOptions };
+
 /** Item kinds this client does not understand are carried through untouched. */
 export type UnknownData = { kind: string; [k: string]: unknown };
 
-export type ItemData = LoginData | CategoryData | UnknownData;
+export type ItemData = LoginData | CategoryData | SettingsData | UnknownData;
 
 export type VaultItem = { id: string; revision: number; deletedAt: string | null; data: ItemData };
 
 export const isLogin = (d: ItemData): d is LoginData => d.kind === 'login';
 export const isCategory = (d: ItemData): d is CategoryData => d.kind === 'category';
+export const isSettings = (d: ItemData): d is SettingsData => d.kind === 'settings';
 
 const itemAad = (userId: string, id: string) => `item:${userId}:${id}`;
 
