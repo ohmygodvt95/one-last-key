@@ -37,7 +37,7 @@ type tokenOpts struct {
 
 type TokenOpt func(*tokenOpts)
 
-func WithExpired() TokenOpt         { return func(o *tokenOpts) { o.exp = time.Now().Add(-time.Minute) } }
+func WithExpired() TokenOpt          { return func(o *tokenOpts) { o.exp = time.Now().Add(-time.Minute) } }
 func WithAudience(a string) TokenOpt { return func(o *tokenOpts) { o.audience = a } }
 func WithIssuer(s string) TokenOpt   { return func(o *tokenOpts) { o.issuer = s } }
 
