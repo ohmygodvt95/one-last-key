@@ -41,6 +41,23 @@ describe('ApiClient', () => {
     await expect(api.getAccount()).rejects.toMatchObject({ status: 0, code: 'network' });
   });
 
+  it('waits and retries when rate limited (429), honouring Retry-After', async () => {
+    const srv = new FakeServer();
+    let limited = 2;
+    const waits: number[] = [];
+    const api = new ApiClient('http://api.test', async () => 'tok', async (input, init) => {
+      if (limited-- > 0) return new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429, headers: limited === 1 ? { 'Retry-After': '3' } : {} });
+      return srv.fetch(input, init);
+    }, { sleep: async (ms) => void waits.push(ms) });
+    expect((await api.getAccount()).email).toBe('tok@x.com');
+    expect(waits).toEqual([3000, 4000]); // Retry-After, then exponential backoff for attempt 2
+  });
+
+  it('gives up after repeated 429s', async () => {
+    const api = new ApiClient('http://api.test', async () => 'tok', async () => new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429 }), { sleep: async () => {} });
+    await expect(api.getAccount()).rejects.toMatchObject({ status: 429, code: 'rate_limited' });
+  });
+
   it('maps error body to ApiError code', async () => {
     const srv = new FakeServer();
     const api = new ApiClient('http://api.test/', async () => 'tok', srv.fetch);

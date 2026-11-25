@@ -19,6 +19,7 @@ func TestRateLimitPerUserAndIP(t *testing.T) {
 	mw, _ := auth.New(auth.Config{Issuer: testutil.DefaultIssuer, Audience: "vault-api", Keyfunc: iss.Keyfunc()}, db)
 	app := api.NewApp(api.Deps{DB: db, Auth: mw, Now: time.Now, RateLimit: api.RateLimit{PerUser: 3, PerIP: 2, Window: time.Minute}})
 
+	retryAfter := ""
 	call := func(path, sub string) (int, string) {
 		req := httptest.NewRequest("GET", path, nil)
 		if sub != "" {
@@ -29,6 +30,7 @@ func TestRateLimitPerUserAndIP(t *testing.T) {
 			t.Fatal(err)
 		}
 		b, _ := io.ReadAll(resp.Body)
+		retryAfter = resp.Header.Get("Retry-After")
 		var m map[string]any
 		_ = json.Unmarshal(b, &m)
 		code, _ := m["error"].(string)
@@ -39,8 +41,8 @@ func TestRateLimitPerUserAndIP(t *testing.T) {
 			t.Fatalf("request %d: %d", i, c)
 		}
 	}
-	if c, code := call("/api/v1/account", "a"); c != 429 || code != "rate_limited" {
-		t.Fatalf("4th request: %d %s", c, code)
+	if c, code := call("/api/v1/account", "a"); c != 429 || code != "rate_limited" || retryAfter == "" {
+		t.Fatalf("4th request: %d %s retry-after=%q", c, code, retryAfter)
 	}
 	if c, _ := call("/api/v1/account", "b"); c != 200 {
 		t.Fatalf("other user limited: %d", c)

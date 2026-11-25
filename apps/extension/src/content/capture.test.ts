@@ -11,7 +11,8 @@ const type = (id: string, v: string) => {
 
 beforeEach(() => {
   got = [];
-  watcher = new CaptureWatcher(() => detectLoginForms(document, { layout: false }), (c) => got.push(c));
+  // jsdom events are untrusted; the trusted-event rule has its own test below.
+  watcher = new CaptureWatcher(() => detectLoginForms(document, { layout: false }), (c) => got.push(c), { requireTrusted: false });
 });
 afterEach(() => watcher.stop());
 
@@ -58,6 +59,42 @@ describe('CaptureWatcher', () => {
     type('p2', 'Np-1');
     document.getElementById('f')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(got).toEqual([{ username: 'new@x.com', password: 'Np-1', kind: 'signup' }]);
+  });
+
+  it('clicking a non-submit button (show password, cookie banner) does not capture', () => {
+    html(`<form id="f"><input id="u" name="user"><input id="p" type="password"><button type="button" id="show">Hiện</button><button id="go">Đăng nhập</button></form>
+      <div><button id="cookie">Đồng ý cookie</button></div>`);
+    watcher.rescan();
+    type('u', 'x');
+    type('p', 'pw');
+    document.getElementById('show')!.click();
+    document.getElementById('cookie')!.click();
+    expect(got).toEqual([]);
+    document.getElementById('go')!.click();
+    expect(got).toHaveLength(1);
+  });
+
+  it('formless fields capture only on a button that looks like sign-in', () => {
+    html(`<div><input id="u" autocomplete="username"><input id="p" type="password"><button id="x" type="button">Hiện mật khẩu</button><button id="s" type="button">Tiếp tục</button></div>`);
+    watcher.rescan();
+    type('u', 'y');
+    type('p', 'pw');
+    document.getElementById('x')!.click();
+    expect(got).toEqual([]);
+    document.getElementById('s')!.click();
+    expect(got).toHaveLength(1);
+  });
+
+  it('script-generated (untrusted) events are ignored', () => {
+    const strict = new CaptureWatcher(() => detectLoginForms(document, { layout: false }), (c) => got.push(c));
+    html(`<form id="f"><input id="u" name="user"><input id="p" type="password"></form>`);
+    strict.rescan();
+    watcher.rescan();
+    type('u', 'x');
+    type('p', 'pw');
+    document.getElementById('f')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    strict.stop();
+    expect(got.filter((g) => g.username === 'x')).toHaveLength(1); // only the lenient watcher saw it
   });
 
   it('ignores an empty password and does not report the same values twice in a row', () => {

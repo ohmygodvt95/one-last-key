@@ -55,7 +55,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-unset}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-unset}
     volumes:
-      - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak-prod:/opt/keycloak/data/import:ro
     depends_on:
       mysql: { condition: service_healthy }
     healthcheck:

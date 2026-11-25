@@ -29,7 +29,13 @@ export type PopupRequest =
   | { type: 'sync' }
   | { type: 'list' }
   | { type: 'reveal'; id: string }
+  | { type: 'getLogin'; id: string }
+  | { type: 'saveLogin'; login: LoginForm }
+  | { type: 'generate' }
   | { type: 'authCallback'; url: string };
+
+/** The fields the popup can add or edit. */
+export type LoginForm = { id: string | null; name: string; url: string; username: string; password: string };
 
 export type ListResult = { pageUrl: string | null; current: ItemSummary[]; all: ItemSummary[] };
 

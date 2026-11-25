@@ -97,6 +97,29 @@ test('fields inside an open shadow root are filled', async ({ context }) => {
   await expect(page.locator('my-login').locator('#sp')).toHaveValue('pw-A');
 });
 
+test('a page that hides or disguises the menu cannot get a click through', async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto(`${A}/login.html`);
+  await page.locator('[data-mp-icon]').first().click();
+  const item = menu(page).getByRole('button', { name: /Site A admin/ });
+  await expect(item).toBeEnabled();
+  // The page makes the menu nearly invisible (classic clickjacking setup).
+  await page.evaluate(() => {
+    (document.querySelector('iframe[data-mp-menu]') as HTMLIFrameElement).style.opacity = '0.05';
+  });
+  await expect(item).toBeDisabled();
+  await item.click({ force: true, timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  await expect(page.locator('#pass')).toHaveValue('');
+  // Visible again: usable again after it has been visible for a moment.
+  await page.evaluate(() => {
+    (document.querySelector('iframe[data-mp-menu]') as HTMLIFrameElement).style.opacity = '1';
+  });
+  await expect(item).toBeEnabled();
+  await item.click();
+  await expect(page.locator('#pass')).toHaveValue('pw-admin');
+});
+
 test('locked vault: the menu says so and nothing is filled', async ({ context }) => {
   const popup = await openPopup(context);
   await popup.getByRole('button', { name: 'Khóa' }).click();

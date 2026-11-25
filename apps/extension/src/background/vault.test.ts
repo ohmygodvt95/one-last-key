@@ -87,3 +87,25 @@ describe('background vault', () => {
     expect(chromeFake.storage.local.data.tokens).toBeUndefined();
   });
 });
+
+describe('periodic sync', () => {
+  it('syncIfDue pulls changes made elsewhere at most every 5 minutes', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const other = new (await import('@my-password/core')).VaultStore(new ApiClient('http://api.test', async () => 'tok', srv.fetch), ((await chromeFake.storage.local.get("account")).account as { id: string }).id, (await import('@my-password/core')).b64urlDecode((await chromeFake.storage.session.get('vaultKey')).vaultKey as string));
+    await other.save(null, login('From web'));
+    const now = Date.now();
+    expect(await v.syncIfDue(now + 60_000)).toBe(false); // synced at unlock less than 5 min ago
+    expect((await v.list(null)).all).toHaveLength(0);
+    expect(await v.syncIfDue(now + 6 * 60_000)).toBe(true);
+    expect((await v.list(null)).all.map((i) => i.name)).toEqual(['From web']);
+  });
+
+  it('periodic sync does not count as user activity', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const before = (await chromeFake.storage.session.get('lastActivity')).lastActivity;
+    await v.syncIfDue(Date.now() + 6 * 60_000);
+    expect((await chromeFake.storage.session.get('lastActivity')).lastActivity).toBe(before);
+  });
+});

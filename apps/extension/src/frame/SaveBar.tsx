@@ -5,6 +5,7 @@ import type { SaveInfo } from '../background/content';
 import { errorText, t } from '../i18n';
 import { rpc } from '../shared/messages';
 import { useReportHeight } from './Menu';
+import { useVisibleGuard } from './useVisibleGuard';
 
 export function SaveBar({ frameId, token }: { frameId: number; token: string }) {
   const [info, setInfo] = useState<SaveInfo | null>(null);
@@ -13,6 +14,7 @@ export function SaveBar({ frameId, token }: { frameId: number; token: string }) 
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useReportHeight(ref);
+  const armed = useVisibleGuard();
   const base = { frameId, token, slot: 'bar' as const };
 
   const load = useCallback(() => rpc<SaveInfo>({ type: 'frame:saveInfo', ...base }).then(setInfo, (e) => setError(errorText(e))), [frameId, token]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,14 +62,14 @@ export function SaveBar({ frameId, token }: { frameId: number; token: string }) 
       )}
       {error && <p className="text-red-600">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={busy} onClick={() => void act({ type: 'frame:save', categoryId: categoryId || null })}>
+        <Button size="sm" disabled={busy || !armed} onClick={() => void act({ type: 'frame:save', categoryId: categoryId || null })}>
           {info.decision === 'update' ? t.update : t.save}
         </Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act({ type: 'frame:dismiss', never: false })}>
           {t.notNow}
         </Button>
         {info.decision !== 'update' && (
-          <button className="ml-auto text-xs text-zinc-500 hover:underline" disabled={busy} onClick={() => void act({ type: 'frame:dismiss', never: true })}>
+          <button className="ml-auto text-xs text-zinc-500 hover:underline" disabled={busy || !armed} onClick={() => void act({ type: 'frame:dismiss', never: true })}>
             {t.never}
           </button>
         )}

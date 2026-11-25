@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FrameList } from '../background/content';
 import { errorText, t } from '../i18n';
 import { rpc } from '../shared/messages';
+import { useVisibleGuard } from './useVisibleGuard';
 
 /** Tells the content script how tall the menu is. */
 export function useReportHeight(ref: React.RefObject<HTMLDivElement | null>) {
@@ -24,6 +25,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
   const [generated, setGenerated] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useReportHeight(ref);
+  const armed = useVisibleGuard();
 
   useEffect(() => {
     rpc<FrameList>({ type: 'frame:list', frameId, token }).then(setData, (e) => setError(errorText(e)));
@@ -38,6 +40,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
   };
   const close = () => void rpc({ type: 'frame:close', frameId, token }).catch(() => {});
   const fill = async (id: string, insecure: boolean) => {
+    if (!armed) return;
     if (insecure && confirmId !== id) return setConfirmId(id);
     try {
       await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : 'frame:fill', frameId, token, id });
@@ -59,7 +62,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
       {data?.mode === 'signup' && (
         <div className="border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
           {generated === null ? (
-            <button className="flex w-full items-center gap-2 py-1 text-left font-medium text-accent-600 hover:underline" onClick={() => void generate()}>
+            <button disabled={!armed} className="flex w-full items-center gap-2 py-1 text-left font-medium text-accent-600 hover:underline" onClick={() => void generate()}>
               <WandSparkles size={15} /> {t.generateStrong}
             </button>
           ) : (
@@ -69,6 +72,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
               </div>
               <div className="flex items-center gap-2">
                 <button
+                  disabled={!armed}
                   className="rounded-md bg-accent-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-700"
                   onClick={() => void rpc({ type: 'frame:useGenerated', frameId, token, password: generated }).catch((e) => setError(errorText(e)))}
                 >
@@ -94,7 +98,8 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
           {data.items.map((i) => (
             <li key={i.id}>
               <button
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-zinc-50 focus:bg-zinc-50 focus:outline-none dark:hover:bg-zinc-800 dark:focus:bg-zinc-800"
+                disabled={!armed}
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left disabled:cursor-default hover:bg-zinc-50 focus:bg-zinc-50 focus:outline-none dark:hover:bg-zinc-800 dark:focus:bg-zinc-800"
                 onClick={() => void fill(i.id, i.insecure)}
               >
                 {data.mode === 'profile' ? <IdCard size={15} className="shrink-0 text-emerald-600" /> : <KeyRound size={15} className="shrink-0 text-accent-600" />}

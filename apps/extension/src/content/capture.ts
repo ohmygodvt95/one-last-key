@@ -10,7 +10,10 @@ export class CaptureWatcher {
   private last: { form: LoginForm; values: Captured | null }[] = [];
   private lastReported = '';
 
-  constructor(private getForms: () => LoginForm[], private onCapture: (c: Captured) => void) {
+  private requireTrusted: boolean;
+
+  constructor(private getForms: () => LoginForm[], private onCapture: (c: Captured) => void, opts: { requireTrusted?: boolean } = {}) {
+    this.requireTrusted = opts.requireTrusted ?? true;
     document.addEventListener('submit', this.onSubmit, true);
     document.addEventListener('keydown', this.onKey, true);
     document.addEventListener('click', this.onClick, true);
@@ -53,12 +56,13 @@ export class CaptureWatcher {
   }
 
   private onSubmit = (e: Event) => {
+    if (this.requireTrusted && !e.isTrusted) return; // pages cannot fake a submission
     const f = this.formFor(e.target);
     if (f) this.report(this.read(f));
   };
 
   private onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || (this.requireTrusted && !e.isTrusted)) return;
     const t = e.composedPath()[0] ?? e.target;
     if (t instanceof HTMLInputElement) {
       const f = this.formFor(t);
@@ -67,11 +71,12 @@ export class CaptureWatcher {
   };
 
   private onClick = (e: MouseEvent) => {
+    if (this.requireTrusted && !e.isTrusted) return;
     const t = (e.composedPath()[0] ?? e.target) as Element | null;
-    const btn = t instanceof Element ? t.closest('button, input[type="submit"], [role="button"]') : null;
+    const btn = t instanceof Element ? t.closest('button, input[type="submit"], input[type="image"], [role="button"]') : null;
     if (!btn) return;
     const f = this.formFor(btn);
-    if (f) this.report(this.read(f));
+    if (f && isSubmitLike(btn, f.container instanceof HTMLFormElement)) this.report(this.read(f));
   };
 
   /** Call after DOM changes: detects forms and notices filled password fields that vanished. */
@@ -85,4 +90,14 @@ export class CaptureWatcher {
     }
     this.last = this.forms.map((form) => ({ form, values: this.read(form) }));
   }
+}
+
+const SUBMIT_TEXT = /log.?in|sign.?in|log.?on|submit|continue|next|đăng.?nhập|dang.?nhap|tiếp.?tục|tiep.?tuc|xác.?nhận|gửi|đăng.?ký|sign.?up|register|create|tạo|lưu|save|change|đổi/i;
+
+/** A click that submits: a form's submit button, or a formless button labelled like sign-in. */
+function isSubmitLike(btn: Element, inForm: boolean): boolean {
+  if (btn instanceof HTMLInputElement) return btn.type === 'submit' || btn.type === 'image';
+  if (btn instanceof HTMLButtonElement && inForm && (btn.getAttribute('type') ?? 'submit').toLowerCase() === 'submit') return true;
+  const label = [btn.textContent ?? '', btn.getAttribute('aria-label') ?? '', btn.id, btn.getAttribute('name') ?? ''].join(' ');
+  return SUBMIT_TEXT.test(label) && !/show|hiện|hide|ẩn|cookie|đồng ý cookie/i.test(label);
 }

@@ -10,12 +10,15 @@ export type LocalState = {
   tokens?: Tokens;
   account?: Account;
   snapshot?: { revision: number; rows: RemoteItem[] };
+  /** SHA-256(accountId:domain) of never-save sites, so they stay quiet while the vault is locked. */
+  neverSaveHashes?: string[];
 };
 
 /** In memory, cleared when the browser closes; content scripts cannot read it. */
 export type SessionState = {
   vaultKey?: string;
   lastActivity?: number;
+  lastSync?: number;
   pkce?: { state: string; verifier: string; redirectUri: string };
   lastWebTab?: { id: number; url: string };
   /** URL of each frame that runs our content script, from the browser (sender.url). */
@@ -24,7 +27,10 @@ export type SessionState = {
   /** Keyed "<tabId>:menu" or "<tabId>:bar". */
   menus?: Record<string, { token: string; frameId: number; mode: 'fill' | 'signup' | 'save' | 'profile'; until: number }>;
   /** Credentials a page just submitted, waiting for the user to save them (max 5 minutes). */
+  /** Keyed "<tabId>:<eTLD+1>". */
   pendingSave?: Record<string, { url: string; username: string; password: string; until: number }>;
+  /** The login last filled in each tab (for step-2 captures without a username). */
+  lastFilled?: Record<string, { domain: string; id: string; until: number }>;
   /** Username filled on step 1 of a multi-step login; the password follows on step 2. */
   pendingFill?: Record<string, { domain: string; id: string; until: number }>;
 };

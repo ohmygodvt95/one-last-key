@@ -81,3 +81,63 @@ describe('content and menu frame messages', () => {
     expect(await content.handleContent({ type: 'cs:pending' }, tab('https://login.bank.example/step2'))).toBeNull();
   });
 });
+
+describe('review fixes', () => {
+  async function capture(content: Awaited<ReturnType<typeof setup>>['content'], url: string, username: string, password: string) {
+    return (await content.handleContent({ type: 'cs:capture', username, password }, tab(url))) as { token: string | null };
+  }
+
+  it('I3: after sign-out an open menu can no longer fill', async () => {
+    const { content, mine } = await setup();
+    const { token } = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://bank.example/'))) as { token: string };
+    const auth = await import('./auth');
+    await auth.signOut();
+    await expect(content.handleFrame({ type: 'frame:fill', frameId: 0, token, id: mine.id }, framePage)).rejects.toMatchObject({ code: 'locked' });
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+  });
+
+  it('I4: an expired session is locked when used, not revived', async () => {
+    const { content, mine } = await setup();
+    await chromeFake.storage.session.set({ lastActivity: Date.now() - 16 * 60_000 });
+    const { token } = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://bank.example/'))) as { token: string };
+    await expect(content.handleFrame({ type: 'frame:fill', frameId: 0, token, id: mine.id }, framePage)).rejects.toMatchObject({ code: 'locked' });
+    expect(chromeFake.storage.session.data.vaultKey).toBeUndefined();
+  });
+
+  it('I2: empty username with the saved password → no prompt; with a new password → update the only match', async () => {
+    const { content } = await setup();
+    expect((await capture(content, 'https://bank.example/step2', '', 'Mine-pw')).token).toBeNull();
+    const { token } = await capture(content, 'https://bank.example/step2', '', 'Changed-pw');
+    expect(token).not.toBeNull();
+    const info = (await content.handleFrame({ type: 'frame:saveInfo', frameId: 0, token: token!, slot: 'bar' }, framePage)) as { decision: string; username: string };
+    expect(info).toMatchObject({ decision: 'update', username: 'Mine-user' });
+  });
+
+  it('I7: no prompt when signed out; a never-save site does not prompt even while locked', async () => {
+    const { content } = await setup();
+    const vault = await import('./vault');
+    const store = await vault.getStore();
+    const { getSettings } = await import('@my-password/core');
+    const { id, data } = getSettings(store.items());
+    await store.save(id, { ...data, neverSave: ['other.example'] });
+    await vault.lock();
+    expect((await capture(content, 'https://login.other.example/', 'x', 'y')).token).toBeNull();
+    expect((await capture(content, 'https://bank.example/', 'new', 'pw')).token).not.toBeNull(); // locked: ask to unlock
+    await (await import('./auth')).signOut();
+    expect((await capture(content, 'https://bank.example/', 'new', 'pw')).token).toBeNull();
+  });
+
+  it('M3: the step-two password is not offered on an http page for an https login', async () => {
+    const { content, mine } = await setup();
+    chromeFake.tabs.sendMessage = async () => ({ filledPassword: false });
+    const { token } = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://bank.example/step1'))) as { token: string };
+    await content.handleFrame({ type: 'frame:fill', frameId: 0, token, id: mine.id }, framePage);
+    expect(await content.handleContent({ type: 'cs:pending' }, tab('http://bank.example/step2'))).toBeNull();
+  });
+
+  it('M7: without a configured web URL the server origin is still excluded', async () => {
+    const { content } = await setup();
+    await chromeFake.storage.local.set({ serverUrl: 'https://vault.example', config: { oidcIssuer: 'http://id.test', extensionClientId: 'ext', webUrl: '' } });
+    expect(await content.handleContent({ type: 'cs:hello' }, tab('https://vault.example/'))).toMatchObject({ disabled: true });
+  });
+});

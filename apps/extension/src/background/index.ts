@@ -3,7 +3,7 @@ import { type PopupRequest, type Response, RpcError } from '../shared/messages';
 import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './auth';
 import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
-import { checkAutoLock, getState, list, lock, reveal, syncStore, touch, unlock } from './vault';
+import { checkAutoLock, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, touch, unlock } from './vault';
 
 const isExtensionPage = (sender: chrome.runtime.MessageSender) =>
   sender.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''));
@@ -27,6 +27,7 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       return getState();
     case 'signOut':
       await signOut();
+      await lock();
       return getState();
     case 'unlock':
       return unlock(msg.password);
@@ -38,12 +39,21 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       return { offline: !(await syncStore()) };
     case 'list': {
       await touch();
+      await syncIfDue();
       const { lastWebTab } = await getSession('lastWebTab');
       return list(lastWebTab?.url ?? null);
     }
     case 'reveal':
       await touch();
       return reveal(msg.id);
+    case 'getLogin':
+      await touch();
+      return getLogin(msg.id);
+    case 'saveLogin':
+      await touch();
+      return saveLogin(msg.login);
+    case 'generate':
+      return { password: await generatePassword() };
   }
 }
 
@@ -81,7 +91,13 @@ chrome.commands.onCommand.addListener((cmd) => {
   if (cmd === 'open-menu') void openMenuInActiveTab();
 });
 
-chrome.alarms.create('autolock', { periodInMinutes: 1 });
+// Create alarms once: re-creating them on every worker start would keep postponing them.
+for (const [name, periodInMinutes] of [['autolock', 1], ['sync', 5]] as const) {
+  void chrome.alarms.get(name).then(async (a) => {
+    if (!a) await chrome.alarms.create(name, { periodInMinutes });
+  });
+}
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === 'autolock') void checkAutoLock();
+  if (a.name === 'sync') void syncIfDue();
 });

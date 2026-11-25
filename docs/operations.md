@@ -35,15 +35,13 @@ Internet ──HTTPS──▶ caddy (TLS tự động, web vault tĩnh, CSP)
 
 ### Tài khoản đăng nhập
 
-Realm `my-password` được nhập từ `deploy/keycloak/realm-my-password.json` ở lần khởi động đầu tiên. Bạn có hai cách cấp tài khoản:
+Realm `my-password` được nhập từ `deploy/keycloak-prod/realm-my-password.json` ở lần khởi động đầu tiên. File này giống realm dev nhưng không có người dùng thử. Nếu sửa realm dev, chạy `node deploy/sync-prod-realm.mjs` để cập nhật nó (`pnpm test` sẽ báo nếu bạn quên). Bạn có hai cách cấp tài khoản:
 
 - **Google:**
   1. Tạo OAuth client trên Google Cloud với redirect URI `https://<tên miền>/auth/realms/my-password/broker/google/endpoint`.
   2. Đặt `GOOGLE_IDP_ENABLED=true`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` trong `.env.prod` trước lần khởi động đầu.
   3. Nếu Keycloak đã chạy trước đó, bật provider trong trang quản trị thay vì sửa file.
 - **Tài khoản Keycloak thường:** tạo trong trang quản trị Keycloak.
-
-Realm có sẵn người dùng thử `dev@example.com` / `devpassword`. **Hãy xóa người dùng này trong trang quản trị sau khi triển khai.**
 
 ### Trang quản trị Keycloak
 
@@ -111,7 +109,7 @@ Schema của API tự migrate khi khởi động (chỉ thêm cột/bảng). Hã
 
 ## Giới hạn và bảo mật vận hành
 
-- API giới hạn 300 request/phút cho mỗi người dùng và 60 request/phút cho mỗi IP với route công khai; vượt giới hạn trả `429 rate_limited`.
+- API giới hạn 300 request/phút cho mỗi người dùng và 300 request/phút cho mỗi IP với route công khai; vượt giới hạn trả `429 rate_limited`.
 - Mục trong thùng rác bị xóa hẳn sau 30 ngày (job chạy mỗi giờ).
 - Đổi `KEYCLOAK_ADMIN_PASSWORD` sau lần khởi động đầu không có tác dụng (biến này chỉ dùng khi tạo admin lần đầu); hãy đổi trong trang quản trị.
 - Không có cách nào khôi phục kho nếu người dùng mất cả master password lẫn khóa khôi phục. Đây là chủ đích của mô hình zero-knowledge.

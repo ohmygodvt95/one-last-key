@@ -7,13 +7,15 @@ import {
   WrongPasswordError,
   b64urlDecode,
   DEFAULT_AUTO_LOCK_MINUTES,
+  DEFAULT_GENERATOR,
+  generate,
   b64urlEncode,
   getSettings,
   isLogin,
   matchingLogins,
   unlockVault,
 } from '@my-password/core';
-import { type ItemSummary, type ListResult, RpcError, type StateInfo } from '../shared/messages';
+import { type ItemSummary, type ListResult, type LoginForm, RpcError, type StateInfo } from '../shared/messages';
 import { getToken } from './auth';
 import { getLocal, getSession, removeLocal, removeSession, setLocal, setSession } from './storage';
 
@@ -62,25 +64,65 @@ export async function getState(): Promise<StateInfo> {
     base.offline = true;
   }
   if (acct && !acct.initialized) return { ...base, status: 'needsSetup' };
+  await checkAutoLock();
   const { vaultKey } = await getSession('vaultKey');
   return { ...base, status: vaultKey ? 'unlocked' : 'locked' };
 }
 
-async function persist() {
-  if (store) await setLocal({ snapshot: store.snapshot() });
+export async function neverSaveHash(accountId: string, domain: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${accountId}:${domain}`));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** The decrypted store, rebuilt from the cached snapshot after a service worker restart. */
-export async function getStore(): Promise<VaultStore> {
-  if (store) return store;
+let persisting: Promise<void> = Promise.resolve();
+
+/** Queues a write of the ciphertext snapshot and never-save hashes. */
+function persist(s: VaultStore | null = store): Promise<void> {
+  persisting = persisting.then(() => writeSnapshot(s)).catch(() => {});
+  return persisting;
+}
+
+/** Waits for queued snapshot writes (e.g. before reading them while locked). */
+export const flushPersist = () => persisting;
+
+async function writeSnapshot(s: VaultStore | null) {
+  if (!s) return;
+  const { account } = await getLocal('account');
+  const hashes = account ? await Promise.all(getSettings(s.items()).data.neverSave.map((d) => neverSaveHash(account.id, d))) : [];
+  await setLocal({ snapshot: s.snapshot(), neverSaveHashes: hashes });
+}
+
+/** Storage-only status for content-script decisions (no network). */
+export async function localStatus(): Promise<'noServer' | 'signedOut' | 'locked' | 'unlocked'> {
+  const { serverUrl, tokens } = await getLocal('serverUrl', 'tokens');
+  if (!serverUrl) return 'noServer';
+  if (!tokens) return 'signedOut';
   const { vaultKey } = await getSession('vaultKey');
-  const { account, snapshot } = await getLocal('account', 'snapshot');
-  if (!vaultKey || !account) throw new RpcError('locked');
-  const s = new VaultStore(await api(), account.id, b64urlDecode(vaultKey));
-  if (snapshot) await s.loadSnapshot(snapshot);
-  s.subscribe(() => void persist());
-  store = s;
-  return s;
+  return vaultKey ? 'unlocked' : 'locked';
+}
+
+/** The decrypted store, rebuilt from the cached snapshot after a service worker restart.
+ * Every use re-checks that the vault is still unlocked and not idle past its timeout. */
+export async function getStore(): Promise<VaultStore> {
+  const { vaultKey, lastActivity } = await getSession('vaultKey', 'lastActivity');
+  if (!vaultKey) {
+    store = null;
+    throw new RpcError('locked');
+  }
+  if (!store) {
+    const { account, snapshot } = await getLocal('account', 'snapshot');
+    if (!account) throw new RpcError('locked');
+    const s = new VaultStore(await api(), account.id, b64urlDecode(vaultKey));
+    if (snapshot) await s.loadSnapshot(snapshot);
+    s.subscribe(() => void persist(s)); // this store, even if the vault locks meanwhile
+    store = s;
+  }
+  const minutes = getSettings(store.items()).data.autoLockMinutes;
+  if (Date.now() - (lastActivity ?? 0) > minutes * 60_000) {
+    await lock();
+    throw new RpcError('locked');
+  }
+  return store;
 }
 
 /** Syncs; returns false when offline instead of failing. */
@@ -88,12 +130,24 @@ export async function syncStore(): Promise<boolean> {
   const s = await getStore();
   try {
     await s.sync();
+    await setSession({ lastSync: Date.now() });
     return true;
   } catch (e) {
     if (isOffline(e)) return false;
     if (isAuthGone(e)) await expire();
     throw e;
   }
+}
+
+export const SYNC_INTERVAL_MS = 5 * 60_000;
+
+/** Background sync while unlocked (spec: every 5 minutes); not user activity. */
+export async function syncIfDue(now = Date.now()): Promise<boolean> {
+  const { vaultKey, lastSync } = await getSession('vaultKey', 'lastSync');
+  if (!vaultKey || now - (lastSync ?? 0) < SYNC_INTERVAL_MS) return false;
+  const ok = await syncStore().catch(() => false);
+  if (ok) await setSession({ lastSync: now });
+  return ok;
 }
 
 export async function unlock(password: string): Promise<{ offline: boolean }> {
@@ -122,6 +176,7 @@ export async function unlock(password: string): Promise<{ offline: boolean }> {
   store = null;
   await setSession({ vaultKey: b64urlEncode(key), lastActivity: Date.now() });
   await getStore();
+  await persist();
   if (!offline) offline = !(await syncStore().catch(() => false));
   return { offline };
 }
@@ -129,11 +184,17 @@ export async function unlock(password: string): Promise<{ offline: boolean }> {
 export async function lock(): Promise<void> {
   store = null;
   await removeSession('vaultKey');
+  await flushPersist();
 }
 
+/** Records activity, but never revives a session that already timed out. */
 export async function touch(): Promise<void> {
-  const { vaultKey } = await getSession('vaultKey');
-  if (vaultKey) await setSession({ lastActivity: Date.now() });
+  try {
+    await getStore();
+  } catch {
+    return;
+  }
+  await setSession({ lastActivity: Date.now() });
 }
 
 export async function autoLockMinutes(): Promise<number> {
@@ -147,7 +208,13 @@ export async function autoLockMinutes(): Promise<number> {
 /** Locks when idle for longer than the user's auto-lock setting. */
 export async function checkAutoLock(now = Date.now()): Promise<void> {
   const { vaultKey, lastActivity } = await getSession('vaultKey', 'lastActivity');
-  if (!vaultKey) return;
+  if (!vaultKey || !store) {
+    if (vaultKey && now - (lastActivity ?? 0) > DEFAULT_AUTO_LOCK_MINUTES * 60_000 && !store) {
+      // Rebuilding the store reads the user's own timeout and locks if needed.
+      await getStore().catch(() => {});
+    }
+    return;
+  }
   if (now - (lastActivity ?? 0) > (await autoLockMinutes()) * 60_000) await lock();
 }
 
@@ -164,6 +231,35 @@ export async function list(pageUrl: string | null): Promise<ListResult> {
     .map((i) => summary(i.id, i.data as LoginData))
     .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   return { pageUrl, current, all };
+}
+
+export async function getLogin(id: string): Promise<LoginForm> {
+  const it = (await getStore()).get(id);
+  if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
+  return { id, name: it.data.name, url: it.data.urls[0]?.url ?? '', username: it.data.username, password: it.data.password };
+}
+
+/** Quick add/edit from the popup; other fields of an existing login are kept. */
+export async function saveLogin(f: LoginForm): Promise<void> {
+  const s = await getStore();
+  const url = f.url.trim();
+  if (f.id) {
+    const it = s.get(f.id);
+    if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
+    const urls = url ? [{ url, match: it.data.urls[0]?.match ?? ('domain' as const) }, ...it.data.urls.slice(1)] : it.data.urls.slice(1);
+    const passwordUpdatedAt = f.password !== it.data.password ? new Date().toISOString() : it.data.passwordUpdatedAt;
+    await s.save(it.id, { ...it.data, name: f.name.trim(), urls, username: f.username, password: f.password, passwordUpdatedAt }, it.revision);
+  } else {
+    await s.save(null, {
+      kind: 'login', name: f.name.trim(), urls: url ? [{ url, match: 'domain' }] : [], username: f.username, password: f.password,
+      notes: '', categoryId: null, favorite: false, passwordUpdatedAt: new Date().toISOString(),
+    });
+  }
+}
+
+export async function generatePassword(): Promise<string> {
+  const s = await getStore().catch(() => null);
+  return generate(s ? getSettings(s.items()).data.generator : DEFAULT_GENERATOR);
 }
 
 export async function reveal(id: string): Promise<{ username: string; password: string }> {

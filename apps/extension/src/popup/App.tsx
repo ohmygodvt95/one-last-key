@@ -1,9 +1,9 @@
 import { registrableDomain } from '@my-password/core';
 import { Alert, Button, Field, IconButton, Input, PasswordInput } from '@my-password/ui';
-import { ExternalLink, KeyRound, Lock, LogOut, RefreshCw, Search, TriangleAlert, User } from 'lucide-react';
+import { ExternalLink, KeyRound, Lock, LogOut, Pencil, Plus, RefreshCw, Search, TriangleAlert, User, WandSparkles } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText, t } from '../i18n';
-import { type ItemSummary, type ListResult, type StateInfo, rpc } from '../shared/messages';
+import { type ItemSummary, type ListResult, type LoginForm, type StateInfo, rpc } from '../shared/messages';
 
 function Shell({ children, header }: { children: ReactNode; header?: ReactNode }) {
   return (
@@ -167,7 +167,7 @@ async function copy(text: string) {
   }, 30_000);
 }
 
-function ItemRow({ item, onCopied }: { item: ItemSummary; onCopied: (what: string) => void }) {
+function ItemRow({ item, onCopied, onEdit }: { item: ItemSummary; onCopied: (what: string) => void; onEdit: (id: string) => void }) {
   const letter = (item.name || '?').charAt(0).toUpperCase();
   return (
     <li className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60" data-testid="popup-item">
@@ -196,6 +196,9 @@ function ItemRow({ item, onCopied }: { item: ItemSummary; onCopied: (what: strin
       >
         <KeyRound size={15} />
       </IconButton>
+      <IconButton label={`${t.editLogin}: ${item.name}`} onClick={() => onEdit(item.id)}>
+        <Pencil size={14} />
+      </IconButton>
     </li>
   );
 }
@@ -207,6 +210,7 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
   const [syncing, setSyncing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<LoginForm | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -240,11 +244,38 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
     setToast(`${t.copied}: ${what}`);
     setTimeout(() => setToast(null), 1500);
   };
+  const openEdit = async (id: string) => {
+    try {
+      setEditing(await rpc<LoginForm>({ type: 'getLogin', id }));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const openAdd = () => {
+    const origin = data?.pageUrl ? new URL(data.pageUrl).origin : '';
+    setEditing({ id: null, name: data?.pageUrl ? (registrableDomain(data.pageUrl) ?? '') : '', url: origin, username: '', password: '' });
+  };
+
+  if (editing) {
+    return (
+      <Shell>
+        <EditLogin
+          initial={editing}
+          onCancel={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await load();
+          }}
+        />
+      </Shell>
+    );
+  }
+
   const section = (title: string, items: ItemSummary[], empty: string) => (
     <section className="space-y-1">
       <h2 className="px-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{title}</h2>
       {items.length ? (
-        <ul>{items.map((i) => <ItemRow key={i.id} item={i} onCopied={onCopied} />)}</ul>
+        <ul>{items.map((i) => <ItemRow key={i.id} item={i} onCopied={onCopied} onEdit={(id) => void openEdit(id)} />)}</ul>
       ) : (
         <p className="px-2 py-1 text-sm text-zinc-500">{empty}</p>
       )}
@@ -255,6 +286,9 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
     <Shell
       header={
         <>
+          <IconButton label={t.addLogin} onClick={openAdd}>
+            <Plus size={16} />
+          </IconButton>
           <IconButton label={t.sync} onClick={() => void sync()} disabled={syncing}>
             <RefreshCw size={15} className={syncing ? 'animate-spin' : undefined} />
           </IconButton>
@@ -293,5 +327,64 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
         </div>
       )}
     </Shell>
+  );
+}
+
+function EditLogin({ initial, onCancel, onSaved }: { initial: LoginForm; onCancel: () => void; onSaved: () => void }) {
+  const [f, setF] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pwKey, setPwKey] = useState(0);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc({ type: 'saveLogin', login: { ...f, name: f.name.trim() || (registrableDomain(f.url) ?? f.url) } });
+      onSaved();
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <h1 className="text-base font-semibold">{initial.id ? t.editLogin : t.addLogin}</h1>
+      <Field label={t.name}>{(id) => <Input id={id} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
+      <Field label={t.url}>{(id) => <Input id={id} inputMode="url" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />}</Field>
+      <Field label={t.username}>{(id) => <Input id={id} autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />}</Field>
+      <Field label={t.password}>
+        {(id) => (
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <PasswordInput key={pwKey} id={id} autoComplete="off" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} showLabel="Hiện" hideLabel="Ẩn" />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-3"
+              aria-label={t.generate}
+              title={t.generate}
+              onClick={async () => {
+                const { password } = await rpc<{ password: string }>({ type: 'generate' });
+                setF((x) => ({ ...x, password }));
+                setPwKey((k) => k + 1);
+              }}
+            >
+              <WandSparkles size={15} />
+            </Button>
+          </div>
+        )}
+      </Field>
+      {error && <Alert>{error}</Alert>}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={busy}>
+          {t.save}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {t.cancel}
+        </Button>
+      </div>
+    </form>
   );
 }

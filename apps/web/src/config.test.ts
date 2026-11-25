@@ -14,6 +14,18 @@ describe('loadConfig', () => {
     expect(f).toHaveBeenCalledWith('/api/v1/config');
   });
 
+  it('waits and retries when the server rate-limits the config request', async () => {
+    let n = 0;
+    const waits: number[] = [];
+    const f = vi.fn(async () =>
+      ++n < 3
+        ? new Response('{"error":"rate_limited"}', { status: 429, headers: { 'Retry-After': '1' } })
+        : new Response(JSON.stringify({ oidcIssuer: 'https://x/auth/realms/r', webClientId: 'w' })),
+    );
+    expect(await loadConfig({}, f, async (ms) => void waits.push(ms))).toMatchObject({ oidcAuthority: 'https://x/auth/realms/r' });
+    expect(waits).toEqual([1000, 1000]);
+  });
+
   it('fails clearly when the server is unreachable', async () => {
     await expect(loadConfig({}, async () => new Response('', { status: 502 }))).rejects.toThrow('config');
   });

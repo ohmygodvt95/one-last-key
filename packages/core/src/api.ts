@@ -23,9 +23,16 @@ export class ApiError extends Error {
 
 export class ApiClient {
   private base: string;
+  private sleep: (ms: number) => Promise<void>;
 
-  constructor(baseUrl: string, private getToken: GetToken, private fetchImpl: typeof fetch = (...a) => fetch(...a)) {
+  constructor(
+    baseUrl: string,
+    private getToken: GetToken,
+    private fetchImpl: typeof fetch = (...a) => fetch(...a),
+    opts: { sleep?: (ms: number) => Promise<void> } = {},
+  ) {
     this.base = baseUrl.replace(/\/+$/, '');
+    this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
   private async send(method: string, path: string, body: unknown, token: string): Promise<Response> {
@@ -55,6 +62,12 @@ export class ApiClient {
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     let res = await this.send(method, path, body, await this.token());
     if (res.status === 401) res = await this.send(method, path, body, await this.token(true));
+    // Rate limited (e.g. a large import): wait and retry, honouring Retry-After.
+    for (let attempt = 0; res.status === 429 && attempt < 6; attempt++) {
+      const after = Number(res.headers.get('Retry-After'));
+      await this.sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 60) * 1000 : Math.min(2000 * 2 ** attempt, 30_000));
+      res = await this.send(method, path, body, await this.token());
+    }
     const text = await res.text();
     let parsed: unknown = undefined;
     try {

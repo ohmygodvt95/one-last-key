@@ -22,7 +22,7 @@ type PublicConfig struct {
 }
 
 // RateLimit caps requests per authenticated user and, for public routes, per IP.
-// Zero values use the defaults (300 and 60 per minute).
+// Zero values use the defaults (300 per minute each).
 type RateLimit struct {
 	PerUser int
 	PerIP   int
@@ -62,7 +62,8 @@ func NewApp(d Deps) *fiber.App {
 		rl.PerUser = 300
 	}
 	if rl.PerIP == 0 {
-		rl.PerIP = 60
+		// Public routes serve static data; this only stops floods (offices share one IP).
+		rl.PerIP = 300
 	}
 	if rl.Window == 0 {
 		rl.Window = time.Minute
