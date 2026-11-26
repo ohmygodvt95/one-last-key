@@ -1,0 +1,101 @@
+# My Password — production. Managed by `mp` (see docs/operations.md); needs only this file and .env.
+name: my-password
+
+services:
+  caddy:
+    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}-web:${MP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+      ADMIN_ALLOW_CIDR: ${ADMIN_ALLOW_CIDR:-127.0.0.1/32}
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+  api:
+    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}-api:${MP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DB_DRIVER: mysql
+      DB_DSN: vault:${MYSQL_PASSWORD:?run mp setup}@tcp(mysql:3306)/vault?charset=utf8mb4&parseTime=True&loc=UTC
+      OIDC_ISSUER: https://${DOMAIN}/auth/realms/my-password
+      OIDC_JWKS_URL: http://keycloak:8080/auth/realms/my-password/protocol/openid-connect/certs
+      OIDC_AUDIENCE: vault-api
+      PUBLIC_WEB_URL: https://${DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      mysql: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+  keycloak:
+    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}-keycloak:${MP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run mp setup}
+      KC_DB_URL: jdbc:mysql://mysql:3306/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run mp setup}
+      KC_HOSTNAME: https://${DOMAIN}/auth
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      WEB_ORIGIN: https://${DOMAIN}
+      GOOGLE_IDP_ENABLED: ${GOOGLE_IDP_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-unset}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-unset}
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  # Creates Keycloak's database and user (idempotent); runs once per start.
+  db-init:
+    image: mysql:8.4
+    restart: "no"
+    environment:
+      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD:?run mp setup}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        mysql -h mysql -uroot -e "CREATE DATABASE IF NOT EXISTS keycloak CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+        CREATE USER IF NOT EXISTS 'keycloak'@'%' IDENTIFIED BY '$$KEYCLOAK_DB_PASSWORD';
+        ALTER USER 'keycloak'@'%' IDENTIFIED BY '$$KEYCLOAK_DB_PASSWORD';
+        GRANT ALL PRIVILEGES ON keycloak.* TO 'keycloak'@'%';"
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: vault
+      MYSQL_USER: vault
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  caddy-data:
+  caddy-config:
+  mysql-data:

@@ -66,6 +66,12 @@ docker compose -f deploy/compose.dev.yaml down -v
 cd backend && go test ./...
 ```
 
+Kiểm thử công cụ deploy `mp` trên container thật (cần image tag `:local` và cổng 80/443 trống):
+
+```bash
+deploy/test/mp.test.sh
+```
+
 Chạy lại test API trên MySQL của stack dev (bảng của app sẽ bị xóa sạch):
 
 ```bash
@@ -96,7 +102,19 @@ Nạp thư mục `apps/extension/dist` ở `chrome://extensions` (bật *Develop
 
 ## Triển khai production
 
-Xem [`docs/operations.md`](docs/operations.md): compose production, Caddy/TLS, Google, sao lưu/khôi phục, cài extension.
+Máy chủ chỉ cần Docker:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/my-password/main/deploy/install.sh | sudo bash
+```
+
+Cập nhật:
+
+```bash
+sudo mp update
+```
+
+Chi tiết (tạo người dùng, Google, sao lưu/khôi phục, quay lại bản trước, cài extension): [`docs/operations.md`](docs/operations.md).
 
 ## SQLite
 
