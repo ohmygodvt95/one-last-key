@@ -100,7 +100,7 @@ function PasswordHistory({ history }: { history: NonNullable<LoginData['history'
       <summary className="cursor-pointer px-3 py-2 text-sm font-medium select-none">{t.passwordHistory(history.length)}</summary>
       <div className="-mt-1 px-0 pb-1">
         {history.map((h, i) => (
-          <CopyRow key={i} label={`${t.changedAt}: ${new Date(h.changedAt).toLocaleString()}`} value={h.password} secret />
+          <CopyRow key={i} label={`${t.changedAt}: ${t.dateTime(h.changedAt)}`} value={h.password} secret />
         ))}
       </div>
     </details>
@@ -164,7 +164,7 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
       {!!d.history?.length && <PasswordHistory history={d.history} />}
       {d.passwordUpdatedAt && (
         <p className="text-xs text-zinc-500">
-          {t.passwordUpdated}: {new Date(d.passwordUpdatedAt).toLocaleString()}
+          {t.passwordUpdated}: {t.dateTime(d.passwordUpdatedAt)}
         </p>
       )}
       <div className="flex flex-wrap gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">

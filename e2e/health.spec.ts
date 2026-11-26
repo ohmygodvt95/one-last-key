@@ -12,7 +12,10 @@ test('password health finds weak and reused passwords, breach check sends only a
   await addLogin(page, 'Reuse one', 'https://r1.example', 'c', 'Shared-Long-Password-7781');
   await addLogin(page, 'Reuse two', 'https://r2.example', 'd', 'Shared-Long-Password-7781');
 
+  await page.getByRole('navigation').getByRole('button', { name: /Ghi chú bảo mật/ }).click();
   await page.getByRole('navigation').getByRole('button', { name: 'Kiểm tra mật khẩu' }).click();
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Kiểm tra mật khẩu' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation').getByRole('button', { name: /Ghi chú bảo mật/ })).not.toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('health-count-Mật khẩu yếu')).toHaveText('1');
   await expect(page.getByTestId('health-count-Mật khẩu dùng lại')).toHaveText('1');
   await expect(page.getByText('Dùng chung cho 2 tài khoản')).toBeVisible();
