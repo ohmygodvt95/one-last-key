@@ -89,14 +89,17 @@ test('import LastPass and Chrome CSV with duplicates', async ({ page }) => {
   await expect(page.getByTestId('count-import')).toHaveText('4');
   await expect(page.getByTestId('count-duplicates')).toHaveText('1');
   await expect(page.getByTestId('count-notes')).toHaveText('1');
-  await expect(page.getByTestId('new-categories')).toHaveText('Ngân hàng');
+  await expect(page.getByTestId('new-categories')).toHaveText('Ngân hàng, Notes'); // Notes: folder of the secure note
   await page.getByRole('button', { name: 'Nhập', exact: true }).click();
-  await expect(page.getByTestId('import-result')).toContainText('Đã nhập 4');
+  await expect(page.getByTestId('import-result')).toContainText('Đã nhập 5');
 
   // Items, category, favorite and multi-line notes
   await nav(page).getByRole('button', { name: /Tất cả/ }).click();
   for (const n of ['GitHub', 'Vietcombank', 'Shopee Việt Nam', 'Gmail']) await expect(listItem(page, new RegExp(n))).toBeVisible();
-  await expect(listItem(page, /Wifi nhà/)).toHaveCount(0);
+  await expect(listItem(page, /Wifi nhà/)).toHaveCount(0); // a note, not a login
+  await nav(page).getByRole('button', { name: /Ghi chú bảo mật/ }).click();
+  await page.getByRole('button', { name: /Wifi nhà/ }).click();
+  await expect(page.getByTestId('note-body')).toHaveText('secret wifi note');
   await nav(page).getByRole('button', { name: /Ngân hàng/ }).click();
   await listItem(page, /Vietcombank/).click();
   await expect(page.getByText('Ghi chú dòng 1, có dấu phẩy\ndòng 2 "trích dẫn"')).toBeVisible();
@@ -119,7 +122,7 @@ test('import LastPass and Chrome CSV with duplicates', async ({ page }) => {
   await page.getByRole('button', { name: 'Nhập file khác' }).click(); // opens the chooser; set the file directly
   await importFile(page, fixture('lastpass.csv'));
   await expect(page.getByTestId('count-import')).toHaveText('0');
-  await expect(page.getByTestId('count-duplicates')).toHaveText('5');
+  await expect(page.getByTestId('count-duplicates')).toHaveText('6'); // 5 logins + the secure note
   await expect(page.getByText('Không có gì mới để nhập.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nhập', exact: true })).toBeDisabled();
 
@@ -138,7 +141,7 @@ test('export encrypted and plain, then restore into a fresh vault', async ({ pag
   await openSettings(page);
   await importFile(page, fixture('lastpass.csv'));
   await page.getByRole('button', { name: 'Nhập', exact: true }).click();
-  await expect(page.getByTestId('import-result')).toContainText('Đã nhập 4');
+  await expect(page.getByTestId('import-result')).toContainText('Đã nhập 5');
 
   // Encrypted export
   await page.getByLabel('Mật khẩu cho file', { exact: true }).fill('short');
@@ -182,9 +185,9 @@ test('export encrypted and plain, then restore into a fresh vault', async ({ pag
   await page.getByRole('button', { name: 'Giải mã' }).click();
   await expect(page.getByText('My Password (JSON)')).toBeVisible();
   await expect(page.getByTestId('count-import')).toHaveText('4');
-  await expect(page.getByTestId('new-categories')).toHaveText('Ngân hàng');
+  await expect(page.getByTestId('new-categories')).toHaveText('Ngân hàng, Notes'); // Notes: folder of the secure note
   await page.getByRole('button', { name: 'Nhập', exact: true }).click();
-  await expect(page.getByTestId('import-result')).toContainText('Đã nhập 4');
+  await expect(page.getByTestId('import-result')).toContainText('Đã nhập 5');
   await nav(page).getByRole('button', { name: /Ngân hàng/ }).click();
   await listItem(page, /Vietcombank/).click();
   await page.getByRole('button', { name: 'Hiện' }).click();

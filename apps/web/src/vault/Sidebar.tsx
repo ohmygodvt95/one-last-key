@@ -1,4 +1,4 @@
-import { FolderClosed, Globe, IdCard, Inbox, Settings, Settings2, ShieldCheck, Star, Trash2 } from 'lucide-react';
+import { FolderClosed, Globe, IdCard, Inbox, NotebookPen, Settings, Settings2, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../components/ui';
 import { useT } from '../i18n';
@@ -9,7 +9,7 @@ export type SidebarProps = {
   onFilter: (f: Filter) => void;
   categories: { id: string; name: string }[];
   sites: { domain: string; count: number }[];
-  counts: { all: number; favorites: number; trash: number; uncategorized: number; profiles: number; byCategory: Map<string, number> };
+  counts: { all: number; favorites: number; trash: number; uncategorized: number; profiles: number; notes: number; byCategory: Map<string, number> };
   onManageCategories: () => void;
   settingsActive: boolean;
   onOpenSettings: () => void;
@@ -56,6 +56,7 @@ export function Sidebar(p: SidebarProps) {
     <nav className="space-y-0.5 p-3">
       {row({ type: 'all' }, <Inbox size={16} />, t.all, p.counts.all)}
       {row({ type: 'favorites' }, <Star size={16} />, t.favorites, p.counts.favorites)}
+      {row({ type: 'notes' }, <NotebookPen size={16} />, t.notesSection, p.counts.notes)}
       {row({ type: 'profiles' }, <IdCard size={16} />, t.profiles, p.counts.profiles)}
       <Heading
         action={

@@ -125,6 +125,17 @@ describe('runImport', () => {
     expect(planImport(store.items(), file).profiles).toHaveLength(0);
   });
 
+  it('imports notes and 2FA keys, skipping identical notes', async () => {
+    const store = newStore();
+    const file: ParsedImport = { ...parsed([imp('Site', { totp: 'GEZDGNBVGY3TQOJQ' })]), notes: [{ name: 'Wifi', notes: 'x', favorite: false, categoryName: null }, { name: 'Wifi', notes: 'x', favorite: false, categoryName: null }] };
+    const plan = planImport(store.items(), file);
+    expect(plan.notes).toHaveLength(1);
+    await runImport(store, plan);
+    expect(store.items().filter((i) => i.data.kind === 'note')).toHaveLength(1);
+    expect((store.items().find((i) => i.data.kind === 'login')!.data as LoginData).totp).toBe('GEZDGNBVGY3TQOJQ');
+    expect(planImport(store.items(), file).notes).toHaveLength(0);
+  });
+
   it('progress reports every item', async () => {
     const store = newStore();
     const seen: [number, number][] = [];

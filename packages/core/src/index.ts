@@ -14,3 +14,4 @@ export * from './settings';
 export * from './match';
 export * from './health';
 export * from './totp';
+export * from './history';

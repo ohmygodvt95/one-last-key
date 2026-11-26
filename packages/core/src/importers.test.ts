@@ -3,7 +3,7 @@ import { ImportFormatError, detectAndParse } from './importers';
 
 const lastpass = [
   'url,username,password,totp,extra,name,grouping,fav',
-  'https://github.com/login,octo,gh-pass,,,GitHub,,1',
+  'https://github.com/login,octo,gh-pass,GEZDGNBVGY3TQOJQ,,GitHub,,1',
   'https://ib.vietcombank.com.vn,0912345678,"p,a""ss",,"Ghi chú\ndòng 2",Vietcombank,Ngân hàng,0',
   'http://sn,,,,"secret note body",My note,Notes,0',
   'https://shop.example,me,shop-pw,,,Shop,Shopping\\Online,0',
@@ -15,20 +15,19 @@ describe('detectAndParse', () => {
     const r = detectAndParse(lastpass);
     expect(r.source).toBe('lastpass');
     expect(r.logins).toHaveLength(3);
-    expect(r.logins[0]).toEqual({ name: 'GitHub', url: 'https://github.com/login', username: 'octo', password: 'gh-pass', notes: '', favorite: true, categoryName: null });
+    expect(r.logins[0]).toEqual({ name: 'GitHub', url: 'https://github.com/login', username: 'octo', password: 'gh-pass', notes: '', favorite: true, categoryName: null, totp: 'GEZDGNBVGY3TQOJQ' });
     expect(r.logins[1]).toMatchObject({ name: 'Vietcombank', password: 'p,a"ss', notes: 'Ghi chú\ndòng 2', categoryName: 'Ngân hàng', favorite: false });
     expect(r.logins[2]!.categoryName).toBe('Shopping / Online');
-    expect(r.categories).toEqual(['Ngân hàng', 'Shopping / Online']);
-    expect(r.skipped).toEqual([
-      { row: 4, reason: 'secure_note' },
-      { row: 6, reason: 'empty' },
-    ]);
+    expect(r.categories).toEqual(['Ngân hàng', 'Notes', 'Shopping / Online']);
+    expect(r.notes).toEqual([{ name: 'My note', notes: 'secret note body', favorite: false, categoryName: 'Notes' }]);
+    expect(r.skipped).toEqual([{ row: 6, reason: 'empty' }]);
   });
 
   it('chrome csv', () => {
     const r = detectAndParse('name,url,username,password,note\nGmail,https://accounts.google.com,me@gmail.com,pw,hello\n');
     expect(r.source).toBe('chrome');
     expect(r.logins).toEqual([{ name: 'Gmail', url: 'https://accounts.google.com', username: 'me@gmail.com', password: 'pw', notes: 'hello', favorite: false, categoryName: null }]);
+    expect(r.notes).toEqual([]);
     expect(r.categories).toEqual([]);
   });
 

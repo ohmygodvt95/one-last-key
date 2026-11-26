@@ -100,6 +100,17 @@ describe('exporter', () => {
     expect(plainExportToImport(old as never).profiles).toEqual([]);
   });
 
+  it('notes, 2FA keys and password history survive export and import', () => {
+    const rich: VaultItem[] = [
+      login('totp', { totp: 'GEZDGNBVGY3TQOJQ', history: [{ password: 'old-pw', changedAt: '2026-01-01T00:00:00Z' }] }),
+      { id: 'note', revision: 1, deletedAt: null, data: { kind: 'note', name: 'Wifi', notes: 'pass: 123', categoryId: 'c1', favorite: true } },
+      items[0]!,
+    ];
+    const back = plainExportToImport(JSON.parse(JSON.stringify(buildPlainExport(rich, NOW))));
+    expect(back.logins[0]).toMatchObject({ totp: 'GEZDGNBVGY3TQOJQ', history: [{ password: 'old-pw', changedAt: '2026-01-01T00:00:00Z' }] });
+    expect(back.notes).toEqual([{ name: 'Wifi', notes: 'pass: 123', favorite: true, categoryName: 'Ngân hàng' }]);
+  });
+
   it('own exports keep every url and its match type', () => {
     const multi = buildPlainExport([login('m', { urls: [{ url: 'https://a.com', match: 'domain' }, { url: 'https://b.com', match: 'host' }] })], NOW);
     const r = plainExportToImport(multi);

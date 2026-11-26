@@ -1,4 +1,4 @@
-import { type LoginData, type ProfileData, type VaultItem, isCategory, isLogin, isProfile, registrableDomain } from '@my-password/core';
+import { type LoginData, type NoteData, type ProfileData, type VaultItem, isCategory, isLogin, isNote, isProfile, registrableDomain } from '@my-password/core';
 
 export type Filter =
   | { type: 'all' }
@@ -6,7 +6,8 @@ export type Filter =
   | { type: 'category'; id: string | null }
   | { type: 'site'; domain: string }
   | { type: 'trash' }
-  | { type: 'profiles' };
+  | { type: 'profiles' }
+  | { type: 'notes' };
 
 export type LoginItem = VaultItem & { data: LoginData };
 
@@ -33,6 +34,7 @@ export function applyFilter(items: VaultItem[], filter: Filter, query: string): 
         case 'site':
           return itemDomains(d).includes(filter.domain);
         case 'profiles':
+        case 'notes':
           return false;
         default:
           return true;
@@ -64,5 +66,16 @@ export type ProfileItem = VaultItem & { data: ProfileData };
 export function profileItems(items: VaultItem[], trash = false): ProfileItem[] {
   return items
     .filter((i): i is ProfileItem => isProfile(i.data) && (trash ? !!i.deletedAt : !i.deletedAt))
+    .sort((a, b) => a.data.name.localeCompare(b.data.name, 'vi', { sensitivity: 'base' }));
+}
+
+export type NoteItem = VaultItem & { data: NoteData };
+
+/** Notes matching the search, live or trashed. */
+export function noteItems(items: VaultItem[], query: string, trash = false): NoteItem[] {
+  const q = fold(query.trim());
+  return items
+    .filter((i): i is NoteItem => isNote(i.data) && (trash ? !!i.deletedAt : !i.deletedAt))
+    .filter((i) => !q || fold(i.data.name).includes(q) || fold(i.data.notes).includes(q))
     .sort((a, b) => a.data.name.localeCompare(b.data.name, 'vi', { sensitivity: 'base' }));
 }

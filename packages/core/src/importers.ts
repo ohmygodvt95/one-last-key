@@ -11,7 +11,11 @@ export type ImportedLogin = {
   /** Full URL list with match types (own exports only); otherwise `url` is used. */
   urls?: { url: string; match: 'domain' | 'host' }[];
   passwordUpdatedAt?: string | null;
+  totp?: string;
+  history?: { password: string; changedAt: string }[];
 };
+
+export type ImportedNote = { name: string; notes: string; favorite: boolean; categoryName: string | null };
 
 export type ImportedProfile = Omit<import('./items').ProfileData, 'kind' | 'categoryId'> & { categoryName: string | null };
 
@@ -24,6 +28,8 @@ export type ParsedImport = {
   skipped: { row: number; reason: 'secure_note' | 'empty' }[];
   /** Address profiles (own exports only). */
   profiles?: ImportedProfile[];
+  /** Secure notes (LastPass and own exports). */
+  notes?: ImportedNote[];
 };
 
 export type ImportFormatErrorCode = 'unknown_format' | 'missing_columns' | 'invalid_json' | 'unsupported_version' | 'encrypted';
@@ -70,17 +76,25 @@ export function detectAndParse(text: string): ParsedImport {
     return i >= 0 ? (r[i] ?? '') : '';
   };
 
-  const out: ParsedImport = { source, logins: [], categories: [], skipped: [] };
+  const out: ParsedImport = { source, logins: [], categories: [], skipped: [], notes: [] };
+  const addCategory = (c: string | null) => {
+    if (c && !out.categories.includes(c)) out.categories.push(c);
+  };
   rows.slice(1).forEach((r, idx) => {
     const row = idx + 2; // 1-based, header is row 1
     const url = get(r, 'url').trim();
     const username = get(r, 'username');
     const password = get(r, 'password');
-    if (source === 'lastpass' && url === 'http://sn') return out.skipped.push({ row, reason: 'secure_note' });
-    if (!url && !username && !password) return out.skipped.push({ row, reason: 'empty' });
     const grouping = source === 'lastpass' ? get(r, 'grouping').trim() : '';
     const categoryName = grouping ? grouping.split('\\').map((p) => p.trim()).filter(Boolean).join(' / ') : null;
-    if (categoryName && !out.categories.includes(categoryName)) out.categories.push(categoryName);
+    if (source === 'lastpass' && url === 'http://sn') {
+      addCategory(categoryName);
+      out.notes!.push({ name: get(r, 'name').trim() || '(note)', notes: get(r, 'extra'), favorite: get(r, 'fav').trim() === '1', categoryName });
+      return;
+    }
+    if (!url && !username && !password) return out.skipped.push({ row, reason: 'empty' });
+    addCategory(categoryName);
+    const totp = source === 'lastpass' ? get(r, 'totp').trim() : '';
     out.logins.push({
       name: get(r, 'name').trim() || hostOf(url),
       url,
@@ -89,6 +103,7 @@ export function detectAndParse(text: string): ParsedImport {
       notes: source === 'lastpass' ? get(r, 'extra') : get(r, 'note'),
       favorite: source === 'lastpass' && get(r, 'fav').trim() === '1',
       categoryName,
+      ...(totp ? { totp } : {}),
     });
   });
   return out;

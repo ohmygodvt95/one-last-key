@@ -93,6 +93,20 @@ function TotpRow({ secret }: { secret: string }) {
   );
 }
 
+function PasswordHistory({ history }: { history: NonNullable<LoginData['history']> }) {
+  const t = useT();
+  return (
+    <details className="group rounded-lg border border-zinc-200 dark:border-zinc-800">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium select-none">{t.passwordHistory(history.length)}</summary>
+      <div className="-mt-1 px-0 pb-1">
+        {history.map((h, i) => (
+          <CopyRow key={i} label={`${t.changedAt}: ${new Date(h.changedAt).toLocaleString()}`} value={h.password} secret />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onToggleFavorite }: {
   item: LoginItem;
   categories: Category[];
@@ -147,6 +161,7 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
           </div>
         )}
       </div>
+      {!!d.history?.length && <PasswordHistory history={d.history} />}
       {d.passwordUpdatedAt && (
         <p className="text-xs text-zinc-500">
           {t.passwordUpdated}: {new Date(d.passwordUpdatedAt).toLocaleString()}
@@ -193,7 +208,6 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
     const urls = d.urls.map((u) => ({ ...u, url: u.url.trim() })).filter((u) => u.url);
     let name = d.name.trim();
     if (!name) name = (urls[0] && registrableDomain(urls[0].url)) || '';
-    const passwordUpdatedAt = d.password !== initial.password ? new Date().toISOString() : d.passwordUpdatedAt;
     const totp = (d.totp ?? '').trim();
     if (totp) {
       try {
@@ -205,7 +219,8 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
       }
     }
     try {
-      await onSave({ ...d, name, urls, passwordUpdatedAt, totp: totp || undefined });
+      // passwordUpdatedAt and history are maintained by withPasswordChange on save.
+      await onSave({ ...d, name, urls, totp: totp || undefined });
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'item_too_large' ? t.itemTooLarge : `${t.saveFailed}: ${err instanceof Error ? err.message : String(err)}`);
       setBusy(false);

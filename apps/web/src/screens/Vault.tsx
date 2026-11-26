@@ -1,4 +1,4 @@
-import { ApiError, type LoginData, type ProfileData, emptyLogin, emptyProfile, isLogin } from '@my-password/core';
+import { ApiError, type LoginData, type NoteData, type ProfileData, emptyLogin, emptyNote, emptyProfile, isLogin, withPasswordChange } from '@my-password/core';
 import { Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Preferences } from '../components/Preferences';
@@ -12,7 +12,8 @@ import { CategoryManager } from '../vault/CategoryManager';
 import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
 import { ItemList } from '../vault/ItemList';
 import { Sidebar } from '../vault/Sidebar';
-import { type Filter, type LoginItem, applyFilter, categories as listCategories, profileItems, siteGroups } from '../vault/filters';
+import { type Filter, type LoginItem, applyFilter, categories as listCategories, noteItems, profileItems, siteGroups } from '../vault/filters';
+import { NoteDetail, NoteList } from '../vault/Notes';
 import { ProfileDetail, ProfileList } from '../vault/Profiles';
 import { useVault } from '../vault/useVault';
 
@@ -37,6 +38,7 @@ function Vault() {
   const [genOpen, setGenOpen] = useState(false);
   const [view, setView] = useState<'vault' | 'settings' | 'health'>('vault');
   const [profileEdit, setProfileEdit] = useState<{ id: string | null; draft: ProfileData } | null>(null);
+  const [noteEdit, setNoteEdit] = useState<{ id: string | null; draft: NoteData } | null>(null);
 
   const cats = useMemo(() => listCategories(items), [items]);
   const sites = useMemo(() => siteGroups(items), [items]);
@@ -48,8 +50,9 @@ function Vault() {
     return {
       all: live.length,
       favorites: live.filter((i) => i.data.favorite).length,
-      trash: applyFilter(items, { type: 'trash' }, '').length + profileItems(items, true).length,
+      trash: applyFilter(items, { type: 'trash' }, '').length + profileItems(items, true).length + noteItems(items, '', true).length,
       profiles: profileItems(items).length,
+      notes: noteItems(items, '').length,
       uncategorized: applyFilter(items, { type: 'category', id: null }, '').length,
       byCategory,
     };
@@ -80,6 +83,22 @@ function Vault() {
   const profileMode = filter.type === 'profiles' || filter.type === 'trash';
   const profiles = useMemo(() => (filter.type === 'profiles' ? profileItems(items) : filter.type === 'trash' ? profileItems(items, true) : []), [items, filter]);
   const selectedProfile = profiles.find((p) => p.id === selectedId) ?? null;
+  const noteMode = filter.type === 'notes' || filter.type === 'trash';
+  const notes = useMemo(() => (filter.type === 'notes' ? noteItems(items, query) : filter.type === 'trash' ? noteItems(items, query, true) : []), [items, filter, query]);
+  const selectedNote = notes.find((n) => n.id === selectedId) ?? null;
+
+  async function saveNote(id: string | null, d: NoteData, baseRevision?: number) {
+    let saved;
+    try {
+      saved = await store.save(id, d, baseRevision);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return s.expire();
+      throw e;
+    }
+    setNotice(id && saved.id !== id ? t.conflictSaved : null);
+    setSelectedId(saved.id);
+    setNoteEdit(null);
+  }
 
   async function saveProfile(id: string | null, d: ProfileData, baseRevision?: number) {
     let saved;
@@ -103,6 +122,12 @@ function Vault() {
       setProfileEdit({ id: null, draft: emptyProfile() });
       return;
     }
+    if (filter.type === 'notes') {
+      setSelectedId(null);
+      setEditing(null);
+      setNoteEdit({ id: null, draft: emptyNote() });
+      return;
+    }
     const draft = emptyLogin();
     if (filter.type === 'category' && filter.id) draft.categoryId = filter.id;
     if (filter.type === 'favorites') draft.favorite = true;
@@ -113,8 +138,11 @@ function Vault() {
 
   async function save(id: string | null, d: LoginData, baseRevision?: number) {
     let saved;
+    const prev = id ? store.get(id)?.data : undefined;
+    // Keep the replaced password in the item's history.
+    const data = prev && isLogin(prev) ? withPasswordChange(prev, d) : d;
     try {
-      saved = await store.save(id, d, baseRevision);
+      saved = await store.save(id, data, baseRevision);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return s.expire();
       throw e;
@@ -128,6 +156,7 @@ function Vault() {
   const pickFilter = (f: Filter) => {
     setView('vault');
     setProfileEdit(null);
+    setNoteEdit(null);
     setFilter(f);
     setSelectedId(null);
     setEditing(null);
@@ -155,7 +184,8 @@ function Vault() {
     />
   );
   const profileShown = profileMode && (profileEdit !== null || !!selectedProfile);
-  const showDetail = mode !== null || profileShown;
+  const noteShown = noteMode && (noteEdit !== null || !!selectedNote);
+  const showDetail = mode !== null || profileShown || noteShown;
 
   return (
     <div className="flex h-full flex-col">
@@ -244,7 +274,7 @@ function Vault() {
           aria-label={t.all}
           className={cx('min-w-0 flex-1 overflow-y-auto border-r border-zinc-200 bg-white md:max-w-sm dark:border-zinc-800 dark:bg-zinc-900', showDetail && 'hidden md:block')}
         >
-          {filter.type !== 'profiles' && (
+          {filter.type !== 'profiles' && filter.type !== 'notes' && (
             <ItemList
               items={visible}
               selectedId={selectedId}
@@ -254,7 +284,21 @@ function Vault() {
                 setProfileEdit(null);
                 setNotice(null);
               }}
-              emptyText={query ? t.noResults : filter.type === 'trash' && profiles.length ? '' : t.empty}
+              emptyText={query ? t.noResults : filter.type === 'trash' && (profiles.length || notes.length) ? '' : t.empty}
+            />
+          )}
+          {noteMode && (filter.type === 'notes' || notes.length > 0) && (
+            <NoteList
+              items={notes}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setEditing(null);
+                setProfileEdit(null);
+                setNoteEdit(null);
+                setNotice(null);
+              }}
+              emptyText={query ? t.noResults : t.noNotes}
             />
           )}
           {profileMode && (filter.type === 'profiles' || profiles.length > 0) && (
@@ -272,7 +316,26 @@ function Vault() {
           )}
         </section>
         <section className={cx('min-w-0 flex-1 overflow-y-auto', !showDetail && 'hidden md:block')}>
-          {profileShown ? (
+          {noteShown ? (
+            <NoteDetail
+              item={noteEdit ? (noteEdit.id ? selectedNote : null) : selectedNote}
+              draft={noteEdit?.draft ?? null}
+              categories={cats}
+              onEdit={() => selectedNote && setNoteEdit({ id: selectedNote.id, draft: selectedNote.data })}
+              onCancel={() => setNoteEdit(null)}
+              onBack={() => {
+                setSelectedId(null);
+                setNoteEdit(null);
+              }}
+              onSave={saveNote}
+              onTrash={(id) => void act(() => store.remove(id))}
+              onRestore={(id) => void act(() => store.restore(id))}
+              onPurge={(id) => void act(async () => {
+                await store.purge(id);
+                setSelectedId(null);
+              })}
+            />
+          ) : profileShown ? (
             <ProfileDetail
               item={profileEdit ? (profileEdit.id ? selectedProfile : null) : selectedProfile}
               draft={profileEdit?.draft ?? null}

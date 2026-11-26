@@ -73,7 +73,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
   async function run() {
     if (step.kind !== 'preview') return;
     const parsed = step.parsed;
-    setStep({ kind: 'running', done: 0, total: step.plan.newCategories.length + step.plan.logins.length + step.plan.profiles.length });
+    setStep({ kind: 'running', done: 0, total: step.plan.newCategories.length + step.plan.logins.length + step.plan.profiles.length + step.plan.notes.length });
     try {
       // Re-plan right before writing: something may have synced since the preview.
       const plan = await prepareImport(store, parsed);
@@ -142,10 +142,10 @@ export function ImportSection({ store }: { store: VaultStore }) {
             )}
             <dt className="text-zinc-600 dark:text-zinc-400">{t.duplicatesSkipped}</dt>
             <dd data-testid="count-duplicates" className="text-right tabular-nums">{step.plan.duplicates}</dd>
-            {step.parsed.skipped.some((s) => s.reason === 'secure_note') && (
+            {step.plan.notes.length > 0 && (
               <>
                 <dt className="text-zinc-600 dark:text-zinc-400">{t.secureNotesSkipped}</dt>
-                <dd data-testid="count-notes" className="text-right tabular-nums">{step.parsed.skipped.filter((s) => s.reason === 'secure_note').length}</dd>
+                <dd data-testid="count-notes" className="text-right tabular-nums">{step.plan.notes.length}</dd>
               </>
             )}
             {step.parsed.skipped.some((s) => s.reason === 'empty') && (
@@ -162,14 +162,14 @@ export function ImportSection({ store }: { store: VaultStore }) {
             )}
           </dl>
           <div className="flex gap-2">
-            <Button onClick={() => void run()} disabled={step.plan.logins.length === 0 && step.plan.newCategories.length === 0 && step.plan.profiles.length === 0}>
+            <Button onClick={() => void run()} disabled={step.plan.logins.length === 0 && step.plan.newCategories.length === 0 && step.plan.profiles.length === 0 && step.plan.notes.length === 0}>
               {t.importButton}
             </Button>
             <Button variant="ghost" onClick={reset}>
               {t.cancel}
             </Button>
           </div>
-          {step.plan.logins.length === 0 && step.plan.newCategories.length === 0 && step.plan.profiles.length === 0 && <p className="text-sm text-zinc-500">{t.nothingToImport}</p>}
+          {step.plan.logins.length === 0 && step.plan.newCategories.length === 0 && step.plan.profiles.length === 0 && step.plan.notes.length === 0 && <p className="text-sm text-zinc-500">{t.nothingToImport}</p>}
         </div>
       )}
 

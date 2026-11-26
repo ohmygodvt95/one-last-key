@@ -1,9 +1,9 @@
 import { ApiError } from './api';
-import type { ImportedLogin, ImportedProfile, ParsedImport } from './importers';
-import { type CategoryData, type LoginData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isProfile } from './items';
+import type { ImportedLogin, ImportedNote, ImportedProfile, ParsedImport } from './importers';
+import { type CategoryData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isNote, isProfile } from './items';
 import type { VaultStore } from './sync';
 
-export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; duplicates: number };
+export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; notes: ImportedNote[]; duplicates: number };
 
 const profileKey = (p: { name: string } & Record<string, unknown>) => JSON.stringify([p.name, ...PROFILE_FIELDS.map((f) => p[f])]);
 
@@ -57,8 +57,20 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
     seenProfiles.add(k);
     profiles.push(p);
   }
+  const noteKey = (n: { name: string; notes: string }) => JSON.stringify([n.name.trim(), n.notes]);
+  const seenNotes = new Set(existing.filter((i) => !i.deletedAt && isNote(i.data)).map((i) => noteKey(i.data as NoteData)));
+  const notes: ImportedNote[] = [];
+  for (const n of parsed.notes ?? []) {
+    const k = noteKey(n);
+    if (seenNotes.has(k)) {
+      duplicates++;
+      continue;
+    }
+    seenNotes.add(k);
+    notes.push(n);
+  }
   const have = new Set(existing.filter((i) => !i.deletedAt && isCategory(i.data)).map((i) => foldName((i.data as CategoryData).name)));
-  const used = new Set([...logins, ...profiles].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
+  const used = new Set([...logins, ...profiles, ...notes].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
   const wanted = parsed.source === 'my-password' ? parsed.categories : parsed.categories.filter((c) => used.has(foldName(c)));
   const newCategories: string[] = [];
   for (const c of wanted) {
@@ -68,7 +80,7 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
       newCategories.push(c);
     }
   }
-  return { newCategories, logins, profiles, duplicates };
+  return { newCategories, logins, profiles, notes, duplicates };
 }
 
 /** Creates the planned categories and logins one by one; a failing item does not stop the rest. */
@@ -77,7 +89,7 @@ export async function runImport(
   plan: ImportPlan,
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ imported: number; failed: { name: string; error: string }[] }> {
-  const total = plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0);
+  const total = plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0) + (plan.notes?.length ?? 0);
   let done = 0;
   const step = () => onProgress?.(++done, total);
   const failed: { name: string; error: string }[] = [];
@@ -106,6 +118,8 @@ export async function runImport(
       categoryId: (l.categoryName && categoryIds.get(foldName(l.categoryName))) || null,
       favorite: l.favorite,
       passwordUpdatedAt: l.passwordUpdatedAt ?? null,
+      ...(l.totp ? { totp: l.totp } : {}),
+      ...(l.history?.length ? { history: l.history } : {}),
     };
     try {
       await store.save(null, data);
@@ -123,6 +137,16 @@ export async function runImport(
       imported++;
     } catch (e) {
       failed.push({ name: p.name, error: errorCode(e) });
+    }
+    step();
+  }
+  for (const n of plan.notes ?? []) {
+    const data: NoteData = { kind: 'note', name: n.name, notes: n.notes, favorite: n.favorite, categoryId: (n.categoryName && categoryIds.get(foldName(n.categoryName))) || null };
+    try {
+      await store.save(null, data);
+      imported++;
+    } catch (e) {
+      failed.push({ name: n.name, error: errorCode(e) });
     }
     step();
   }

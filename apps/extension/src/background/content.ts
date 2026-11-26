@@ -1,4 +1,4 @@
-import { type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isCategory, isLogin, isProfile, matchLogin, matchingLogins, randomBytes, registrableDomain } from '@my-password/core';
+import { type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isCategory, isLogin, isProfile, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
 import { RpcError } from '../shared/messages';
 import { getLocal, getSession, setSession } from './storage';
 import { flushPersist, getState, getStore, list, localStatus, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
@@ -252,7 +252,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
         await store.save(null, data);
       } else if (pending && decision.kind === 'update') {
         const it = store.get(decision.id);
-        if (it && isLogin(it.data)) await store.save(it.id, { ...it.data, password: pending.password, passwordUpdatedAt: new Date().toISOString() }, it.revision);
+        if (it && isLogin(it.data)) await store.save(it.id, withPasswordChange(it.data, { ...it.data, password: pending.password }), it.revision);
       }
       await update('pendingSave', (p) => delete p[saveKey(tabId, url)]);
       await closeSlot(tabId, slotKey, menu.frameId, 'closeBar');

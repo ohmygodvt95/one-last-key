@@ -10,6 +10,7 @@ import {
   DEFAULT_GENERATOR,
   generate,
   parseTotp,
+  withPasswordChange,
   totpCode,
   totpRemaining,
   b64urlEncode,
@@ -259,8 +260,7 @@ export async function saveLogin(f: LoginForm): Promise<void> {
     const it = s.get(f.id);
     if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
     const urls = url ? [{ url, match: it.data.urls[0]?.match ?? ('domain' as const) }, ...it.data.urls.slice(1)] : it.data.urls.slice(1);
-    const passwordUpdatedAt = f.password !== it.data.password ? new Date().toISOString() : it.data.passwordUpdatedAt;
-    await s.save(it.id, { ...it.data, name: f.name.trim(), urls, username: f.username, password: f.password, passwordUpdatedAt }, it.revision);
+    await s.save(it.id, withPasswordChange(it.data, { ...it.data, name: f.name.trim(), urls, username: f.username, password: f.password }), it.revision);
   } else {
     await s.save(null, {
       kind: 'login', name: f.name.trim(), urls: url ? [{ url, match: 'domain' }] : [], username: f.username, password: f.password,
