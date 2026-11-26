@@ -1,0 +1,279 @@
+import { type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isCategory, isLogin, isProfile, matchLogin, matchingLogins, randomBytes, registrableDomain } from '@my-password/core';
+import { RpcError } from '../shared/messages';
+import { getLocal, getSession, setSession } from './storage';
+import { flushPersist, getState, getStore, list, localStatus, neverSaveHash, syncIfDue, touch } from './vault';
+
+export const PENDING_FILL_MS = 3 * 60_000;
+export const PENDING_SAVE_MS = 5 * 60_000;
+const MENU_TTL_MS = 5 * 60_000;
+
+const key = (tabId: number, frameId: number) => `${tabId}:${frameId}`;
+
+type Sender = chrome.runtime.MessageSender;
+type ContentMsg =
+  | { type: 'cs:hello' }
+  | { type: 'cs:openMenu'; mode: 'fill' | 'signup' | 'profile' }
+  | { type: 'cs:pending' }
+  | { type: 'cs:capture'; username: string; password: string }
+  | { type: 'cs:pendingSave' };
+type Slot = { frameId: number; token: string; slot?: 'menu' | 'bar' };
+export type FrameMsg =
+  | ({ type: 'frame:list' } & Slot)
+  | ({ type: 'frame:fill'; id: string } & Slot)
+  | ({ type: 'frame:fillProfile'; id: string } & Slot)
+  | ({ type: 'frame:close' } & Slot)
+  | ({ type: 'frame:generate' } & Slot)
+  | ({ type: 'frame:useGenerated'; password: string } & Slot)
+  | ({ type: 'frame:saveInfo' } & Slot)
+  | ({ type: 'frame:save'; categoryId: string | null } & Slot)
+  | ({ type: 'frame:dismiss'; never: boolean } & Slot);
+
+export type SaveInfo = { decision: Decision['kind']; host: string; username: string; categories: { id: string; name: string }[] };
+type Decision = { kind: 'save' } | { kind: 'update'; id: string } | { kind: 'none' } | { kind: 'never' } | { kind: 'locked' };
+
+export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile'; items: { id: string; name: string; username: string; insecure: boolean }[] };
+
+async function update<K extends 'frames' | 'menus' | 'pendingFill' | 'pendingSave' | 'lastFilled'>(k: K, fn: (v: NonNullable<Awaited<ReturnType<typeof getSession<K>>>[K]>) => void) {
+  const cur = ((await getSession(k))[k] ?? {}) as never;
+  fn(cur);
+  await setSession({ [k]: cur } as never);
+}
+
+/** Messages from content scripts. The frame's URL always comes from `sender`. */
+export async function handleContent(msg: ContentMsg, sender: Sender): Promise<unknown> {
+  const tabId = sender.tab?.id;
+  const frameId = sender.frameId ?? 0;
+  const url = sender.url;
+  if (tabId === undefined || !url || !/^https?:/.test(url)) throw new RpcError('bad_sender');
+  // Never offer to fill or save on the web vault itself (its master password fields).
+  const { config, serverUrl } = await getLocal('config', 'serverUrl');
+  // Fall back to the server origin so a missing PUBLIC_WEB_URL never exposes master password fields.
+  const vaultOrigin = config?.webUrl ? new URL(config.webUrl).origin : serverUrl ? new URL(serverUrl).origin : null;
+  if (vaultOrigin && new URL(url).origin === vaultOrigin) {
+    if (msg.type === 'cs:hello') return { frameId, disabled: true };
+    throw new RpcError('disabled');
+  }
+  switch (msg.type) {
+    case 'cs:hello':
+      await update('frames', (f) => (f[key(tabId, frameId)] = url));
+      return { frameId };
+    case 'cs:openMenu': {
+      await update('frames', (f) => (f[key(tabId, frameId)] = url));
+      const token = b64urlEncode(randomBytes(16));
+      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, mode: msg.mode === 'signup' || msg.mode === 'profile' ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
+      return { token };
+    }
+    case 'cs:capture': {
+      const status = await localStatus();
+      if (!msg.password || (status !== 'locked' && status !== 'unlocked')) return { token: null };
+      await update('frames', (f) => (f[key(tabId, frameId)] = url));
+      await update('pendingSave', (p) => (p[saveKey(tabId, url)] = { url, username: String(msg.username ?? ''), password: String(msg.password), until: Date.now() + PENDING_SAVE_MS }));
+      return { token: await barToken(tabId, frameId, url) };
+    }
+    case 'cs:pendingSave':
+      await update('frames', (f) => (f[key(tabId, frameId)] = url));
+      return { token: await barToken(tabId, frameId, url) };
+    case 'cs:pending': {
+      const { pendingFill } = await getSession('pendingFill');
+      const p = pendingFill?.[String(tabId)];
+      if (!p || p.until < Date.now() || p.domain !== registrableDomain(url)) return null;
+      await update('pendingFill', (m) => delete m[String(tabId)]);
+      const it = (await getStore().catch(() => null))?.get(p.id);
+      if (!it || it.deletedAt || !isLogin(it.data)) return null;
+      const m = matchLogin(it.data, url);
+      // Never auto-fill an https login into an http page (the menu asks first; this path cannot).
+      if (!m.matches || m.insecure) return null;
+      return { username: it.data.username, password: it.data.password };
+    }
+  }
+}
+
+/** Verifies that a menu frame belongs to a menu the content script opened. */
+async function menuFor(msg: FrameMsg, sender: Sender) {
+  const tabId = sender.tab?.id;
+  if (tabId === undefined) throw new RpcError('bad_sender');
+  const { menus, frames } = await getSession('menus', 'frames');
+  const slotKey = `${tabId}:${msg.slot ?? 'menu'}`;
+  const m = menus?.[slotKey];
+  if (!m || m.token !== msg.token || m.frameId !== msg.frameId || m.until < Date.now()) throw new RpcError('bad_menu');
+  const url = frames?.[key(tabId, m.frameId)];
+  if (!url) throw new RpcError('bad_menu');
+  return { tabId, menu: m, url, slotKey };
+}
+
+const saveKey = (tabId: number, url: string) => `${tabId}:${registrableDomain(url) ?? new URL(url).host}`;
+
+type Pending = { url: string; username: string; password: string };
+
+/** What to do with the credentials pending for a tab, given the page URL. */
+async function decide(tabId: number, url: string): Promise<{ decision: Decision; pending?: Pending; username?: string }> {
+  const { pendingSave, lastFilled } = await getSession('pendingSave', 'lastFilled');
+  const p = pendingSave?.[saveKey(tabId, url)];
+  if (!p || p.until < Date.now()) return { decision: { kind: 'none' } };
+  const domain = registrableDomain(p.url);
+  const status = await localStatus();
+  if (status !== 'locked' && status !== 'unlocked') return { decision: { kind: 'none' }, pending: p };
+  const store = await getStore().catch(() => null);
+  if (!store) {
+    await flushPersist();
+    const { account, neverSaveHashes } = await getLocal('account', 'neverSaveHashes');
+    if (domain && account && neverSaveHashes?.includes(await neverSaveHash(account.id, domain))) return { decision: { kind: 'never' }, pending: p };
+    return { decision: { kind: 'locked' }, pending: p };
+  }
+  if (domain && getSettings(store.items()).data.neverSave.includes(domain)) return { decision: { kind: 'never' }, pending: p };
+  const site = matchingLogins(store.items(), p.url);
+  if (!p.username) {
+    // Step two of a multi-step login, or a change-password form: no username field.
+    if (site.some((m) => m.item.data.password === p.password)) return { decision: { kind: 'none' }, pending: p };
+    const lf = lastFilled?.[String(tabId)];
+    const filled = lf && lf.until > Date.now() && lf.domain === domain ? site.find((m) => m.item.id === lf.id) : undefined;
+    const target = filled ?? (site.length === 1 ? site[0] : undefined);
+    if (target) return { decision: { kind: 'update', id: target.item.id }, pending: p, username: target.item.data.username };
+    return { decision: { kind: 'save' }, pending: p };
+  }
+  const same = site.filter((m) => m.item.data.username === p.username);
+  if (same.some((m) => m.item.data.password === p.password)) return { decision: { kind: 'none' }, pending: p };
+  if (same[0]) return { decision: { kind: 'update', id: same[0].item.id }, pending: p };
+  return { decision: { kind: 'save' }, pending: p };
+}
+
+/** Issues a token for the save bar when there is something to ask about. */
+async function barToken(tabId: number, frameId: number, url: string): Promise<string | null> {
+  const { decision, pending } = await decide(tabId, url);
+  if (!pending) return null; // nothing for this site (it may belong to another frame's site)
+  if (decision.kind === 'none' || decision.kind === 'never') {
+    await update('pendingSave', (p) => delete p[saveKey(tabId, url)]);
+    return null;
+  }
+  const token = b64urlEncode(randomBytes(16));
+  await update('menus', (m) => (m[`${tabId}:bar`] = { token, frameId, mode: 'save', until: Date.now() + PENDING_SAVE_MS }));
+  return token;
+}
+
+async function closeSlot(tabId: number, slotKey: string, frameId: number, what: 'closeMenu' | 'closeBar') {
+  await update('menus', (m) => delete m[slotKey]);
+  await chrome.tabs.sendMessage(tabId, { type: what }, { frameId }).catch(() => {});
+}
+
+export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknown> {
+  const { tabId, menu, url, slotKey } = await menuFor(msg, sender);
+  switch (msg.type) {
+    case 'frame:list': {
+      const host = new URL(url).host;
+      const { status } = await getState();
+      if (status !== 'unlocked') return { status, host, mode: menu.mode, items: [] } satisfies FrameList;
+      await touch();
+      await syncIfDue();
+      if (menu.mode === 'profile') {
+        const store = await getStore();
+        const items = store
+          .items()
+          .filter((i) => !i.deletedAt && isProfile(i.data))
+          .map((i) => {
+            const d = i.data as ProfileData;
+            return { id: i.id, name: d.name || d.fullName, username: [d.fullName, d.email].filter(Boolean).join(' · '), insecure: false };
+          })
+          .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        return { status, host, mode: menu.mode, items } satisfies FrameList;
+      }
+      const { current } = await list(url);
+      return { status, host, mode: menu.mode, items: current.map(({ id, name, username, insecure }) => ({ id, name, username, insecure })) } satisfies FrameList;
+    }
+    case 'frame:fill': {
+      await touch();
+      const it = (await getStore()).get(msg.id);
+      // Only a login saved for this frame's site can be sent to it.
+      if (!it || it.deletedAt || !isLogin(it.data) || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
+      const res = (await chrome.tabs.sendMessage(tabId, { type: 'fill', username: it.data.username, password: it.data.password }, { frameId: menu.frameId })) as { filledPassword?: boolean } | undefined;
+      await update('menus', (m) => delete m[slotKey]);
+      const fd = registrableDomain(url);
+      if (fd) await update('lastFilled', (l) => (l[String(tabId)] = { domain: fd, id: it.id, until: Date.now() + 10 * 60_000 }));
+      if (res && !res.filledPassword) {
+        const domain = registrableDomain(url);
+        if (domain) await update('pendingFill', (p) => (p[String(tabId)] = { domain, id: it.id, until: Date.now() + PENDING_FILL_MS }));
+      }
+      return { ok: true };
+    }
+    case 'frame:fillProfile': {
+      await touch();
+      const it = (await getStore()).get(msg.id);
+      if (menu.mode !== 'profile' || !it || it.deletedAt || !isProfile(it.data)) throw new RpcError('not_found');
+      await chrome.tabs.sendMessage(tabId, { type: 'fillProfile', profile: it.data }, { frameId: menu.frameId });
+      await update('menus', (m) => delete m[slotKey]);
+      return { ok: true };
+    }
+    case 'frame:close':
+      await closeSlot(tabId, slotKey, menu.frameId, menu.mode === 'save' ? 'closeBar' : 'closeMenu');
+      return { ok: true };
+    case 'frame:generate': {
+      const store = await getStore().catch(() => null);
+      const options = store ? getSettings(store.items()).data.generator : DEFAULT_GENERATOR;
+      return { password: generate(options) };
+    }
+    case 'frame:useGenerated':
+      if (menu.mode !== 'signup' || !msg.password) throw new RpcError('bad_menu');
+      await chrome.tabs.sendMessage(tabId, { type: 'fill', target: 'signup', password: msg.password }, { frameId: menu.frameId });
+      await update('menus', (m) => delete m[slotKey]);
+      return { ok: true };
+    case 'frame:saveInfo': {
+      const { decision, pending, username } = await decide(tabId, url);
+      const store = await getStore().catch(() => null);
+      const categories = store
+        ? store.items().filter((i) => !i.deletedAt && isCategory(i.data)).map((i) => ({ id: i.id, name: (i.data as CategoryData).name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+        : [];
+      return { decision: decision.kind, host: new URL(pending?.url ?? url).host, username: username || pending?.username || '', categories } satisfies SaveInfo;
+    }
+    case 'frame:save': {
+      await touch();
+      const { decision, pending } = await decide(tabId, url);
+      if (decision.kind === 'locked') throw new RpcError('locked');
+      const store = await getStore();
+      if (pending && decision.kind === 'save') {
+        const origin = new URL(pending.url).origin;
+        const data: LoginData = {
+          kind: 'login', name: registrableDomain(origin) ?? new URL(origin).host, urls: [{ url: origin, match: 'domain' }],
+          username: pending.username, password: pending.password, notes: '', categoryId: msg.categoryId, favorite: false, passwordUpdatedAt: new Date().toISOString(),
+        };
+        await store.save(null, data);
+      } else if (pending && decision.kind === 'update') {
+        const it = store.get(decision.id);
+        if (it && isLogin(it.data)) await store.save(it.id, { ...it.data, password: pending.password, passwordUpdatedAt: new Date().toISOString() }, it.revision);
+      }
+      await update('pendingSave', (p) => delete p[saveKey(tabId, url)]);
+      await closeSlot(tabId, slotKey, menu.frameId, 'closeBar');
+      return { ok: true };
+    }
+    case 'frame:dismiss': {
+      if (msg.never) {
+        const store = await getStore().catch(() => null);
+        if (!store) throw new RpcError('locked');
+        const domain = registrableDomain(url);
+        const { id, data } = getSettings(store.items());
+        if (domain && !data.neverSave.includes(domain)) await store.save(id, { ...data, neverSave: [...data.neverSave, domain] });
+      }
+      await update('pendingSave', (p) => delete p[saveKey(tabId, url)]);
+      await closeSlot(tabId, slotKey, menu.frameId, 'closeBar');
+      return { ok: true };
+    }
+  }
+}
+
+export async function openMenuInActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (tab?.id !== undefined) await chrome.tabs.sendMessage(tab.id, { type: 'openMenu' }, { frameId: 0 }).catch(() => {});
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void update('frames', (f) => {
+    for (const k of Object.keys(f)) if (k.startsWith(`${tabId}:`)) delete f[k];
+  });
+  void update('menus', (m) => {
+    delete m[`${tabId}:menu`];
+    delete m[`${tabId}:bar`];
+  });
+  void update('pendingFill', (p) => delete p[String(tabId)]);
+  void update('pendingSave', (p) => {
+    for (const k of Object.keys(p)) if (k.startsWith(`${tabId}:`)) delete p[k];
+  });
+  void update('lastFilled', (l) => delete l[String(tabId)]);
+});

@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>SPA login</title>
+<style>body{font-family:sans-serif;max-width:360px;margin:40px auto}input{display:block;width:100%;padding:8px;margin:6px 0 14px;box-sizing:border-box}</style>
+<div id="app">Loading…</div>
+<script>
+// Renders late and keeps its own state from input events, like a framework would.
+const state = { user: '', pass: '' };
+setTimeout(() => {
+  const app = document.getElementById('app');
+  app.innerHTML = '<h1>Sign in</h1><div><input id="u" placeholder="Username"><input id="p" type="password" placeholder="Password"><button id="go">Sign in</button></div><pre id="state"></pre>';
+  const show = () => (document.getElementById('state').textContent = JSON.stringify({ user: state.user, passLength: state.pass.length }));
+  document.getElementById('u').addEventListener('input', (e) => { state.user = e.target.value; show(); });
+  document.getElementById('p').addEventListener('input', (e) => { state.pass = e.target.value; show(); });
+}, 1200);
+</script>

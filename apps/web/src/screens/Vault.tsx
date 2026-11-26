@@ -1,0 +1,306 @@
+import { ApiError, type LoginData, type ProfileData, emptyLogin, emptyProfile, isLogin } from '@my-password/core';
+import { Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Preferences } from '../components/Preferences';
+import { Alert, Button, IconButton, cx } from '../components/ui';
+import { useT } from '../i18n';
+import { GeneratorDialog } from '../generator/GeneratorDialog';
+import { useSession } from '../session';
+import { SettingsView } from '../settings/SettingsView';
+import { CategoryManager } from '../vault/CategoryManager';
+import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
+import { ItemList } from '../vault/ItemList';
+import { Sidebar } from '../vault/Sidebar';
+import { type Filter, type LoginItem, applyFilter, categories as listCategories, profileItems, siteGroups } from '../vault/filters';
+import { ProfileDetail, ProfileList } from '../vault/Profiles';
+import { useVault } from '../vault/useVault';
+
+export function VaultScreen() {
+  const s = useSession();
+  return s.store ? <Vault key={s.account?.id} /> : null;
+}
+
+function Vault() {
+  const t = useT();
+  const s = useSession();
+  const store = s.store!;
+  const { items, errors, sync, syncing, syncError } = useVault(store, s.expire);
+  const [filter, setFilter] = useState<Filter>({ type: 'all' });
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string | null; draft: LoginData; baseRevision: number } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [genOpen, setGenOpen] = useState(false);
+  const [view, setView] = useState<'vault' | 'settings'>('vault');
+  const [profileEdit, setProfileEdit] = useState<{ id: string | null; draft: ProfileData } | null>(null);
+
+  const cats = useMemo(() => listCategories(items), [items]);
+  const sites = useMemo(() => siteGroups(items), [items]);
+  const visible = useMemo(() => applyFilter(items, filter, query), [items, filter, query]);
+  const counts = useMemo(() => {
+    const live = applyFilter(items, { type: 'all' }, '');
+    const byCategory = new Map<string, number>();
+    for (const i of live) if (i.data.categoryId) byCategory.set(i.data.categoryId, (byCategory.get(i.data.categoryId) ?? 0) + 1);
+    return {
+      all: live.length,
+      favorites: live.filter((i) => i.data.favorite).length,
+      trash: applyFilter(items, { type: 'trash' }, '').length + profileItems(items, true).length,
+      profiles: profileItems(items).length,
+      uncategorized: applyFilter(items, { type: 'category', id: null }, '').length,
+      byCategory,
+    };
+  }, [items]);
+
+  // If the filter's category disappears (deleted elsewhere), fall back to All.
+  useEffect(() => {
+    if (filter.type === 'category' && filter.id && !cats.some((c) => c.id === filter.id)) setFilter({ type: 'all' });
+  }, [cats, filter]);
+
+  const selected = items.find((i): i is LoginItem => i.id === selectedId && isLogin(i.data)) ?? null;
+  const mode: DetailMode | null = editing
+    ? { kind: 'edit', item: editing.id ? selected : null, draft: editing.draft }
+    : selected
+      ? { kind: 'view', item: selected }
+      : null;
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setActionError(null);
+    try {
+      await fn();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return s.expire();
+      setActionError(e instanceof ApiError ? `${e.code}` : e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const profileMode = filter.type === 'profiles' || filter.type === 'trash';
+  const profiles = useMemo(() => (filter.type === 'profiles' ? profileItems(items) : filter.type === 'trash' ? profileItems(items, true) : []), [items, filter]);
+  const selectedProfile = profiles.find((p) => p.id === selectedId) ?? null;
+
+  async function saveProfile(id: string | null, d: ProfileData, baseRevision?: number) {
+    let saved;
+    try {
+      saved = await store.save(id, d, baseRevision);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return s.expire();
+      throw e;
+    }
+    setNotice(id && saved.id !== id ? t.conflictSaved : null);
+    setSelectedId(saved.id);
+    setProfileEdit(null);
+  }
+
+  function startNew() {
+    setView('vault');
+    setNotice(null);
+    if (filter.type === 'profiles') {
+      setSelectedId(null);
+      setEditing(null);
+      setProfileEdit({ id: null, draft: emptyProfile() });
+      return;
+    }
+    const draft = emptyLogin();
+    if (filter.type === 'category' && filter.id) draft.categoryId = filter.id;
+    if (filter.type === 'favorites') draft.favorite = true;
+    setNotice(null);
+    setSelectedId(null);
+    setEditing({ id: null, draft, baseRevision: 0 });
+  }
+
+  async function save(id: string | null, d: LoginData, baseRevision?: number) {
+    let saved;
+    try {
+      saved = await store.save(id, d, baseRevision);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return s.expire();
+      throw e;
+    }
+    if (id && saved.id !== id) setNotice(t.conflictSaved);
+    else setNotice(null);
+    setSelectedId(saved.id);
+    setEditing(null);
+  }
+
+  const pickFilter = (f: Filter) => {
+    setView('vault');
+    setProfileEdit(null);
+    setFilter(f);
+    setSelectedId(null);
+    setEditing(null);
+    setNavOpen(false);
+  };
+
+  const sidebar = (
+    <Sidebar
+      filter={filter}
+      onFilter={pickFilter}
+      categories={cats}
+      sites={sites}
+      counts={counts}
+      onManageCategories={() => setManageOpen(true)}
+      settingsActive={view === 'settings'}
+      onOpenSettings={() => {
+        setView('settings');
+        setNavOpen(false);
+      }}
+    />
+  );
+  const profileShown = profileMode && (profileEdit !== null || !!selectedProfile);
+  const showDetail = mode !== null || profileShown;
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 sm:px-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <IconButton label={t.categories} className="md:hidden" onClick={() => setNavOpen(true)}>
+          <Menu size={18} />
+        </IconButton>
+        <div className="hidden w-52 shrink-0 items-center gap-2 font-semibold md:flex">
+          <img src="/favicon.svg" alt="" className="size-6" />
+          {t.appName}
+        </div>
+        <div className="relative max-w-xl flex-1">
+          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.search}
+            aria-label={t.search}
+            className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 pr-3 pl-9 text-sm focus:border-accent-500 focus:bg-white focus:ring-2 focus:ring-accent-500/30 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:focus:bg-zinc-900"
+          />
+        </div>
+        <Button size="sm" onClick={startNew} className="shrink-0">
+          <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
+        </Button>
+        <div className="ml-auto flex items-center">
+          <IconButton label={t.generator} onClick={() => setGenOpen(true)}>
+            <WandSparkles size={16} />
+          </IconButton>
+          <IconButton label={syncing ? t.syncing : t.sync} onClick={() => void sync()} disabled={syncing}>
+            <RefreshCw size={16} className={cx(syncing && 'animate-spin')} />
+          </IconButton>
+          <Preferences />
+          <IconButton label={t.lock} onClick={s.lock}>
+            <Lock size={16} />
+          </IconButton>
+          <IconButton label={`${t.signOut} (${s.account?.email ?? ''})`} onClick={() => void s.signOut()}>
+            <LogOut size={16} />
+          </IconButton>
+        </div>
+      </header>
+
+      {(syncError || actionError || errors.length > 0) && (
+        <div className="space-y-1 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
+          {syncError && <Alert>{`${t.syncFailed}: ${syncError}`}</Alert>}
+          {actionError && <Alert>{actionError}</Alert>}
+          {errors.length > 0 && <Alert tone="warning">{`${errors.length} ${t.corruptItems}`}</Alert>}
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white md:block dark:border-zinc-800 dark:bg-zinc-900">{sidebar}</aside>
+        {navOpen && (
+          <div className="fixed inset-0 z-40 md:hidden">
+            <div className="absolute inset-0 bg-zinc-950/40" onClick={() => setNavOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-white shadow-xl dark:bg-zinc-900">
+              <div className="flex justify-end p-2">
+                <IconButton label={t.close} onClick={() => setNavOpen(false)}>
+                  <X size={16} />
+                </IconButton>
+              </div>
+              {sidebar}
+            </aside>
+          </div>
+        )}
+        {view === 'settings' ? (
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <SettingsView store={store} onBack={() => setView('vault')} />
+          </main>
+        ) : (
+          <>
+        <section
+          aria-label={t.all}
+          className={cx('min-w-0 flex-1 overflow-y-auto border-r border-zinc-200 bg-white md:max-w-sm dark:border-zinc-800 dark:bg-zinc-900', showDetail && 'hidden md:block')}
+        >
+          {filter.type !== 'profiles' && (
+            <ItemList
+              items={visible}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setEditing(null);
+                setProfileEdit(null);
+                setNotice(null);
+              }}
+              emptyText={query ? t.noResults : filter.type === 'trash' && profiles.length ? '' : t.empty}
+            />
+          )}
+          {profileMode && (filter.type === 'profiles' || profiles.length > 0) && (
+            <ProfileList
+              items={profiles}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setEditing(null);
+                setProfileEdit(null);
+                setNotice(null);
+              }}
+              emptyText={t.noProfiles}
+            />
+          )}
+        </section>
+        <section className={cx('min-w-0 flex-1 overflow-y-auto', !showDetail && 'hidden md:block')}>
+          {profileShown ? (
+            <ProfileDetail
+              item={profileEdit ? (profileEdit.id ? selectedProfile : null) : selectedProfile}
+              draft={profileEdit?.draft ?? null}
+              categories={cats}
+              onEdit={() => selectedProfile && setProfileEdit({ id: selectedProfile.id, draft: selectedProfile.data })}
+              onCancel={() => setProfileEdit(null)}
+              onBack={() => {
+                setSelectedId(null);
+                setProfileEdit(null);
+              }}
+              onSave={saveProfile}
+              onTrash={(id) => void act(() => store.remove(id))}
+              onRestore={(id) => void act(() => store.restore(id))}
+              onPurge={(id) => void act(async () => {
+                await store.purge(id);
+                setSelectedId(null);
+              })}
+            />
+          ) : mode ? (
+            <ItemDetail
+              mode={mode}
+              categories={cats}
+              store={store}
+              notice={notice && <Alert tone="info">{notice}</Alert>}
+              onBack={() => {
+                setSelectedId(null);
+                setEditing(null);
+              }}
+              onEdit={() => selected && setEditing({ id: selected.id, draft: selected.data, baseRevision: selected.revision })}
+              onCancel={() => setEditing(null)}
+              onSave={(id, d, base) => save(id, d, base ?? (editing && editing.id === id ? editing.baseRevision : undefined))}
+              onTrash={(id) => void act(() => store.remove(id))}
+              onRestore={(id) => void act(() => store.restore(id))}
+              onPurge={(id) => void act(async () => {
+                await store.purge(id);
+                setSelectedId(null);
+              })}
+            />
+          ) : (
+            <p className="hidden p-10 text-center text-sm text-zinc-500 md:block">{t.selectItem}</p>
+          )}
+        </section>
+          </>
+        )}
+      </div>
+      <GeneratorDialog open={genOpen} onOpenChange={setGenOpen} store={store} />
+      <CategoryManager open={manageOpen} onOpenChange={setManageOpen} store={store} categories={cats} />
+    </div>
+  );
+}

@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "My Password",
+  "version": "0.1.0",
+  "description": "Trình quản lý mật khẩu tự host, mã hóa đầu cuối.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6KCcmab8iYMw6BRhXm0LpgxZ+sdGTUgxzOGi+XJcOn52vMSVWqmxSOxwR99prZ+CEFpvKxgW2KUxDtbFGVaBYrOgBl69ABTofojnMFrRzIgOGvHUtkar0eWC7V57AeWmdTNrpRV2P7Osc48HyWya12CFQxL/lML+s+OvkAT/2AImEY9qf/KfyNdxZmq/3+3li9jnm45Vv1pifdxpu+pV3QA/vPmeRwUOKs84NGDvjECfRKXjbud8jUxxMWXQLmBtFrxJwUsjAr6XhEzFJGHPhq8UApqKMmQmfg0acKE0iMqclOlFMYmrJvzAPJGQ66PVI12n+Xt4uANZS9FzMN/y3QIDAQAB",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "frame.html",
+        "callback.html",
+        "assets/*"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "commands": {
+    "open-menu": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+L",
+        "mac": "Command+Shift+L"
+      },
+      "description": "Mở menu điền tài khoản"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

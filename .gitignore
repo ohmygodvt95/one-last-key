@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.output/
+data/
+.env
+*.log
+.superpowers/
+test-results/
+playwright-report/
+coverage/
+deploy/.env.prod

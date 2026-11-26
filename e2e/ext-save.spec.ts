@@ -1,0 +1,105 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { resetDb } from './helpers';
+import { addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
+
+const A = 'http://127.0.0.1:8090';
+const bar = (p: Page) => p.frameLocator('iframe[data-mp-savebar]');
+
+test.beforeEach(() => resetDb());
+test.beforeEach(async ({ context }) => {
+  const popup = await setUpExtension(context, { addItems: (web) => addLogin(web, 'Site A', A, 'alice', 'pw-A') });
+  await unlockPopup(popup);
+  await popup.close();
+});
+
+async function submitLogin(context: BrowserContext, username: string, password: string) {
+  const page = await context.newPage();
+  await page.goto(`${A}/login.html`);
+  await page.locator('#user').fill(username);
+  await page.locator('#pass').fill(password);
+  await page.locator('#submit').click();
+  await expect(page.getByRole('heading', { name: 'Đã đăng nhập' })).toBeVisible();
+  return page;
+}
+
+async function passwordInPopup(context: BrowserContext, search: string) {
+  const popup = await openPopup(context);
+  await popup.getByRole('searchbox').fill(search);
+  await popup.getByRole('button', { name: new RegExp(`^Sao chép mật khẩu`) }).first().click();
+  const v = await popup.evaluate(() => navigator.clipboard.readText());
+  await popup.close();
+  return v;
+}
+
+test('offers to save a new login after submit and saves it', async ({ context }) => {
+  const page = await submitLogin(context, 'newuser', 'new-pass-1');
+  await expect(bar(page).getByText('Lưu tài khoản cho 127.0.0.1:8090?')).toBeVisible();
+  await expect(bar(page).getByText('newuser')).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+  expect(await passwordInPopup(context, 'newuser')).toBe('new-pass-1');
+});
+
+test('offers to update when the password changed', async ({ context }) => {
+  const page = await submitLogin(context, 'alice', 'pw-A-changed');
+  await expect(bar(page).getByText('Cập nhật mật khẩu cho 127.0.0.1:8090?')).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Cập nhật' }).click();
+  await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+  expect(await passwordInPopup(context, 'alice')).toBe('pw-A-changed');
+});
+
+test('same credentials as saved: no prompt', async ({ context }) => {
+  const page = await submitLogin(context, 'alice', 'pw-A');
+  await page.waitForTimeout(1500);
+  await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+});
+
+test('"never for this site" stops further prompts', async ({ context }) => {
+  const page = await submitLogin(context, 'someone', 'pw-1');
+  await bar(page).getByRole('button', { name: 'Không bao giờ với trang này' }).click();
+  await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+  const again = await submitLogin(context, 'someone-else', 'pw-2');
+  await again.waitForTimeout(1500);
+  await expect(again.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+});
+
+test('generates a password on a sign-up form and saves it after submit', async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto(`${A}/signup.html`);
+  await page.locator('#email').fill('fresh@example.com');
+  await page.locator('[data-mp-icon]').nth(1).click(); // icon on the new-password field
+  const menu = page.frameLocator('iframe[data-mp-menu]');
+  await menu.getByRole('button', { name: 'Tạo mật khẩu mạnh' }).click();
+  const generated = (await menu.getByTestId('inpage-generated').textContent())!;
+  expect(generated).toHaveLength(20);
+  await menu.getByRole('button', { name: 'Dùng mật khẩu này' }).click();
+  await expect(page.locator('#np')).toHaveValue(generated);
+  await expect(page.locator('#np2')).toHaveValue(generated);
+  await page.locator('#submit').click();
+  await expect(bar(page).getByText('Lưu tài khoản cho 127.0.0.1:8090?')).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+  expect(await passwordInPopup(context, 'fresh@example.com')).toBe(generated);
+});
+
+test('locked vault: the bar asks to unlock, then saves', async ({ context }) => {
+  const popup = await openPopup(context);
+  await popup.getByRole('button', { name: 'Khóa' }).click();
+  await popup.close();
+  const page = await submitLogin(context, 'late', 'late-pw');
+  await expect(bar(page).getByText('Kho đang khóa')).toBeVisible();
+  const p2 = await openPopup(context);
+  await unlockPopup(p2);
+  await p2.close();
+  await bar(page).getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+  expect(await passwordInPopup(context, 'late')).toBe('late-pw');
+});
+
+test('no icons or prompts on the web vault itself', async ({ context }) => {
+  const web = await context.newPage();
+  await web.goto('/');
+  await expect(web.getByRole('heading', { name: 'Mở khóa kho' })).toBeVisible();
+  await web.waitForTimeout(1000);
+  await expect(web.locator('[data-mp-icon]')).toHaveCount(0);
+});

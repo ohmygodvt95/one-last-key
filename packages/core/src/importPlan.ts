@@ -1,0 +1,137 @@
+import { ApiError } from './api';
+import type { ImportedLogin, ImportedProfile, ParsedImport } from './importers';
+import { type CategoryData, type LoginData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isProfile } from './items';
+import type { VaultStore } from './sync';
+
+export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; duplicates: number };
+
+const profileKey = (p: { name: string } & Record<string, unknown>) => JSON.stringify([p.name, ...PROFILE_FIELDS.map((f) => p[f])]);
+
+export function normalizeUrl(url: string): string {
+  const raw = url.trim();
+  try {
+    const u = new URL(raw);
+    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}${u.search}${u.hash}`.toLowerCase().replace(/(^[^?#]*?)\/+$/, '$1');
+  } catch {
+    return raw.replace(/\/+$/, '').toLowerCase();
+  }
+}
+
+/** Same URL, username and password is a duplicate. Without a URL that is too
+ * weak (reused email + password), so the name and notes must match as well. */
+const dupKey = (url: string, username: string, password: string, name: string, notes: string) => {
+  const u = normalizeUrl(url);
+  return JSON.stringify(u ? [u, username, password] : ['', username, password, name.trim(), notes]);
+};
+const foldName = (s: string) => s.trim().toLocaleLowerCase('vi');
+
+/** Decides what to create: skips exact duplicates (url, username, password) of live
+ * logins or of earlier rows, and only the categories that are missing and used. */
+export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportPlan {
+  const seen = new Set<string>();
+  for (const i of existing) {
+    if (i.deletedAt || !isLogin(i.data)) continue;
+    const d = i.data;
+    const urls = d.urls.length ? d.urls.map((u) => u.url) : [''];
+    for (const u of urls) seen.add(dupKey(u, d.username, d.password, d.name, d.notes));
+  }
+  const logins: ImportedLogin[] = [];
+  let duplicates = 0;
+  for (const l of parsed.logins) {
+    const key = dupKey(l.url, l.username, l.password, l.name, l.notes);
+    if (seen.has(key)) {
+      duplicates++;
+      continue;
+    }
+    seen.add(key);
+    logins.push(l);
+  }
+  const seenProfiles = new Set(existing.filter((i) => !i.deletedAt && isProfile(i.data)).map((i) => profileKey(i.data as ProfileData)));
+  const profiles: ImportedProfile[] = [];
+  for (const p of parsed.profiles ?? []) {
+    const k = profileKey(p);
+    if (seenProfiles.has(k)) {
+      duplicates++;
+      continue;
+    }
+    seenProfiles.add(k);
+    profiles.push(p);
+  }
+  const have = new Set(existing.filter((i) => !i.deletedAt && isCategory(i.data)).map((i) => foldName((i.data as CategoryData).name)));
+  const used = new Set([...logins, ...profiles].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
+  const wanted = parsed.source === 'my-password' ? parsed.categories : parsed.categories.filter((c) => used.has(foldName(c)));
+  const newCategories: string[] = [];
+  for (const c of wanted) {
+    const f = foldName(c);
+    if (!have.has(f)) {
+      have.add(f);
+      newCategories.push(c);
+    }
+  }
+  return { newCategories, logins, profiles, duplicates };
+}
+
+/** Creates the planned categories and logins one by one; a failing item does not stop the rest. */
+export async function runImport(
+  store: VaultStore,
+  plan: ImportPlan,
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ imported: number; failed: { name: string; error: string }[] }> {
+  const total = plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0);
+  let done = 0;
+  const step = () => onProgress?.(++done, total);
+  const failed: { name: string; error: string }[] = [];
+  const errorCode = (e: unknown) => (e instanceof ApiError ? e.code : e instanceof Error ? e.message : String(e));
+
+  for (const name of plan.newCategories) {
+    try {
+      await store.save(null, { kind: 'category', name } satisfies CategoryData);
+    } catch (e) {
+      failed.push({ name, error: errorCode(e) });
+    }
+    step();
+  }
+  const categoryIds = new Map<string, string>();
+  for (const i of store.items()) if (!i.deletedAt && isCategory(i.data)) categoryIds.set(foldName(i.data.name), i.id);
+
+  let imported = 0;
+  for (const l of plan.logins) {
+    const data: LoginData = {
+      kind: 'login',
+      name: l.name,
+      urls: l.urls?.length ? l.urls : l.url ? [{ url: l.url, match: 'domain' }] : [],
+      username: l.username,
+      password: l.password,
+      notes: l.notes,
+      categoryId: (l.categoryName && categoryIds.get(foldName(l.categoryName))) || null,
+      favorite: l.favorite,
+      passwordUpdatedAt: l.passwordUpdatedAt ?? null,
+    };
+    try {
+      await store.save(null, data);
+      imported++;
+    } catch (e) {
+      failed.push({ name: l.name, error: errorCode(e) });
+    }
+    step();
+  }
+  for (const p of plan.profiles ?? []) {
+    const { categoryName, ...fields } = p;
+    const data: ProfileData = { ...fields, kind: 'profile', categoryId: (categoryName && categoryIds.get(foldName(categoryName))) || null };
+    try {
+      await store.save(null, data);
+      imported++;
+    } catch (e) {
+      failed.push({ name: p.name, error: errorCode(e) });
+    }
+    step();
+  }
+  return { imported, failed };
+}
+
+/** Syncs first, then plans: the local cache may miss items written by another
+ * device or by an earlier import whose responses were lost. */
+export async function prepareImport(store: VaultStore, parsed: ParsedImport): Promise<ImportPlan> {
+  await store.sync();
+  return planImport(store.items(), parsed);
+}
