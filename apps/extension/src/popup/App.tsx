@@ -1,6 +1,6 @@
 import { registrableDomain } from '@my-password/core';
 import { Alert, Button, Field, IconButton, Input, PasswordInput } from '@my-password/ui';
-import { ExternalLink, KeyRound, Lock, LogOut, Pencil, Plus, RefreshCw, Search, Timer, TriangleAlert, User, WandSparkles } from 'lucide-react';
+import { ExternalLink, KeyRound, Lock, LogOut, MousePointerClick, Pencil, Plus, RefreshCw, Search, Timer, TriangleAlert, User, WandSparkles } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText, t } from '../i18n';
 import { type ItemSummary, type ListResult, type LoginForm, type StateInfo, rpc } from '../shared/messages';
@@ -167,7 +167,7 @@ async function copy(text: string) {
   }, 30_000);
 }
 
-function ItemRow({ item, onCopied, onEdit }: { item: ItemSummary; onCopied: (what: string) => void; onEdit: (id: string) => void }) {
+function ItemRow({ item, onCopied, onEdit, onFill }: { item: ItemSummary; onCopied: (what: string) => void; onEdit: (id: string) => void; onFill?: (id: string) => void }) {
   const letter = (item.name || '?').charAt(0).toUpperCase();
   return (
     <li className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60" data-testid="popup-item">
@@ -181,6 +181,11 @@ function ItemRow({ item, onCopied, onEdit }: { item: ItemSummary; onCopied: (wha
         </div>
         <div className="truncate text-xs text-zinc-500">{item.username || registrableDomain(item.url) || '—'}</div>
       </div>
+      {onFill && (
+        <IconButton label={`${t.fillPage}: ${item.name}`} onClick={() => onFill(item.id)}>
+          <MousePointerClick size={15} />
+        </IconButton>
+      )}
       {item.username && (
         <IconButton label={`${t.copyUsername}: ${item.name}`} onClick={async () => (await copy(item.username), onCopied(t.copyUsername))}>
           <User size={15} />
@@ -283,11 +288,19 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
     );
   }
 
-  const section = (title: string, items: ItemSummary[], empty: string) => (
+  const fill = async (id: string) => {
+    try {
+      await rpc({ type: 'fillTab', id });
+      window.close();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const section = (title: string, items: ItemSummary[], empty: string, canFill = false) => (
     <section className="space-y-1">
       <h2 className="px-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{title}</h2>
       {items.length ? (
-        <ul>{items.map((i) => <ItemRow key={i.id} item={i} onCopied={onCopied} onEdit={(id) => void openEdit(id)} />)}</ul>
+        <ul>{items.map((i) => <ItemRow key={i.id} item={i} onCopied={onCopied} onEdit={(id) => void openEdit(id)} onFill={canFill ? (id) => void fill(id) : undefined} />)}</ul>
       ) : (
         <p className="px-2 py-1 text-sm text-zinc-500">{empty}</p>
       )}
@@ -328,7 +341,7 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
             section(t.allItems, results, t.noResults)
           ) : (
             <>
-              {data.pageUrl && section(`${t.thisPage} · ${registrableDomain(data.pageUrl) ?? ''}`, data.current, t.noMatches)}
+              {data.pageUrl && section(`${t.thisPage} · ${registrableDomain(data.pageUrl) ?? ''}`, data.current, t.noMatches, true)}
               {section(t.allItems, data.all, t.noItems)}
             </>
           ))}

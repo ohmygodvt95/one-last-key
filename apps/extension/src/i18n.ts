@@ -34,6 +34,7 @@ const vi = {
   menuSignedOut: 'Chưa đăng nhập. Bấm biểu tượng My Password trên thanh công cụ.',
   generateStrong: 'Tạo mật khẩu mạnh',
   addLogin: 'Thêm tài khoản',
+  fillPage: 'Điền vào trang',
   noTotp: 'Chưa có khóa 2FA cho trang này.',
   copyTotp: 'Sao chép mã 2FA',
   editLogin: 'Sửa',
@@ -64,6 +65,9 @@ const vi = {
     session_expired: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
     locked: 'Kho đang khóa.',
     network: 'Không kết nối được máy chủ; chưa lưu được thay đổi.',
+    not_for_this_page: 'Tài khoản này không thuộc trang đang mở.',
+    insecure_page: 'Trang đang mở không dùng HTTPS; hãy điền bằng biểu tượng trong trang để xác nhận.',
+    no_page: 'Không có trang web nào đang mở.',
   } as Record<string, string>,
 };
 
@@ -105,6 +109,7 @@ const en: Dict = {
   menuSignedOut: 'Not signed in. Click the My Password toolbar icon.',
   generateStrong: 'Generate a strong password',
   addLogin: 'Add login',
+  fillPage: 'Fill into page',
   noTotp: 'No 2FA key for this site yet.',
   copyTotp: 'Copy 2FA code',
   editLogin: 'Edit',
@@ -135,6 +140,9 @@ const en: Dict = {
     session_expired: 'Your session expired. Please sign in again.',
     locked: 'The vault is locked.',
     network: 'Cannot reach the server; changes cannot be saved yet.',
+    not_for_this_page: 'This login does not belong to the open page.',
+    insecure_page: 'The open page does not use HTTPS; fill it from the in-page icon to confirm.',
+    no_page: 'No web page is open.',
   },
 };
 

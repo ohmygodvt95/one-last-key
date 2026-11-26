@@ -1,9 +1,11 @@
 import { ApiError, type LoginData, type NoteData, type ProfileData, emptyLogin, emptyNote, emptyProfile, isLogin, withPasswordChange } from '@my-password/core';
-import { Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { DropdownMenu } from 'radix-ui';
+import { EllipsisVertical, Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Preferences } from '../components/Preferences';
 import { Alert, Button, IconButton, cx } from '../components/ui';
-import { useT } from '../i18n';
+import { getLang, setLang, useT } from '../i18n';
+import { setTheme } from '../theme';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useSession } from '../session';
 import { SettingsView } from '../settings/SettingsView';
@@ -36,6 +38,7 @@ function Vault() {
   const [manageOpen, setManageOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<'vault' | 'settings' | 'health'>('vault');
   const [profileEdit, setProfileEdit] = useState<{ id: string | null; draft: ProfileData } | null>(null);
   const [noteEdit, setNoteEdit] = useState<{ id: string | null; draft: NoteData } | null>(null);
@@ -136,6 +139,9 @@ function Vault() {
     setEditing({ id: null, draft, baseRevision: 0 });
   }
 
+  const startNewRef = useRef(startNew);
+  startNewRef.current = startNew;
+
   async function save(id: string | null, d: LoginData, baseRevision?: number) {
     let saved;
     const prev = id ? store.get(id)?.data : undefined;
@@ -152,6 +158,24 @@ function Vault() {
     setSelectedId(saved.id);
     setEditing(null);
   }
+
+  // Keyboard shortcuts: "/" search, "n" new item (not while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"]'))) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === 'n') {
+        e.preventDefault();
+        startNewRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const pickFilter = (f: Filter) => {
     setView('vault');
@@ -197,9 +221,10 @@ function Vault() {
           <img src="/favicon.svg" alt="" className="size-6" />
           {t.appName}
         </div>
-        <div className="relative max-w-xl flex-1">
+        <div className="relative max-w-xl min-w-0 flex-1">
           <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400" />
           <input
+            ref={searchRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -211,7 +236,35 @@ function Vault() {
         <Button size="sm" onClick={startNew} className="shrink-0">
           <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
         </Button>
-        <div className="ml-auto flex items-center">
+        <div className="ml-auto flex items-center sm:hidden">
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <IconButton label={t.moreActions}>
+                <EllipsisVertical size={17} />
+              </IconButton>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-48 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+                {(
+                  [
+                    [t.generator, () => setGenOpen(true)],
+                    [syncing ? t.syncing : t.sync, () => void sync()],
+                    [getLang() === 'vi' ? 'English' : 'Tiếng Việt', () => setLang(getLang() === 'vi' ? 'en' : 'vi')],
+                    [t.themeLight, () => setTheme('light')],
+                    [t.themeDark, () => setTheme('dark')],
+                    [t.lock, () => s.lock()],
+                    [t.signOut, () => void s.signOut()],
+                  ] as const
+                ).map(([label, onSelect]) => (
+                  <DropdownMenu.Item key={label} onSelect={onSelect} className="cursor-default rounded-md px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-zinc-100 dark:data-[highlighted]:bg-zinc-800">
+                    {label}
+                  </DropdownMenu.Item>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        </div>
+        <div className="ml-auto hidden items-center sm:flex">
           <IconButton label={t.generator} onClick={() => setGenOpen(true)}>
             <WandSparkles size={16} />
           </IconButton>

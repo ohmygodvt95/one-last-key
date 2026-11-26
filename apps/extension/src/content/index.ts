@@ -41,6 +41,13 @@ function formOf(input: HTMLInputElement): LoginForm | undefined {
   return forms.find((f) => f.username === input || f.password === input || f.newPasswords.includes(input));
 }
 
+/** The focused element, looking inside open shadow roots. */
+function deepActiveElement(): Element | null {
+  let el: Element | null = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
 function closeMenu() {
   menu?.remove();
   menu = null;
@@ -124,6 +131,13 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
     const pw = form.password && !form.newPasswords.includes(form.password) ? form.password : null;
     if (pw && msg.password !== undefined) setFieldValue(pw, msg.password);
     reply({ filledPassword: !!pw });
+  } else if (msg.type === 'fillGenerated') {
+    // Right-click "generate & fill": the field the user clicked, or every new-password field of its form.
+    const active = deepActiveElement();
+    const pw = (msg as unknown as { password: string }).password;
+    const form = active instanceof HTMLInputElement ? formOf(active) : undefined;
+    if (form?.newPasswords.length) for (const p of form.newPasswords) setFieldValue(p, pw);
+    else if (active instanceof HTMLInputElement && active.type === 'password') setFieldValue(active, pw);
   } else if (msg.type === 'fillOtp') {
     const anchor = menu?.anchor ?? otpFields[0];
     closeMenu();

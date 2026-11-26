@@ -3,7 +3,8 @@ import { type PopupRequest, type Response, RpcError } from '../shared/messages';
 import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './auth';
 import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
-import { checkAutoLock, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
+import { handleContextMenu } from './contextMenu';
+import { checkAutoLock, fillTab, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
 const isExtensionPage = (sender: chrome.runtime.MessageSender) =>
   sender.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''));
@@ -55,6 +56,11 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
     case 'totp':
       await touch();
       return totpFor(msg.id);
+    case 'fillTab': {
+      await touch();
+      const { lastWebTab } = await getSession('lastWebTab');
+      return fillTab(msg.id, lastWebTab);
+    }
     case 'generate':
       return { password: await generatePassword() };
   }
@@ -89,6 +95,14 @@ chrome.tabs.onActivated.addListener(({ tabId }) => void rememberTab(tabId));
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (tab.active && (info.url || info.status === 'complete')) void rememberTab(tabId);
 });
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: 'mp-generate', title: 'Tạo mật khẩu mạnh và điền / Generate & fill', contexts: ['editable'] });
+    chrome.contextMenus.create({ id: 'mp-open', title: 'Mở My Password / Open web vault', contexts: ['action'] });
+  });
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => void handleContextMenu(info, tab));
 
 chrome.commands.onCommand.addListener((cmd) => {
   if (cmd === 'open-menu') void openMenuInActiveTab();

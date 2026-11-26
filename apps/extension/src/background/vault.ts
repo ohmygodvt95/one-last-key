@@ -16,6 +16,7 @@ import {
   b64urlEncode,
   getSettings,
   isLogin,
+  matchLogin,
   matchingLogins,
   unlockVault,
 } from '@my-password/core';
@@ -267,6 +268,17 @@ export async function saveLogin(f: LoginForm): Promise<void> {
       notes: '', categoryId: null, favorite: false, passwordUpdatedAt: new Date().toISOString(),
     });
   }
+}
+
+/** Fills a login into the page the user was last on (popup "fill" button). */
+export async function fillTab(id: string, tab: { id: number; url: string } | undefined): Promise<void> {
+  if (!tab) throw new RpcError('no_page');
+  const it = (await getStore()).get(id);
+  if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
+  const m = matchLogin(it.data, tab.url);
+  if (!m.matches) throw new RpcError('not_for_this_page');
+  if (m.insecure) throw new RpcError('insecure_page'); // the in-page menu asks for confirmation instead
+  await chrome.tabs.sendMessage(tab.id, { type: 'fill', username: it.data.username, password: it.data.password }, { frameId: 0 });
 }
 
 export async function generatePassword(): Promise<string> {
