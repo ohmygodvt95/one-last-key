@@ -70,6 +70,21 @@ describe('settings', () => {
     expect(getSettings(store.items()).data).toMatchObject({ autoLockMinutes: 60, generator: { mode: 'words' } });
   });
 
+  it('concurrent changes to different settings are both kept', async () => {
+    const srv = new FakeServer();
+    const key = generateKey();
+    const api = new ApiClient('http://api.test', async () => 'tok', srv.fetch);
+    const a = new VaultStore(api, 'u1', key);
+    const b = new VaultStore(api, 'u1', key);
+    await saveGeneratorOptions(a, DEFAULT_GENERATOR);
+    await b.sync();
+    const { id, data } = getSettings(a.items());
+    await a.save(id, { ...data, neverSave: ['example.com'] }); // device A: never-save list
+    await saveGeneratorOptions(b, { ...DEFAULT_GENERATOR, mode: 'words' }); // device B, stale copy: generator
+    await a.sync();
+    expect(getSettings(a.items()).data).toMatchObject({ neverSave: ['example.com'], generator: { mode: 'words' } });
+  });
+
   it('picks lowest id when two exist', () => {
     const mk = (id: string, words: number): VaultItem => ({ id, revision: 1, deletedAt: null, data: { kind: 'settings', neverSave: [], generator: { ...DEFAULT_GENERATOR, words: { ...DEFAULT_GENERATOR.words, words } } } });
     expect(getSettings([mk('b', 7), mk('a', 4)])).toMatchObject({ id: 'a', data: { generator: { words: { words: 4 } } } });

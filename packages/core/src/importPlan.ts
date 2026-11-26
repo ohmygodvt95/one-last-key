@@ -1,19 +1,21 @@
 import { ApiError } from './api';
-import type { ImportedLogin, ImportedProfile, ParsedImport } from './importers';
-import { type CategoryData, type LoginData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isProfile } from './items';
+import type { ImportedLogin, ImportedNote, ImportedProfile, ParsedImport } from './importers';
+import { type CategoryData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isNote, isProfile } from './items';
 import type { VaultStore } from './sync';
 
-export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; duplicates: number };
+/** A duplicate login whose existing copy has no 2FA key, while the file has one. */
+export type TotpAdd = { id: string; name: string; totp: string };
+export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; notes: ImportedNote[]; duplicates: number; totpAdds: TotpAdd[] };
 
 const profileKey = (p: { name: string } & Record<string, unknown>) => JSON.stringify([p.name, ...PROFILE_FIELDS.map((f) => p[f])]);
 
 export function normalizeUrl(url: string): string {
   const raw = url.trim();
   try {
-    const u = new URL(raw);
-    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}${u.search}${u.hash}`.toLowerCase().replace(/(^[^?#]*?)\/+$/, '$1');
+    const u = new URL(raw); // lowercases scheme and host only; paths are case-sensitive
+    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}${u.search}${u.hash}`;
   } catch {
-    return raw.replace(/\/+$/, '').toLowerCase();
+    return raw.replace(/\/+$/, '');
   }
 }
 
@@ -28,22 +30,28 @@ const foldName = (s: string) => s.trim().toLocaleLowerCase('vi');
 /** Decides what to create: skips exact duplicates (url, username, password) of live
  * logins or of earlier rows, and only the categories that are missing and used. */
 export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportPlan {
-  const seen = new Set<string>();
+  // key → the vault item it duplicates (null for an earlier row of the same file)
+  const seen = new Map<string, VaultItem | null>();
   for (const i of existing) {
     if (i.deletedAt || !isLogin(i.data)) continue;
     const d = i.data;
     const urls = d.urls.length ? d.urls.map((u) => u.url) : [''];
-    for (const u of urls) seen.add(dupKey(u, d.username, d.password, d.name, d.notes));
+    for (const u of urls) seen.set(dupKey(u, d.username, d.password, d.name, d.notes), i);
   }
   const logins: ImportedLogin[] = [];
+  const totpAdds: TotpAdd[] = [];
   let duplicates = 0;
   for (const l of parsed.logins) {
     const key = dupKey(l.url, l.username, l.password, l.name, l.notes);
     if (seen.has(key)) {
       duplicates++;
+      const dup = seen.get(key);
+      if (l.totp && dup && isLogin(dup.data) && !dup.data.totp && !totpAdds.some((a) => a.id === dup.id)) {
+        totpAdds.push({ id: dup.id, name: dup.data.name, totp: l.totp });
+      }
       continue;
     }
-    seen.add(key);
+    seen.set(key, null);
     logins.push(l);
   }
   const seenProfiles = new Set(existing.filter((i) => !i.deletedAt && isProfile(i.data)).map((i) => profileKey(i.data as ProfileData)));
@@ -57,8 +65,20 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
     seenProfiles.add(k);
     profiles.push(p);
   }
+  const noteKey = (n: { name: string; notes: string }) => JSON.stringify([n.name.trim(), n.notes]);
+  const seenNotes = new Set(existing.filter((i) => !i.deletedAt && isNote(i.data)).map((i) => noteKey(i.data as NoteData)));
+  const notes: ImportedNote[] = [];
+  for (const n of parsed.notes ?? []) {
+    const k = noteKey(n);
+    if (seenNotes.has(k)) {
+      duplicates++;
+      continue;
+    }
+    seenNotes.add(k);
+    notes.push(n);
+  }
   const have = new Set(existing.filter((i) => !i.deletedAt && isCategory(i.data)).map((i) => foldName((i.data as CategoryData).name)));
-  const used = new Set([...logins, ...profiles].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
+  const used = new Set([...logins, ...profiles, ...notes].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
   const wanted = parsed.source === 'my-password' ? parsed.categories : parsed.categories.filter((c) => used.has(foldName(c)));
   const newCategories: string[] = [];
   for (const c of wanted) {
@@ -68,7 +88,7 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
       newCategories.push(c);
     }
   }
-  return { newCategories, logins, profiles, duplicates };
+  return { newCategories, logins, profiles, notes, duplicates, totpAdds };
 }
 
 /** Creates the planned categories and logins one by one; a failing item does not stop the rest. */
@@ -76,8 +96,8 @@ export async function runImport(
   store: VaultStore,
   plan: ImportPlan,
   onProgress?: (done: number, total: number) => void,
-): Promise<{ imported: number; failed: { name: string; error: string }[] }> {
-  const total = plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0);
+): Promise<{ imported: number; updated: number; failed: { name: string; error: string }[] }> {
+  const total = importTotal(plan);
   let done = 0;
   const step = () => onProgress?.(++done, total);
   const failed: { name: string; error: string }[] = [];
@@ -106,6 +126,8 @@ export async function runImport(
       categoryId: (l.categoryName && categoryIds.get(foldName(l.categoryName))) || null,
       favorite: l.favorite,
       passwordUpdatedAt: l.passwordUpdatedAt ?? null,
+      ...(l.totp ? { totp: l.totp } : {}),
+      ...(l.history?.length ? { history: l.history } : {}),
     };
     try {
       await store.save(null, data);
@@ -126,7 +148,36 @@ export async function runImport(
     }
     step();
   }
-  return { imported, failed };
+  for (const n of plan.notes ?? []) {
+    const data: NoteData = { kind: 'note', name: n.name, notes: n.notes, favorite: n.favorite, categoryId: (n.categoryName && categoryIds.get(foldName(n.categoryName))) || null };
+    try {
+      await store.save(null, data);
+      imported++;
+    } catch (e) {
+      failed.push({ name: n.name, error: errorCode(e) });
+    }
+    step();
+  }
+  let updated = 0;
+  for (const a of plan.totpAdds ?? []) {
+    const cur = store.get(a.id);
+    try {
+      // Only fill a gap: skip if the item changed meanwhile and got a key or was deleted.
+      if (cur && !cur.deletedAt && isLogin(cur.data) && !cur.data.totp) {
+        await store.save(cur.id, { ...cur.data, totp: a.totp }, cur.revision);
+        updated++;
+      }
+    } catch (e) {
+      failed.push({ name: a.name, error: errorCode(e) });
+    }
+    step();
+  }
+  return { imported, updated, failed };
+}
+
+/** Number of writes runImport will make (for progress bars). */
+export function importTotal(plan: ImportPlan): number {
+  return plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0) + (plan.notes?.length ?? 0) + (plan.totpAdds?.length ?? 0);
 }
 
 /** Syncs first, then plans: the local cache may miss items written by another

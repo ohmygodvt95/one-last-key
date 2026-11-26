@@ -8,4 +8,4 @@ data/
 test-results/
 playwright-report/
 coverage/
-deploy/.env.prod
+deploy/.env

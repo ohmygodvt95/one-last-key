@@ -25,7 +25,7 @@
 		header {
 			# 'wasm-unsafe-eval' is needed for Argon2id (WebAssembly); frame-ancestors 'self'
 			# keeps the silent sign-in iframe working while blocking other sites.
-			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.pwnedpasswords.com; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
 			Strict-Transport-Security "max-age=31536000"
 			X-Content-Type-Options nosniff
 			Referrer-Policy no-referrer

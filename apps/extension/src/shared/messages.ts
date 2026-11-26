@@ -17,6 +17,7 @@ export type ItemSummary = {
   url: string;
   favorite: boolean;
   insecure: boolean;
+  hasTotp: boolean;
 };
 
 export type PopupRequest =
@@ -32,6 +33,8 @@ export type PopupRequest =
   | { type: 'getLogin'; id: string }
   | { type: 'saveLogin'; login: LoginForm }
   | { type: 'generate' }
+  | { type: 'totp'; id: string }
+  | { type: 'fillTab'; id: string }
   | { type: 'authCallback'; url: string };
 
 /** The fields the popup can add or edit. */

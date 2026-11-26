@@ -3,10 +3,10 @@ import { type PopupRequest, type Response, RpcError } from '../shared/messages';
 import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './auth';
 import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
-import { checkAutoLock, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, touch, unlock } from './vault';
+import { handleContextMenu } from './contextMenu';
+import { checkAutoLock, fillTab, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
-const isExtensionPage = (sender: chrome.runtime.MessageSender) =>
-  sender.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''));
+import { allowedFromSender } from './router';
 
 async function handlePopup(msg: PopupRequest): Promise<unknown> {
   switch (msg.type) {
@@ -52,16 +52,24 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
     case 'saveLogin':
       await touch();
       return saveLogin(msg.login);
+    case 'totp':
+      await touch();
+      return totpFor(msg.id);
+    case 'fillTab': {
+      await touch();
+      const { lastWebTab } = await getSession('lastWebTab');
+      return fillTab(msg.id, lastWebTab);
+    }
     case 'generate':
       return { password: await generatePassword() };
   }
 }
 
 function route(msg: { type?: string }, sender: chrome.runtime.MessageSender): Promise<unknown> | null {
-  if (sender.id !== chrome.runtime.id || typeof msg?.type !== 'string') return null;
-  if (msg.type.startsWith('cs:')) return isExtensionPage(sender) ? null : handleContent(msg as never, sender);
-  if (!isExtensionPage(sender)) return null; // web pages / content scripts cannot use the rest
-  if (msg.type.startsWith('frame:')) return handleFrame(msg as FrameMsg, sender);
+  if (!allowedFromSender(msg, sender)) return null;
+  const type = msg.type as string;
+  if (type.startsWith('cs:')) return handleContent(msg as never, sender);
+  if (type.startsWith('frame:')) return handleFrame(msg as FrameMsg, sender);
   return handlePopup(msg as PopupRequest);
 }
 
@@ -87,9 +95,20 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (tab.active && (info.url || info.status === 'complete')) void rememberTab(tabId);
 });
 
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: 'mp-generate', title: 'Tạo mật khẩu mạnh và điền / Generate & fill', contexts: ['editable'] });
+    chrome.contextMenus.create({ id: 'mp-open', title: 'Mở My Password / Open web vault', contexts: ['action'] });
+  });
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => void handleContextMenu(info, tab));
+
 chrome.commands.onCommand.addListener((cmd) => {
   if (cmd === 'open-menu') void openMenuInActiveTab();
 });
+
+// Content scripts never need extension storage: keep the refresh token and ciphertext out of their reach.
+void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
 
 // Create alarms once: re-creating them on every worker start would keep postponing them.
 for (const [name, periodInMinutes] of [['autolock', 1], ['sync', 5]] as const) {

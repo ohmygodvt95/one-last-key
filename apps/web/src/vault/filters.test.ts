@@ -63,3 +63,14 @@ describe('profileItems', () => {
     expect(applyFilter(all, { type: 'profiles' }, '')).toEqual([]);
   });
 });
+
+describe('noteItems', () => {
+  it('searches title and content without accents, separates trash', async () => {
+    const { noteItems } = await import('./filters');
+    const n = (id: string, name: string, notes: string, deletedAt: string | null = null): VaultItem => ({ id, revision: 1, deletedAt, data: { kind: 'note', name, notes, categoryId: null, favorite: false } });
+    const all = [n('1', 'Wifi nhà', 'mật khẩu: 123'), n('2', 'Mã khôi phục', 'abcd'), n('3', 'Cũ', 'x', '2026-01-01'), ...items];
+    expect(noteItems(all, '').map((i) => i.data.name)).toEqual(['Mã khôi phục', 'Wifi nhà']);
+    expect(noteItems(all, 'mat khau').map((i) => i.id)).toEqual(['1']);
+    expect(noteItems(all, '', true).map((i) => i.id)).toEqual(['3']);
+  });
+});

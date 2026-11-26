@@ -83,6 +83,16 @@ describe('GeneratorPanel', () => {
     expect(output().split('-')).toHaveLength(10);
   });
 
+  it('does not claim "copied" when the clipboard write fails', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('denied'); }, readText: async () => '' }, configurable: true });
+    const onCopy = vi.fn();
+    render(<GeneratorPanel value={DEFAULT_GENERATOR} onChange={() => {}} onCopy={onCopy} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sao chép' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: 'Đã sao chép' })).toBeNull();
+    expect(onCopy).not.toHaveBeenCalled();
+  });
+
   it('shows the entropy', () => {
     render(<Harness />);
     expect(screen.getByTestId('entropy').textContent).toMatch(/1[23]\d bit/);

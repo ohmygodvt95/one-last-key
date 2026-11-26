@@ -9,9 +9,14 @@ import {
   DEFAULT_AUTO_LOCK_MINUTES,
   DEFAULT_GENERATOR,
   generate,
+  parseTotp,
+  withPasswordChange,
+  totpCode,
+  totpRemaining,
   b64urlEncode,
   getSettings,
   isLogin,
+  matchLogin,
   matchingLogins,
   unlockVault,
 } from '@my-password/core';
@@ -219,8 +224,17 @@ export async function checkAutoLock(now = Date.now()): Promise<void> {
 }
 
 const summary = (id: string, d: LoginData, insecure = false): ItemSummary => ({
-  id, name: d.name, username: d.username, url: d.urls[0]?.url ?? '', favorite: d.favorite, insecure,
+  id, name: d.name, username: d.username, url: d.urls[0]?.url ?? '', favorite: d.favorite, insecure, hasTotp: !!d.totp,
 });
+
+/** Current 2FA code of a login. */
+export async function totpFor(id: string): Promise<{ code: string; remaining: number }> {
+  const it = (await getStore()).get(id);
+  if (!it || it.deletedAt || !isLogin(it.data) || !it.data.totp) throw new RpcError('not_found');
+  const p = parseTotp(it.data.totp);
+  const now = Date.now();
+  return { code: await totpCode(p, now), remaining: totpRemaining(p, now) };
+}
 
 export async function list(pageUrl: string | null): Promise<ListResult> {
   const s = await getStore();
@@ -247,14 +261,27 @@ export async function saveLogin(f: LoginForm): Promise<void> {
     const it = s.get(f.id);
     if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
     const urls = url ? [{ url, match: it.data.urls[0]?.match ?? ('domain' as const) }, ...it.data.urls.slice(1)] : it.data.urls.slice(1);
-    const passwordUpdatedAt = f.password !== it.data.password ? new Date().toISOString() : it.data.passwordUpdatedAt;
-    await s.save(it.id, { ...it.data, name: f.name.trim(), urls, username: f.username, password: f.password, passwordUpdatedAt }, it.revision);
+    await s.save(it.id, withPasswordChange(it.data, { ...it.data, name: f.name.trim(), urls, username: f.username, password: f.password }), it.revision);
   } else {
     await s.save(null, {
       kind: 'login', name: f.name.trim(), urls: url ? [{ url, match: 'domain' }] : [], username: f.username, password: f.password,
       notes: '', categoryId: null, favorite: false, passwordUpdatedAt: new Date().toISOString(),
     });
   }
+}
+
+/** Fills a login into the page the user was last on (popup "fill" button). */
+export async function fillTab(id: string, tab: { id: number; url: string } | undefined): Promise<void> {
+  if (!tab) throw new RpcError('no_page');
+  const it = (await getStore()).get(id);
+  if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
+  // The cached tab may have navigated since: match the page it shows now.
+  const live = await chrome.tabs.get(tab.id).catch(() => null);
+  if (!live?.url) throw new RpcError('no_page');
+  const m = matchLogin(it.data, live.url);
+  if (!m.matches) throw new RpcError('not_for_this_page');
+  if (m.insecure) throw new RpcError('insecure_page'); // the in-page menu asks for confirmation instead
+  await chrome.tabs.sendMessage(tab.id, { type: 'fill', username: it.data.username, password: it.data.password }, { frameId: 0 });
 }
 
 export async function generatePassword(): Promise<string> {

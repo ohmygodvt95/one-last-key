@@ -58,6 +58,18 @@ describe('background vault', () => {
     await expect((await v2.getStore()).save(null, login('New'))).rejects.toMatchObject({ code: 'network' });
   });
 
+  it('fillTab checks the tab\'s current URL, not the cached one', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const it = await (await v.getStore()).save(null, login('Ex'));
+    (chromeFake.tabs as unknown as { get: (id: number) => Promise<{ url: string }> }).get = async () => ({ url: 'https://evil.test/login' });
+    await expect(v.fillTab(it.id, { id: 7, url: 'https://example.com/login' })).rejects.toMatchObject({ code: 'not_for_this_page' });
+    expect(chromeFake.tabs.sent).toEqual([]);
+    (chromeFake.tabs as unknown as { get: (id: number) => Promise<{ url: string }> }).get = async () => ({ url: 'https://example.com/login' });
+    await v.fillTab(it.id, { id: 7, url: 'https://example.com/login' });
+    expect(chromeFake.tabs.sent).toHaveLength(1);
+  });
+
   it('wrong password is reported and leaves the vault locked', async () => {
     const v = await freshModule();
     await expect(v.unlock('nope')).rejects.toMatchObject({ code: 'wrong_password' });
@@ -107,5 +119,19 @@ describe('periodic sync', () => {
     const before = (await chromeFake.storage.session.get('lastActivity')).lastActivity;
     await v.syncIfDue(Date.now() + 6 * 60_000);
     expect((await chromeFake.storage.session.get('lastActivity')).lastActivity).toBe(before);
+  });
+});
+
+describe('token refresh', () => {
+  it('a rate-limited refresh keeps the session (it is not an expired login)', async () => {
+    await chromeFake.storage.local.set({ tokens: { access: 'tok', refresh: 'r', accessExp: 0, email: '' } });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/token')) return new Response('{"error":"slow_down"}', { status: 429 });
+      return srv.fetch(input, init);
+    }) as typeof fetch;
+    const v = await freshModule();
+    const state = await v.getState();
+    expect(state.status).not.toBe('signedOut');
+    expect(chromeFake.storage.local.data.tokens).toBeDefined();
   });
 });

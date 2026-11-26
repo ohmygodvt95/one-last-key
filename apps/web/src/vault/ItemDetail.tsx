@@ -1,6 +1,6 @@
-import { ApiError, type LoginData, type VaultStore, registrableDomain } from '@my-password/core';
+import { ApiError, type LoginData, TotpError, type VaultStore, parseTotp, registrableDomain, totpCode, totpRemaining } from '@my-password/core';
 import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, Pencil, Plus, RotateCcw, Star, Trash2, WandSparkles, X } from 'lucide-react';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Field, IconButton, Input, PasswordInput, cx, inputClass } from '../components/ui';
 import { copySecret } from '../clipboard';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
@@ -10,7 +10,7 @@ import type { LoginItem } from './filters';
 
 type Category = { id: string; name: string };
 
-function CopyRow({ label, value, secret, mono }: { label: string; value: string; secret?: boolean; mono?: boolean }) {
+export function CopyRow({ label, value, secret, mono }: { label: string; value: string; secret?: boolean; mono?: boolean }) {
   const t = useT();
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -30,15 +30,92 @@ function CopyRow({ label, value, secret, mono }: { label: string; value: string;
         <IconButton
           label={copied ? t.copied : secret ? t.copyPassword : t.copy}
           onClick={async () => {
-            await (secret ? copySecret(value) : navigator.clipboard.writeText(value)).catch(() => {});
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            const ok = await (secret ? copySecret(value) : navigator.clipboard.writeText(value)).then(() => true, () => false);
+            setCopied(ok);
+            if (ok) setTimeout(() => setCopied(false), 1500);
           }}
         >
           <Copy size={15} className={copied ? 'text-emerald-600' : undefined} />
         </IconButton>
       </div>
     </div>
+  );
+}
+
+/** Live 2FA code with a countdown. */
+export function TotpRow({ secret }: { secret: string }) {
+  const t = useT();
+  // The code belongs to the key it was made from: a stale code is never shown for a new key.
+  const [state, setState] = useState<{ secret: string; code: string; left: number; period: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const params = useMemo(() => {
+    try {
+      return parseTotp(secret);
+    } catch {
+      return null;
+    }
+  }, [secret]);
+  useEffect(() => {
+    setCopied(false);
+    if (!params) return;
+    let live = true;
+    const tick = async () => {
+      const now = Date.now();
+      const code = await totpCode(params, now);
+      if (live) setState({ secret, code, left: totpRemaining(params, now), period: params.period });
+    };
+    void tick();
+    const id = setInterval(tick, 1000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [params, secret]);
+  if (!params) {
+    return (
+      <div className="rounded-lg px-3 py-2">
+        <div className="text-xs text-zinc-500">{t.totpCode}</div>
+        <div className="text-sm text-red-600 dark:text-red-400">{t.totpInvalid}</div>
+      </div>
+    );
+  }
+  if (!state || state.secret !== secret) return null;
+  return (
+    <div className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-zinc-500">{t.totpCode}</div>
+        <div data-testid="totp-code" className="font-mono text-lg tracking-widest tabular-nums">
+          {state.code.replace(/^(\d{3,4})(\d{3,4})$/, '$1 $2')}
+        </div>
+      </div>
+      <svg viewBox="0 0 20 20" className="size-6 -rotate-90" aria-label={`${state.left}s`}>
+        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" className="stroke-zinc-200 dark:stroke-zinc-700" />
+        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" strokeDasharray={`${(state.left / state.period) * 50.3} 50.3`} className={state.left <= 5 ? 'stroke-red-500' : 'stroke-accent-500'} />
+      </svg>
+      <IconButton
+        label={copied ? t.copied : t.copyTotp}
+        onClick={async () => {
+          await navigator.clipboard.writeText(state.code).then(() => setCopied(true), () => setCopied(false));
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        <Copy size={15} className={copied ? 'text-emerald-600' : undefined} />
+      </IconButton>
+    </div>
+  );
+}
+
+function PasswordHistory({ history }: { history: NonNullable<LoginData['history']> }) {
+  const t = useT();
+  return (
+    <details className="group rounded-lg border border-zinc-200 dark:border-zinc-800">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium select-none">{t.passwordHistory(history.length)}</summary>
+      <div className="-mt-1 px-0 pb-1">
+        {history.map((h, i) => (
+          <CopyRow key={i} label={`${t.changedAt}: ${t.dateTime(h.changedAt)}`} value={h.password} secret />
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -73,6 +150,7 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
       <div className="-mx-3 space-y-0.5">
         <CopyRow label={t.username} value={d.username} />
         <CopyRow label={t.password} value={d.password} secret />
+        {d.totp && <TotpRow key={item.id} secret={d.totp} />}
         {d.urls.map((u, i) => (
           <div key={i} className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
             <div className="min-w-0 flex-1">
@@ -95,9 +173,10 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
           </div>
         )}
       </div>
+      {!!d.history?.length && <PasswordHistory history={d.history} />}
       {d.passwordUpdatedAt && (
         <p className="text-xs text-zinc-500">
-          {t.passwordUpdated}: {new Date(d.passwordUpdatedAt).toLocaleString()}
+          {t.passwordUpdated}: {t.dateTime(d.passwordUpdatedAt)}
         </p>
       )}
       <div className="flex flex-wrap gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
@@ -141,9 +220,19 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
     const urls = d.urls.map((u) => ({ ...u, url: u.url.trim() })).filter((u) => u.url);
     let name = d.name.trim();
     if (!name) name = (urls[0] && registrableDomain(urls[0].url)) || '';
-    const passwordUpdatedAt = d.password !== initial.password ? new Date().toISOString() : d.passwordUpdatedAt;
+    const totp = (d.totp ?? '').trim();
+    if (totp) {
+      try {
+        parseTotp(totp);
+      } catch (err) {
+        setError(err instanceof TotpError ? t.totpInvalid : String(err));
+        setBusy(false);
+        return;
+      }
+    }
     try {
-      await onSave({ ...d, name, urls, passwordUpdatedAt });
+      // passwordUpdatedAt and history are maintained by withPasswordChange on save.
+      await onSave({ ...d, name, urls, totp: totp || undefined });
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'item_too_large' ? t.itemTooLarge : `${t.saveFailed}: ${err instanceof Error ? err.message : String(err)}`);
       setBusy(false);
@@ -206,6 +295,9 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
           setPwKey((k) => k + 1);
         }}
       />
+      <Field label={t.totp} hint={t.totpHint}>
+        {(id) => <Input id={id} autoComplete="off" spellCheck={false} className="font-mono" value={d.totp ?? ''} onChange={(e) => set('totp', e.target.value)} />}
+      </Field>
       <Field label={t.category}>
         {(id) => (
           <select id={id} className={inputClass} value={d.categoryId ?? ''} onChange={(e) => set('categoryId', e.target.value || null)}>

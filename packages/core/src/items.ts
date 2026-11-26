@@ -14,9 +14,15 @@ export type LoginData = {
   categoryId: string | null;
   favorite: boolean;
   passwordUpdatedAt: string | null;
+  /** 2FA secret: base32 or otpauth://totp/ URI. */
+  totp?: string;
+  /** Previous passwords, newest first (max PASSWORD_HISTORY_MAX). */
+  history?: { password: string; changedAt: string }[];
 };
 
 export type CategoryData = { kind: 'category'; name: string };
+
+export type NoteData = { kind: 'note'; name: string; notes: string; categoryId: string | null; favorite: boolean };
 
 export const PROFILE_FIELDS = ['fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'state', 'postalCode', 'country'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
@@ -28,12 +34,13 @@ export type SettingsData = { kind: 'settings'; neverSave: string[]; generator: G
 /** Item kinds this client does not understand are carried through untouched. */
 export type UnknownData = { kind: string; [k: string]: unknown };
 
-export type ItemData = LoginData | CategoryData | ProfileData | SettingsData | UnknownData;
+export type ItemData = LoginData | CategoryData | ProfileData | NoteData | SettingsData | UnknownData;
 
 export type VaultItem = { id: string; revision: number; deletedAt: string | null; data: ItemData };
 
 export const isLogin = (d: ItemData): d is LoginData => d.kind === 'login';
 export const isCategory = (d: ItemData): d is CategoryData => d.kind === 'category';
+export const isNote = (d: ItemData): d is NoteData => d.kind === 'note';
 export const isProfile = (d: ItemData): d is ProfileData => d.kind === 'profile';
 export const isSettings = (d: ItemData): d is SettingsData => d.kind === 'settings';
 
@@ -55,4 +62,8 @@ export function emptyLogin(): LoginData {
 
 export function emptyProfile(): ProfileData {
   return { kind: 'profile', name: '', categoryId: null, fullName: '', email: '', phone: '', company: '', address1: '', address2: '', city: '', state: '', postalCode: '', country: '' };
+}
+
+export function emptyNote(): NoteData {
+  return { kind: 'note', name: '', notes: '', categoryId: null, favorite: false };
 }

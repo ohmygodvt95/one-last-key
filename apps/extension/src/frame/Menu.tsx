@@ -1,4 +1,4 @@
-import { IdCard, KeyRound, Lock, RefreshCw, TriangleAlert, WandSparkles, X } from 'lucide-react';
+import { IdCard, KeyRound, Lock, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FrameList } from '../background/content';
 import { errorText, t } from '../i18n';
@@ -43,7 +43,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
     if (!armed) return;
     if (insecure && confirmId !== id) return setConfirmId(id);
     try {
-      await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : 'frame:fill', frameId, token, id });
+      await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : data?.mode === 'otp' ? 'frame:fillOtp' : 'frame:fill', frameId, token, id });
     } catch (e) {
       setError(errorText(e));
     }
@@ -94,7 +94,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
       )}
       {data?.status === 'unlocked' && (
         <ul className="max-h-72 overflow-y-auto py-1">
-          {data.items.length === 0 && <li className="px-3 py-2 text-zinc-500">{data.mode === 'profile' ? t.noProfiles : t.noMatches}</li>}
+          {data.items.length === 0 && <li className="px-3 py-2 text-zinc-500">{data.mode === 'profile' ? t.noProfiles : data.mode === 'otp' ? t.noTotp : t.noMatches}</li>}
           {data.items.map((i) => (
             <li key={i.id}>
               <button
@@ -102,7 +102,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left disabled:cursor-default hover:bg-zinc-50 focus:bg-zinc-50 focus:outline-none dark:hover:bg-zinc-800 dark:focus:bg-zinc-800"
                 onClick={() => void fill(i.id, i.insecure)}
               >
-                {data.mode === 'profile' ? <IdCard size={15} className="shrink-0 text-emerald-600" /> : <KeyRound size={15} className="shrink-0 text-accent-600" />}
+                {data.mode === 'otp' ? <Timer size={15} className="shrink-0 text-accent-600" /> : data.mode === 'profile' ? <IdCard size={15} className="shrink-0 text-emerald-600" /> : <KeyRound size={15} className="shrink-0 text-accent-600" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{i.name}</span>
                   <span className="block truncate text-xs text-zinc-500">{i.username || '—'}</span>

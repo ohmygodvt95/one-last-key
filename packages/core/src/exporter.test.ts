@@ -68,6 +68,13 @@ describe('exporter', () => {
     expect(parseExportJson('\uFEFF\n' + JSON.stringify(enc))).toEqual(enc);
   });
 
+  it('rejects encrypted files with unreasonable or malformed KDF parameters', async () => {
+    const enc = await encryptExport(buildPlainExport(items, NOW), 'export password 1', FAST);
+    for (const kdf of [{ ...enc.kdf, iterations: 1e9 }, { ...enc.kdf, memoryKiB: 64 * 1024 * 1024 }, { ...enc.kdf, parallelism: 'x' }, { ...enc.kdf, memoryKiB: undefined }]) {
+      expect(() => parseExportJson(JSON.stringify({ ...enc, kdf })), JSON.stringify(kdf)).toThrow(expect.objectContaining({ code: 'unknown_format' }));
+    }
+  });
+
   it('rejects garbage json', () => {
     expect(() => parseExportJson('{not json')).toThrow(expect.objectContaining({ code: 'invalid_json' }));
     expect(() => parseExportJson('{"hello":1}')).toThrow(expect.objectContaining({ code: 'unknown_format' }));
@@ -98,6 +105,17 @@ describe('exporter', () => {
     // Older exports without profiles still parse.
     const { profiles: _p, ...old } = e;
     expect(plainExportToImport(old as never).profiles).toEqual([]);
+  });
+
+  it('notes, 2FA keys and password history survive export and import', () => {
+    const rich: VaultItem[] = [
+      login('totp', { totp: 'GEZDGNBVGY3TQOJQ', history: [{ password: 'old-pw', changedAt: '2026-01-01T00:00:00Z' }] }),
+      { id: 'note', revision: 1, deletedAt: null, data: { kind: 'note', name: 'Wifi', notes: 'pass: 123', categoryId: 'c1', favorite: true } },
+      items[0]!,
+    ];
+    const back = plainExportToImport(JSON.parse(JSON.stringify(buildPlainExport(rich, NOW))));
+    expect(back.logins[0]).toMatchObject({ totp: 'GEZDGNBVGY3TQOJQ', history: [{ password: 'old-pw', changedAt: '2026-01-01T00:00:00Z' }] });
+    expect(back.notes).toEqual([{ name: 'Wifi', notes: 'pass: 123', favorite: true, categoryName: 'Ngân hàng' }]);
   });
 
   it('own exports keep every url and its match type', () => {

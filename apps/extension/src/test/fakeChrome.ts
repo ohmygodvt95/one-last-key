@@ -24,9 +24,9 @@ export function installFakeChrome() {
     storage: { local: area(), session: area() },
     runtime: { id: 'test', getURL: (p: string) => `chrome-extension://test/${p}` },
     tabs: {
-      sent: [] as { tabId: number; msg: unknown; frameId?: number }[],
-      async sendMessage(tabId: number, msg: unknown, opts?: { frameId?: number }) {
-        fake.tabs.sent.push({ tabId, msg, frameId: opts?.frameId });
+      sent: [] as { tabId: number; msg: unknown; frameId?: number; documentId?: string }[],
+      async sendMessage(tabId: number, msg: unknown, opts?: { frameId?: number; documentId?: string }) {
+        fake.tabs.sent.push({ tabId, msg, frameId: opts?.frameId, ...(opts?.documentId ? { documentId: opts.documentId } : {}) });
         return { filledPassword: true };
       },
       onRemoved: { addListener() {} },

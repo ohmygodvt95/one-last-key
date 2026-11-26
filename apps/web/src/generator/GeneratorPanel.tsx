@@ -132,11 +132,15 @@ export function GeneratorPanel({ value, onChange, onUse, onCopy, footer }: {
             </IconButton>
             <IconButton
               label={copied ? t.copied : t.copy}
-              onClick={async () => {
-                await copySecret(password).catch(() => {});
-                setCopied(true);
-                onCopy?.();
-              }}
+              onClick={() =>
+                void copySecret(password).then(
+                  () => {
+                    setCopied(true);
+                    onCopy?.();
+                  },
+                  () => setCopied(false),
+                )
+              }
             >
               {copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
             </IconButton>

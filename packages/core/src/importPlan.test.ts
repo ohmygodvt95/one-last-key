@@ -45,6 +45,12 @@ describe('planImport', () => {
     expect(planImport(existing, parsed([noUrl('Epic')])).duplicates).toBe(1);
   });
 
+  it('URL paths keep their case when comparing duplicates', () => {
+    const existing = [existingLogin('e1', 'HTTPS://Example.COM/A', 'me', 'pw')];
+    expect(planImport(existing, parsed([imp('x', { url: 'https://example.com/A', password: 'pw' })])).duplicates).toBe(1);
+    expect(planImport(existing, parsed([imp('y', { url: 'https://example.com/a', password: 'pw' })])).duplicates).toBe(0);
+  });
+
   it('plan creates only missing categories case-insensitively', () => {
     const existing: VaultItem[] = [{ id: 'c1', revision: 1, deletedAt: null, data: { kind: 'category', name: 'Ngân Hàng' } }];
     const plan = planImport(existing, parsed([imp('A', { categoryName: 'ngân hàng' }), imp('B', { categoryName: 'Mua sắm' })]));
@@ -73,7 +79,7 @@ describe('runImport', () => {
       imp('Multi', { urls: [{ url: 'https://a.com', match: 'domain' }, { url: 'https://b.com', match: 'host' }], url: 'https://a.com' }),
     ]));
     const res = await runImport(store, plan);
-    expect(res).toEqual({ imported: 3, failed: [] });
+    expect(res).toEqual({ imported: 3, updated: 0, failed: [] });
     const cats = new Map(store.items().filter((i) => i.data.kind === 'category').map((i) => [(i.data as CategoryData).name, i.id]));
     expect([...cats.keys()].sort()).toEqual(['Mua sắm', 'Ngân hàng']);
     const logins = store.items().filter((i) => isLogin(i.data)).map((i) => i.data as LoginData);
@@ -90,7 +96,7 @@ describe('runImport', () => {
     const again = planImport(store.items(), file);
     expect(again).toMatchObject({ duplicates: 2, newCategories: [] });
     expect(again.logins).toHaveLength(0);
-    expect(await runImport(store, again)).toEqual({ imported: 0, failed: [] });
+    expect(await runImport(store, again)).toEqual({ imported: 0, updated: 0, failed: [] });
     expect(store.items()).toHaveLength(3);
   });
 
@@ -123,6 +129,32 @@ describe('runImport', () => {
     await runImport(store, plan);
     expect(store.items().filter((i) => i.data.kind === 'profile').map((i) => (i.data as { fullName: string }).fullName)).toEqual(['An']);
     expect(planImport(store.items(), file).profiles).toHaveLength(0);
+  });
+
+  it('imports notes and 2FA keys, skipping identical notes', async () => {
+    const store = newStore();
+    const file: ParsedImport = { ...parsed([imp('Site', { totp: 'GEZDGNBVGY3TQOJQ' })]), notes: [{ name: 'Wifi', notes: 'x', favorite: false, categoryName: null }, { name: 'Wifi', notes: 'x', favorite: false, categoryName: null }] };
+    const plan = planImport(store.items(), file);
+    expect(plan.notes).toHaveLength(1);
+    await runImport(store, plan);
+    expect(store.items().filter((i) => i.data.kind === 'note')).toHaveLength(1);
+    expect((store.items().find((i) => i.data.kind === 'login')!.data as LoginData).totp).toBe('GEZDGNBVGY3TQOJQ');
+    expect(planImport(store.items(), file).notes).toHaveLength(0);
+  });
+
+  it('re-import adds a 2FA key to an existing duplicate that lacks one', async () => {
+    const store = newStore();
+    await runImport(store, planImport(store.items(), parsed([imp('Site'), imp('Other', { totp: 'AAAAAAAA' })])));
+    const file = parsed([imp('Site', { totp: 'GEZDGNBVGY3TQOJQ' }), imp('Other', { totp: 'BBBBBBBB' })]);
+    const plan = planImport(store.items(), file);
+    expect(plan.logins).toHaveLength(0);
+    expect(plan.duplicates).toBe(2);
+    expect(plan.totpAdds.map((a) => a.name)).toEqual(['Site']); // an existing key is never overwritten
+    expect(await runImport(store, plan)).toEqual({ imported: 0, updated: 1, failed: [] });
+    const byName = new Map(store.items().filter((i) => isLogin(i.data)).map((i) => [(i.data as LoginData).name, i.data as LoginData]));
+    expect(byName.get('Site')!.totp).toBe('GEZDGNBVGY3TQOJQ');
+    expect(byName.get('Other')!.totp).toBe('AAAAAAAA');
+    expect(planImport(store.items(), file).totpAdds).toEqual([]);
   });
 
   it('progress reports every item', async () => {

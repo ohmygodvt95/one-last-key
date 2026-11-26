@@ -12,6 +12,7 @@ import {
   prepareImport,
   plainExportToImport,
   runImport,
+  importTotal,
 } from '@my-password/core';
 import { FileUp } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
@@ -23,7 +24,7 @@ type Step =
   | { kind: 'password'; file: string; enc: EncryptedExport }
   | { kind: 'preview'; file: string; parsed: ParsedImport; plan: ImportPlan }
   | { kind: 'running'; done: number; total: number }
-  | { kind: 'done'; imported: number; failed: { name: string; error: string }[] };
+  | { kind: 'done'; imported: number; updated: number; failed: { name: string; error: string }[] };
 
 export function ImportSection({ store }: { store: VaultStore }) {
   const t = useT();
@@ -73,7 +74,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
   async function run() {
     if (step.kind !== 'preview') return;
     const parsed = step.parsed;
-    setStep({ kind: 'running', done: 0, total: step.plan.newCategories.length + step.plan.logins.length + step.plan.profiles.length });
+    setStep({ kind: 'running', done: 0, total: importTotal(step.plan) });
     try {
       // Re-plan right before writing: something may have synced since the preview.
       const plan = await prepareImport(store, parsed);
@@ -142,10 +143,16 @@ export function ImportSection({ store }: { store: VaultStore }) {
             )}
             <dt className="text-zinc-600 dark:text-zinc-400">{t.duplicatesSkipped}</dt>
             <dd data-testid="count-duplicates" className="text-right tabular-nums">{step.plan.duplicates}</dd>
-            {step.parsed.skipped.some((s) => s.reason === 'secure_note') && (
+            {step.plan.totpAdds.length > 0 && (
+              <>
+                <dt className="text-zinc-600 dark:text-zinc-400">{t.totpToAdd}</dt>
+                <dd data-testid="count-totp-adds" className="text-right tabular-nums">{step.plan.totpAdds.length}</dd>
+              </>
+            )}
+            {step.plan.notes.length > 0 && (
               <>
                 <dt className="text-zinc-600 dark:text-zinc-400">{t.secureNotesSkipped}</dt>
-                <dd data-testid="count-notes" className="text-right tabular-nums">{step.parsed.skipped.filter((s) => s.reason === 'secure_note').length}</dd>
+                <dd data-testid="count-notes" className="text-right tabular-nums">{step.plan.notes.length}</dd>
               </>
             )}
             {step.parsed.skipped.some((s) => s.reason === 'empty') && (
@@ -162,14 +169,14 @@ export function ImportSection({ store }: { store: VaultStore }) {
             )}
           </dl>
           <div className="flex gap-2">
-            <Button onClick={() => void run()} disabled={step.plan.logins.length === 0 && step.plan.newCategories.length === 0 && step.plan.profiles.length === 0}>
+            <Button onClick={() => void run()} disabled={importTotal(step.plan) === 0}>
               {t.importButton}
             </Button>
             <Button variant="ghost" onClick={reset}>
               {t.cancel}
             </Button>
           </div>
-          {step.plan.logins.length === 0 && step.plan.newCategories.length === 0 && step.plan.profiles.length === 0 && <p className="text-sm text-zinc-500">{t.nothingToImport}</p>}
+          {importTotal(step.plan) === 0 && <p className="text-sm text-zinc-500">{t.nothingToImport}</p>}
         </div>
       )}
 
@@ -188,6 +195,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
         <Alert tone={step.failed.length ? 'warning' : 'info'}>
           <div data-testid="import-result">
             {t.importDone}: {t.imported} {step.imported}
+            {step.updated > 0 && <>, {t.totpAdded(step.updated)}</>}
             {step.failed.length > 0 && (
               <div className="mt-1">
                 {t.importFailed}:

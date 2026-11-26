@@ -90,6 +90,7 @@ export class VaultStore {
   async save(id: string | null, data: ItemData, baseRevision?: number): Promise<VaultItem> {
     const itemId = id ?? crypto.randomUUID();
     const base = id ? (baseRevision ?? this.entries.get(id)?.revision ?? 0) : 0;
+    const before = id ? this.entries.get(id)?.data : undefined;
     try {
       const saved = await this.put(itemId, data, base);
       this.emit();
@@ -98,9 +99,15 @@ export class VaultStore {
       if (!(e instanceof ApiError) || e.code !== 'conflict') throw e;
       const server = (e.body as { item?: RemoteItem }).item;
       if (server) await this.apply(server);
-      // Settings are a single record: the latest write wins instead of forking a copy.
+      // Settings are a single record: re-apply only the fields this edit changed on top of
+      // the newer server copy (other devices' changes to other settings survive).
       if (data.kind === 'settings' && server && !server.purged) {
-        const saved = await this.put(itemId, data, server.revision);
+        const current = (this.entries.get(itemId)?.data ?? {}) as Record<string, unknown>;
+        const mine = data as Record<string, unknown>;
+        const prev = (before ?? {}) as Record<string, unknown>;
+        const changed = Object.keys(mine).filter((k) => JSON.stringify(mine[k]) !== JSON.stringify(prev[k]));
+        const merged = { ...current, ...Object.fromEntries(changed.map((k) => [k, mine[k]])) } as ItemData;
+        const saved = await this.put(itemId, merged, server.revision);
         this.emit();
         return saved;
       }

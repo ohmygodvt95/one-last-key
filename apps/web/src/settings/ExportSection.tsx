@@ -96,6 +96,7 @@ export function ExportSection({ store }: { store: VaultStore }) {
             </Checkbox>
           </div>
         )}
+        {store.errors.length > 0 && <Alert tone="warning">{t.exportSkipsCorrupt(store.errors.length)}</Alert>}
         <Button type="submit" disabled={busy || (mode === 'plain' && !ack)}>
           <Download size={16} /> {busy ? t.exporting : t.exportButton}
         </Button>
