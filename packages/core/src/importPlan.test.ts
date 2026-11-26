@@ -79,7 +79,7 @@ describe('runImport', () => {
       imp('Multi', { urls: [{ url: 'https://a.com', match: 'domain' }, { url: 'https://b.com', match: 'host' }], url: 'https://a.com' }),
     ]));
     const res = await runImport(store, plan);
-    expect(res).toEqual({ imported: 3, failed: [] });
+    expect(res).toEqual({ imported: 3, updated: 0, failed: [] });
     const cats = new Map(store.items().filter((i) => i.data.kind === 'category').map((i) => [(i.data as CategoryData).name, i.id]));
     expect([...cats.keys()].sort()).toEqual(['Mua sắm', 'Ngân hàng']);
     const logins = store.items().filter((i) => isLogin(i.data)).map((i) => i.data as LoginData);
@@ -96,7 +96,7 @@ describe('runImport', () => {
     const again = planImport(store.items(), file);
     expect(again).toMatchObject({ duplicates: 2, newCategories: [] });
     expect(again.logins).toHaveLength(0);
-    expect(await runImport(store, again)).toEqual({ imported: 0, failed: [] });
+    expect(await runImport(store, again)).toEqual({ imported: 0, updated: 0, failed: [] });
     expect(store.items()).toHaveLength(3);
   });
 
@@ -140,6 +140,21 @@ describe('runImport', () => {
     expect(store.items().filter((i) => i.data.kind === 'note')).toHaveLength(1);
     expect((store.items().find((i) => i.data.kind === 'login')!.data as LoginData).totp).toBe('GEZDGNBVGY3TQOJQ');
     expect(planImport(store.items(), file).notes).toHaveLength(0);
+  });
+
+  it('re-import adds a 2FA key to an existing duplicate that lacks one', async () => {
+    const store = newStore();
+    await runImport(store, planImport(store.items(), parsed([imp('Site'), imp('Other', { totp: 'AAAAAAAA' })])));
+    const file = parsed([imp('Site', { totp: 'GEZDGNBVGY3TQOJQ' }), imp('Other', { totp: 'BBBBBBBB' })]);
+    const plan = planImport(store.items(), file);
+    expect(plan.logins).toHaveLength(0);
+    expect(plan.duplicates).toBe(2);
+    expect(plan.totpAdds.map((a) => a.name)).toEqual(['Site']); // an existing key is never overwritten
+    expect(await runImport(store, plan)).toEqual({ imported: 0, updated: 1, failed: [] });
+    const byName = new Map(store.items().filter((i) => isLogin(i.data)).map((i) => [(i.data as LoginData).name, i.data as LoginData]));
+    expect(byName.get('Site')!.totp).toBe('GEZDGNBVGY3TQOJQ');
+    expect(byName.get('Other')!.totp).toBe('AAAAAAAA');
+    expect(planImport(store.items(), file).totpAdds).toEqual([]);
   });
 
   it('progress reports every item', async () => {

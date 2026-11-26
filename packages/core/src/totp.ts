@@ -41,7 +41,12 @@ export function parseTotp(input: string): TotpParams {
   if (digits !== 6 && digits !== 8) throw new TotpError('unsupported digits');
   const period = Number(u.searchParams.get('period') ?? 30);
   if (!Number.isInteger(period) || period < 1 || period > 300) throw new TotpError('invalid period');
-  const label = decodeURIComponent(u.pathname.replace(/^\/+/, ''));
+  let label: string;
+  try {
+    label = decodeURIComponent(u.pathname.replace(/^\/+/, ''));
+  } catch {
+    throw new TotpError('invalid label');
+  }
   const [labelIssuer, account] = label.includes(':') ? [label.split(':')[0], label.slice(label.indexOf(':') + 1)] : [undefined, label];
   return { secret: decodeSecret(secret), algorithm, digits, period, issuer: u.searchParams.get('issuer') ?? labelIssuer, account: account || undefined };
 }

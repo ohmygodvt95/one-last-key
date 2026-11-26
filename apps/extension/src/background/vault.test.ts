@@ -58,6 +58,18 @@ describe('background vault', () => {
     await expect((await v2.getStore()).save(null, login('New'))).rejects.toMatchObject({ code: 'network' });
   });
 
+  it('fillTab checks the tab\'s current URL, not the cached one', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const it = await (await v.getStore()).save(null, login('Ex'));
+    (chromeFake.tabs as unknown as { get: (id: number) => Promise<{ url: string }> }).get = async () => ({ url: 'https://evil.test/login' });
+    await expect(v.fillTab(it.id, { id: 7, url: 'https://example.com/login' })).rejects.toMatchObject({ code: 'not_for_this_page' });
+    expect(chromeFake.tabs.sent).toEqual([]);
+    (chromeFake.tabs as unknown as { get: (id: number) => Promise<{ url: string }> }).get = async () => ({ url: 'https://example.com/login' });
+    await v.fillTab(it.id, { id: 7, url: 'https://example.com/login' });
+    expect(chromeFake.tabs.sent).toHaveLength(1);
+  });
+
   it('wrong password is reported and leaves the vault locked', async () => {
     const v = await freshModule();
     await expect(v.unlock('nope')).rejects.toMatchObject({ code: 'wrong_password' });

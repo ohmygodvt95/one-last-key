@@ -9,6 +9,20 @@ export MP_OFFLINE=1 MP_SKIP_PULL=1 MP_YES=1
 export MP_IMAGE_PREFIX=${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}
 cp "$REPO/deploy/compose.yaml" "$REPO/deploy/mp" "$MP_HOME/"
 MP="$MP_HOME/mp"
+# Fake crontab (the test machine has none): stores the table in a file.
+STUB=$(mktemp -d)
+cat > "$STUB/crontab" <<'CRON'
+#!/bin/sh
+f="$CRON_FILE"
+if [ "$1" = "-l" ]; then [ -s "$f" ] && cat "$f" && exit 0; echo "no crontab for root" >&2; exit 1; fi
+if [ "$1" = "-" ]; then cat > "$f"; exit 0; fi
+exit 2
+CRON
+chmod +x "$STUB/crontab"
+export CRON_FILE="$STUB/table"
+dc() { docker compose -p my-password -f "$MP_HOME/compose.yaml" --env-file "$MP_HOME/.env" "$@"; }
+wait_mysql() { for _ in $(seq 1 60); do dc exec -T mysql sh -c 'mysqladmin ping -h127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
+running_api_image() { docker inspect -f '{{.Image}}' "$(dc ps -q api)"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok - $*"; }
 q() { docker compose -p my-password -f "$MP_HOME/compose.yaml" --env-file "$MP_HOME/.env" exec -T mysql sh -c "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" mysql -uroot -N -e \"$1\""; }
@@ -53,7 +67,43 @@ q "DELETE FROM vault.users WHERE id='marker';"
 q "DELETE FROM vault.users WHERE id='marker';"
 ok "backup and restore"
 
-for s in api web keycloak; do docker tag "$MP_IMAGE_PREFIX-$s:local" "$MP_IMAGE_PREFIX-$s:local2"; done
+# Backups are private and a failed backup is an error (and blocks updates).
+[ "$(stat -c %a "$MP_HOME/backups")" = 700 ] || fail "backups dir must be 700"
+[ "$(stat -c %a "$(ls -t "$MP_HOME"/backups/*.sql.gz | head -1)")" = 600 ] || fail "backup files must be 600"
+dc stop mysql >/dev/null 2>&1
+if "$MP" backup > /dev/null 2>&1; then fail "backup must fail while mysql is down"; fi
+if "$MP" update --version local > /dev/null 2>&1; then fail "update must stop when the backup fails"; fi
+dc start mysql >/dev/null 2>&1; wait_mysql || fail "mysql back"
+ok "failed backups are errors and stop updates; backups are private"
+
+# Restore is exact and refuses a corrupt file before stopping anything.
+"$MP" backup > /dev/null
+q "CREATE TABLE vault.after_backup (x int);"
+"$MP" restore "$(ls -t "$MP_HOME"/backups/*.sql.gz | head -1)" --yes > /dev/null 2>&1 || fail "restore"
+[ -z "$(q "SHOW TABLES IN vault LIKE 'after_backup';")" ] || fail "restore must drop tables created after the backup"
+echo "not gzip" > "$MP_HOME/backups/broken.sql.gz"
+if "$MP" restore "$MP_HOME/backups/broken.sql.gz" --yes > /dev/null 2>&1; then fail "corrupt restore must fail"; fi
+[ "$(docker inspect -f '{{.State.Running}}' "$(dc ps -q api)")" = true ] || fail "corrupt restore must not stop services"
+rm -f "$MP_HOME/backups/broken.sql.gz"
+ok "restore is exact; corrupt files are refused up front"
+
+# auto-update on an empty crontab, idempotent, and off.
+PATH="$STUB:$PATH" "$MP" auto-update on > /dev/null || fail "auto-update on (empty crontab)"
+PATH="$STUB:$PATH" "$MP" auto-update on > /dev/null || fail "auto-update on twice"
+[ "$(grep -c 'mp update' "$CRON_FILE")" = 1 ] || fail "exactly one cron line"
+PATH="$STUB:$PATH" "$MP" auto-update off > /dev/null || fail "auto-update off"
+[ "$(grep -c 'mp update' "$CRON_FILE" || true)" = 0 ] || fail "cron line removed"
+ok "auto-update on/off works on an empty crontab"
+
+# An unknown version leaves everything as it was.
+before_version=$("$MP" version)
+if MP_SKIP_PULL='' MP_IMAGE_PREFIX=127.0.0.1:5999/nope "$MP" update --version v9.9.9 > /dev/null 2>&1; then fail "update to a missing version must fail"; fi
+[ "$("$MP" version)" = "$before_version" ] || fail "MP_VERSION must not change when the pull fails"
+grep -q '^MP_IMAGE_PREFIX=127.0.0.1' "$MP_HOME/.env" && fail "prefix must not leak into .env"
+ok "a failed pull changes nothing"
+
+printf 'FROM %s\nLABEL build=two\n' "$MP_IMAGE_PREFIX-api:local" | docker build -q -t "$MP_IMAGE_PREFIX-api:local2" - > /dev/null
+for s in web keycloak; do docker tag "$MP_IMAGE_PREFIX-$s:local" "$MP_IMAGE_PREFIX-$s:local2"; done
 "$MP" update --version local2 > "$MP_HOME/update.log" 2>&1 || { cat "$MP_HOME/update.log"; fail "update"; }
 [ "$("$MP" version)" = local2 ] || fail "version after update"
 ls "$MP_HOME"/backups/*.sql.gz > /dev/null || fail "update made a backup"
@@ -61,6 +111,26 @@ ls "$MP_HOME"/backups/*.sql.gz > /dev/null || fail "update made a backup"
 [ "$("$MP" version)" = mp-previous ] || fail "version after rollback"
 curl -sk https://localhost/api/v1/config | grep -q oidcIssuer || fail "service after rollback"
 ok "update (with backup) and rollback"
+
+# After a rollback a plain update follows the requested channel again.
+"$MP" update > "$MP_HOME/update2.log" 2>&1 || { cat "$MP_HOME/update2.log"; fail "plain update after rollback"; }
+[ "$("$MP" version)" = local2 ] || fail "plain update after rollback should return to the channel (got $("$MP" version))"
+ok "plain update after rollback"
+
+# Updating twice (second time nothing new) keeps the real previous version as the rollback target;
+# rollback also restores the previous compose.yaml.
+printf 'FROM %s\nLABEL build=three\n' "$MP_IMAGE_PREFIX-api:local" | docker build -q -t "$MP_IMAGE_PREFIX-api:local3" - > /dev/null
+for s in web keycloak; do docker tag "$MP_IMAGE_PREFIX-$s:local" "$MP_IMAGE_PREFIX-$s:local3"; done
+old_api=$(running_api_image)
+old_compose=$(sha256sum < "$MP_HOME/compose.yaml")
+src=$(mktemp -d); cp "$REPO/deploy/compose.yaml" "$REPO/deploy/mp" "$src/"; echo "# release three" >> "$src/compose.yaml"
+MP_LOCAL_SRC=$src "$MP" update --version local3 > /dev/null 2>&1 || fail "update to local3"
+grep -q 'release three' "$MP_HOME/compose.yaml" || fail "update installs the new compose.yaml"
+MP_LOCAL_SRC=$src "$MP" update > /dev/null 2>&1 || fail "second update (nothing new)"
+"$MP" rollback > /dev/null 2>&1 || fail "rollback after two updates"
+[ "$(running_api_image)" = "$old_api" ] || fail "rollback must return to the version before local3"
+[ "$(sha256sum < "$MP_HOME/compose.yaml")" = "$old_compose" ] || fail "rollback restores compose.yaml"
+ok "rollback target survives a no-op update; compose.yaml rolls back too"
 
 # A broken new version rolls back by itself.
 docker build -q -t "$MP_IMAGE_PREFIX-api:broken" - > /dev/null <<'DOCKERFILE'

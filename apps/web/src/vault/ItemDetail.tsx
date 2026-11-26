@@ -1,6 +1,6 @@
 import { ApiError, type LoginData, TotpError, type VaultStore, parseTotp, registrableDomain, totpCode, totpRemaining } from '@my-password/core';
 import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, Pencil, Plus, RotateCcw, Star, Trash2, WandSparkles, X } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Field, IconButton, Input, PasswordInput, cx, inputClass } from '../components/ui';
 import { copySecret } from '../clipboard';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
@@ -10,7 +10,7 @@ import type { LoginItem } from './filters';
 
 type Category = { id: string; name: string };
 
-function CopyRow({ label, value, secret, mono }: { label: string; value: string; secret?: boolean; mono?: boolean }) {
+export function CopyRow({ label, value, secret, mono }: { label: string; value: string; secret?: boolean; mono?: boolean }) {
   const t = useT();
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -30,9 +30,9 @@ function CopyRow({ label, value, secret, mono }: { label: string; value: string;
         <IconButton
           label={copied ? t.copied : secret ? t.copyPassword : t.copy}
           onClick={async () => {
-            await (secret ? copySecret(value) : navigator.clipboard.writeText(value)).catch(() => {});
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            const ok = await (secret ? copySecret(value) : navigator.clipboard.writeText(value)).then(() => true, () => false);
+            setCopied(ok);
+            if (ok) setTimeout(() => setCopied(false), 1500);
           }}
         >
           <Copy size={15} className={copied ? 'text-emerald-600' : undefined} />
@@ -43,22 +43,26 @@ function CopyRow({ label, value, secret, mono }: { label: string; value: string;
 }
 
 /** Live 2FA code with a countdown. */
-function TotpRow({ secret }: { secret: string }) {
+export function TotpRow({ secret }: { secret: string }) {
   const t = useT();
-  const [state, setState] = useState<{ code: string; left: number; period: number } | null>(null);
+  // The code belongs to the key it was made from: a stale code is never shown for a new key.
+  const [state, setState] = useState<{ secret: string; code: string; left: number; period: number } | null>(null);
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    let live = true;
-    let params: ReturnType<typeof parseTotp>;
+  const params = useMemo(() => {
     try {
-      params = parseTotp(secret);
+      return parseTotp(secret);
     } catch {
-      return;
+      return null;
     }
+  }, [secret]);
+  useEffect(() => {
+    setCopied(false);
+    if (!params) return;
+    let live = true;
     const tick = async () => {
       const now = Date.now();
       const code = await totpCode(params, now);
-      if (live) setState({ code, left: totpRemaining(params, now), period: params.period });
+      if (live) setState({ secret, code, left: totpRemaining(params, now), period: params.period });
     };
     void tick();
     const id = setInterval(tick, 1000);
@@ -66,8 +70,16 @@ function TotpRow({ secret }: { secret: string }) {
       live = false;
       clearInterval(id);
     };
-  }, [secret]);
-  if (!state) return null;
+  }, [params, secret]);
+  if (!params) {
+    return (
+      <div className="rounded-lg px-3 py-2">
+        <div className="text-xs text-zinc-500">{t.totpCode}</div>
+        <div className="text-sm text-red-600 dark:text-red-400">{t.totpInvalid}</div>
+      </div>
+    );
+  }
+  if (!state || state.secret !== secret) return null;
   return (
     <div className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
       <div className="min-w-0 flex-1">
@@ -138,7 +150,7 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
       <div className="-mx-3 space-y-0.5">
         <CopyRow label={t.username} value={d.username} />
         <CopyRow label={t.password} value={d.password} secret />
-        {d.totp && <TotpRow secret={d.totp} />}
+        {d.totp && <TotpRow key={item.id} secret={d.totp} />}
         {d.urls.map((u, i) => (
           <div key={i} className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
             <div className="min-w-0 flex-1">

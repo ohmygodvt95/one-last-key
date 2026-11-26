@@ -36,7 +36,7 @@ describe('totp', () => {
   });
 
   it('rejects invalid input', () => {
-    for (const bad of ['', 'not base32!!', 'otpauth://hotp/x?secret=GEZDGNBV', 'otpauth://totp/x?issuer=a', 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ&digits=7', 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ&algorithm=MD5', 'AAAA'])
+    for (const bad of ['', 'not base32!!', 'otpauth://hotp/x?secret=GEZDGNBV', 'otpauth://totp/x?issuer=a', 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ&digits=7', 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ&algorithm=MD5', 'otpauth://totp/bad%E0label?secret=GEZDGNBVGY3TQOJQ', 'AAAA'])
       expect(() => parseTotp(bad), bad).toThrow(TotpError);
   });
 

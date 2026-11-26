@@ -167,7 +167,7 @@ async function copy(text: string) {
   }, 30_000);
 }
 
-function ItemRow({ item, onCopied, onEdit, onFill }: { item: ItemSummary; onCopied: (what: string) => void; onEdit: (id: string) => void; onFill?: (id: string) => void }) {
+function ItemRow({ item, onCopied, onEdit, onFill, onError }: { item: ItemSummary; onCopied: (what: string) => void; onEdit: (id: string) => void; onFill?: (id: string) => void; onError: (e: unknown) => void }) {
   const letter = (item.name || '?').charAt(0).toUpperCase();
   return (
     <li className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60" data-testid="popup-item">
@@ -205,9 +205,13 @@ function ItemRow({ item, onCopied, onEdit, onFill }: { item: ItemSummary; onCopi
         <IconButton
           label={`${t.copyTotp}: ${item.name}`}
           onClick={async () => {
-            const { code } = await rpc<{ code: string }>({ type: 'totp', id: item.id });
-            await copy(code);
-            onCopied(t.copyTotp);
+            try {
+              const { code } = await rpc<{ code: string }>({ type: 'totp', id: item.id });
+              await copy(code);
+              onCopied(t.copyTotp);
+            } catch (e) {
+              onError(e); // e.g. a stored 2FA key that is not valid
+            }
           }}
         >
           <Timer size={15} />
@@ -300,7 +304,7 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
     <section className="space-y-1">
       <h2 className="px-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{title}</h2>
       {items.length ? (
-        <ul>{items.map((i) => <ItemRow key={i.id} item={i} onCopied={onCopied} onEdit={(id) => void openEdit(id)} onFill={canFill ? (id) => void fill(id) : undefined} />)}</ul>
+        <ul>{items.map((i) => <ItemRow key={i.id} item={i} onCopied={onCopied} onEdit={(id) => void openEdit(id)} onFill={canFill ? (id) => void fill(id) : undefined} onError={(e) => setError(errorText(e))} />)}</ul>
       ) : (
         <p className="px-2 py-1 text-sm text-zinc-500">{empty}</p>
       )}

@@ -146,7 +146,7 @@ function Vault() {
     let saved;
     const prev = id ? store.get(id)?.data : undefined;
     // Keep the replaced password in the item's history.
-    const data = prev && isLogin(prev) ? withPasswordChange(prev, d) : d;
+    const data = withPasswordChange(prev && isLogin(prev) ? prev : undefined, d);
     try {
       saved = await store.save(id, data, baseRevision);
     } catch (e) {

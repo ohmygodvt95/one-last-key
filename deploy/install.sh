@@ -14,7 +14,8 @@ if ! command -v docker >/dev/null; then
 fi
 mkdir -p "$MP_HOME"
 for f in compose.yaml mp; do
-  curl -fsSL "https://raw.githubusercontent.com/$MP_REPO/$REF/deploy/$f" -o "$MP_HOME/$f"
+  curl -fsSL "https://raw.githubusercontent.com/$MP_REPO/$REF/deploy/$f" -o "$MP_HOME/$f.tmp"
+  mv "$MP_HOME/$f.tmp" "$MP_HOME/$f" # atomic: a running mp keeps reading its old copy
 done
 chmod +x "$MP_HOME/mp"
 ln -sf "$MP_HOME/mp" /usr/local/bin/mp

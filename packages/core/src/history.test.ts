@@ -19,6 +19,13 @@ describe('withPasswordChange', () => {
     expect(fresh.history ?? []).toEqual([]);
   });
 
+  it('a new item with a password records when it was set', () => {
+    const created = withPasswordChange(undefined, { ...emptyLogin(), password: 'first' }, NOW);
+    expect(created.passwordUpdatedAt).toBe(NOW.toISOString());
+    expect(created.history ?? []).toEqual([]);
+    expect(withPasswordChange(undefined, emptyLogin(), NOW).passwordUpdatedAt).toBeNull();
+  });
+
   it(`keeps at most ${PASSWORD_HISTORY_MAX}, newest first`, () => {
     let d = { ...emptyLogin(), password: 'p0' };
     for (let i = 1; i <= 15; i++) d = withPasswordChange(d, { ...d, password: `p${i}` }, NOW);

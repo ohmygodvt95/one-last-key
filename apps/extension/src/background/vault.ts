@@ -275,7 +275,10 @@ export async function fillTab(id: string, tab: { id: number; url: string } | und
   if (!tab) throw new RpcError('no_page');
   const it = (await getStore()).get(id);
   if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
-  const m = matchLogin(it.data, tab.url);
+  // The cached tab may have navigated since: match the page it shows now.
+  const live = await chrome.tabs.get(tab.id).catch(() => null);
+  if (!live?.url) throw new RpcError('no_page');
+  const m = matchLogin(it.data, live.url);
   if (!m.matches) throw new RpcError('not_for_this_page');
   if (m.insecure) throw new RpcError('insecure_page'); // the in-page menu asks for confirmation instead
   await chrome.tabs.sendMessage(tab.id, { type: 'fill', username: it.data.username, password: it.data.password }, { frameId: 0 });

@@ -52,21 +52,25 @@ sudo mp update
 ```
 
 Lệnh này lần lượt:
-1. sao lưu cả hai cơ sở dữ liệu;
-2. tải image mới và khởi động lại;
-3. chờ tới khi mọi dịch vụ sẵn sàng.
+1. sao lưu cả hai cơ sở dữ liệu (sao lưu thất bại thì dừng, không đổi gì);
+2. tải image mới cùng `compose.yaml` của đúng bản phát hành đó (tải thất bại thì cũng không đổi gì);
+3. khởi động lại và chờ tới khi mọi dịch vụ sẵn sàng.
 
-Nếu bản mới không khởi động được, nó **tự quay lại bản trước**. Bạn cũng có thể chủ động quay lại:
+Nếu bản mới không khởi động được, nó **tự quay lại bản trước** (cả image lẫn `compose.yaml`). Bạn cũng có thể chủ động quay lại:
 
 ```bash
 sudo mp rollback
 ```
+
+Quay lại chỉ đổi phần mềm, không đổi dữ liệu. Nếu bản mới đã kịp đổi cấu trúc dữ liệu, hãy khôi phục bản sao lưu được tạo ngay trước lần cập nhật (`mp update` in ra đường dẫn của nó).
 
 Chọn một phiên bản cụ thể (mặc định là `latest`, tức bản phát hành mới nhất):
 
 ```bash
 sudo mp update --version v1.2.0
 ```
+
+Phiên bản đã chọn được ghi vào `.env` là `MP_CHANNEL`. Sau khi quay lại, `mp update` (và cập nhật tự động) sẽ thử lại đúng kênh đó khi có bản sửa. Cập nhật khi không có gì mới sẽ không làm mất bản để quay lại.
 
 Tự cập nhật lúc 03:17 hằng đêm:
 
@@ -85,8 +89,9 @@ sudo mp restore /opt/my-password/backups/my-password-YYYYMMDD-HHMMSS.sql.gz
 ```
 
 - Bản sao lưu nằm trong `/opt/my-password/backups/` và được giữ 30 ngày (đổi bằng biến `KEEP_DAYS`).
-- Lệnh khôi phục sẽ sao lưu dữ liệu hiện tại trước khi ghi đè.
-- Bản dump chỉ chứa bản mã và khóa đã bọc. Dù vậy, vẫn nên chép thư mục `backups/` sang một nơi khác máy chủ.
+- Mỗi bản sao lưu được kiểm tra là đầy đủ; lệnh trả lỗi nếu MySQL không chạy hoặc bản dump bị cắt.
+- Lệnh khôi phục kiểm tra file trước, sao lưu dữ liệu hiện tại, rồi thay **toàn bộ** hai cơ sở dữ liệu bằng nội dung trong file (bảng không có trong file sẽ bị xóa).
+- Kho mật khẩu trong bản sao lưu chỉ là bản mã và khóa đã bọc, nhưng phần Keycloak thì chứa bí mật của máy chủ: hash mật khẩu đăng nhập, khóa ký của realm, client secret (kể cả của Google). Thư mục `backups/` và các file trong đó chỉ root đọc được; khi chép sang nơi khác (nên làm), hãy giữ chúng riêng tư như chính `.env`.
 - Mỗi người dùng nên tự giữ một file xuất JSON mã hóa (Cài đặt → Xuất dữ liệu).
 
 ## Lệnh khác
@@ -120,7 +125,7 @@ ID của extension cố định (`nppnocpnpddidnhpgpbjkmmcnmoooohk`) và đã đ
 ## Phát hành phiên bản mới (cho người phát triển)
 
 - Mỗi lần push lên `main`, GitHub Actions dựng image tag `edge`.
-- Tạo tag `vX.Y.Z` (ví dụ `git tag v1.0.0 && git push origin v1.0.0`) sẽ dựng image `X.Y.Z` và `latest` cho amd64 và arm64, rồi đính kèm file zip extension vào GitHub Release.
+- Tạo tag `vX.Y.Z` (ví dụ `git tag v1.0.0 && git push origin v1.0.0`) sẽ dựng image `vX.Y.Z` và `latest` cho amd64 và arm64 (tag thử nghiệm như `v1.0.0-rc1` không đổi `latest`), rồi đính kèm file zip extension vào GitHub Release.
 - **Lần đầu:** GitHub tạo các package ở chế độ riêng tư. Hãy vào trang repo → *Packages* → từng package `my-password-api`, `-web`, `-keycloak` → *Package settings* → *Change visibility* → *Public*, để máy chủ tải được image mà không cần đăng nhập.
 
 Muốn tự build từ mã nguồn thay vì tải image:

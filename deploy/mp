@@ -2,6 +2,7 @@
 # mp — install, update and look after a My Password server.
 # Usage: mp <command> [options]   (mp help)
 set -euo pipefail
+umask 077 # .env, backups and logs are readable by root only
 
 MP_HOME=${MP_HOME:-/opt/my-password}
 MP_REPO=${MP_REPO:-ohmygodvt95/my-password}
@@ -46,9 +47,26 @@ ask() {
 
 fetch() { # fetch <repo path> <dest> [ref]
   local ref=${3:-main}
+  if [ -n "${MP_LOCAL_SRC:-}" ]; then cp "$MP_LOCAL_SRC/$(basename "$1")" "$2.tmp" && mv "$2.tmp" "$2"; return; fi
   [ -n "${MP_OFFLINE:-}" ] && return 0
   curl -fsSL "https://raw.githubusercontent.com/$MP_REPO/$ref/$1" -o "$2.tmp" && mv "$2.tmp" "$2"
 }
+
+# Git ref whose compose.yaml/mp match the images of a version.
+release_ref() {
+  case $1 in
+    v*) printf '%s' "$1" ;;
+    latest)
+      [ -n "${MP_OFFLINE:-}" ] && { printf main; return; }
+      curl -fsSL "https://api.github.com/repos/$MP_REPO/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 | grep . || printf main ;;
+    *) printf main ;;
+  esac
+}
+
+image_prefix() { printf '%s' "${MP_IMAGE_PREFIX:-$(env_get MP_IMAGE_PREFIX)}" | sed 's/^$/ghcr.io\/ohmygodvt95\/my-password/'; }
+
+# service:image-suffix pairs managed by mp
+SERVICES="api:api caddy:web keycloak:keycloak"
 
 wait_healthy() {
   local timeout=${1:-${MP_HEALTH_TIMEOUT:-420}} start=$SECONDS svc state bad
@@ -82,7 +100,7 @@ cmd_setup() {
     shift
   done
   need_docker
-  mkdir -p "$MP_HOME/backups"
+  mkdir -p "$MP_HOME/backups" && chmod 700 "$MP_HOME/backups"
   [ -f "$COMPOSE_FILE" ] || fetch deploy/compose.yaml "$COMPOSE_FILE"
 
   domain=${domain:-$(env_get DOMAIN)}
@@ -93,8 +111,10 @@ cmd_setup() {
 
   env_set DOMAIN "$domain"
   env_set ALLOWED_EMAILS "$emails"
+  [ -n "$emails" ] || warn "Chưa giới hạn email: bất kỳ ai đăng nhập được (kể cả bằng Google nếu bật) đều tạo được kho. Thêm bằng: mp setup --email ban@example.com"
   env_set MP_VERSION "${version:-$(env_get MP_VERSION)}"
   [ -n "$(env_get MP_VERSION)" ] || env_set MP_VERSION latest
+  [ -n "$(env_get MP_CHANNEL)" ] || env_set MP_CHANNEL "$(env_get MP_VERSION)"
   [ -n "${MP_IMAGE_PREFIX:-}" ] && env_set MP_IMAGE_PREFIX "$MP_IMAGE_PREFIX"
   # Secrets are generated once and kept on later runs.
   for k in MYSQL_ROOT_PASSWORD MYSQL_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
@@ -139,32 +159,46 @@ cmd_add_user() {
   echo "  Đây là mật khẩu đăng nhập, khác với master password của kho."
 }
 
+# Prints the backup path. Runs inside $(…) where `set -e` is off, so every step is checked.
 backup_now() {
-  local out
+  local out tmp
+  mkdir -p "$MP_HOME/backups" && chmod 700 "$MP_HOME/backups"
   out="$MP_HOME/backups/my-password-$(date +%Y%m%d-%H%M%S).sql.gz"
-  compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --databases vault keycloak' | gzip > "$out.tmp"
-  mv "$out.tmp" "$out"
+  tmp="$out.tmp"
+  if ! compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --add-drop-database --databases vault keycloak' | gzip > "$tmp"; then
+    rm -f "$tmp"; return 1
+  fi
+  # A complete mysqldump ends with "-- Dump completed".
+  if ! gzip -t "$tmp" 2>/dev/null || ! gzip -dc "$tmp" | tail -n 3 | grep -q 'Dump completed'; then
+    rm -f "$tmp"; return 1
+  fi
+  mv "$tmp" "$out" || return 1
   find "$MP_HOME/backups" -name 'my-password-*.sql.gz' -mtime +"${KEEP_DAYS:-30}" -delete
   printf '%s' "$out"
 }
 
-cmd_backup() { local f; f=$(backup_now); say "Đã sao lưu: $f"; }
+cmd_backup() { local f; f=$(backup_now) || die "Sao lưu thất bại (MySQL có đang chạy không? Xem: mp logs mysql)"; say "Đã sao lưu: $f"; }
 
 cmd_restore() {
   local file=${1:-}
   [ -f "$file" ] || die "Dùng: mp restore <file.sql.gz>"
+  gzip -t "$file" 2>/dev/null && gzip -dc "$file" | tail -n 3 | grep -q 'Dump completed' || die "File sao lưu hỏng hoặc không đầy đủ: $file"
   if [ -z "${MP_YES:-}" ] && [ "${2:-}" != "--yes" ]; then
     [ "$(ask "Ghi đè toàn bộ dữ liệu hiện tại bằng $file? Gõ 'yes'")" = yes ] || die "Đã hủy."
   fi
-  say "Sao lưu dữ liệu hiện tại trước khi khôi phục…"; backup_now >/dev/null
+  say "Sao lưu dữ liệu hiện tại trước khi khôi phục…"; backup_now >/dev/null || die "Không sao lưu được dữ liệu hiện tại; đã hủy khôi phục."
+
   compose stop api keycloak caddy >/dev/null
-  gunzip -c "$file" | compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'
+  if ! gunzip -c "$file" | compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'; then
+    compose up -d >/dev/null || true
+    die "Khôi phục thất bại giữa chừng; dữ liệu trước đó nằm trong bản sao lưu vừa tạo."
+  fi
   compose up -d >/dev/null
   wait_healthy || die "Dịch vụ chưa sẵn sàng sau khi khôi phục. Xem: mp logs"
   say "Đã khôi phục từ $file"
 }
 
-images() { compose config --images 2>/dev/null | grep -v '^mysql:'; }
+running_image() { local id; id=$(compose ps -q "$1" 2>/dev/null) && [ -n "$id" ] && docker inspect -f '{{.Image}}' "$id" 2>/dev/null; }
 
 cmd_update() {
   local version=""
@@ -173,20 +207,51 @@ cmd_update() {
     shift
   done
   need_docker
-  local old; old=$(env_get MP_VERSION)
-  [ -n "$version" ] && env_set MP_VERSION "$version"
-  local ref; ref=$(env_get MP_VERSION); case $ref in v*) ;; *) ref=main ;; esac
-  fetch deploy/compose.yaml "$COMPOSE_FILE" "$ref" || warn "Không tải được compose.yaml mới, dùng bản hiện có."
-  fetch deploy/mp "$MP_HOME/mp.new" "$ref" && { chmod +x "$MP_HOME/mp.new"; mv "$MP_HOME/mp.new" "$MP_HOME/mp"; } || true
+  local current channel prefix ref
+  current=$(env_get MP_VERSION)
+  channel=${version:-$(env_get MP_CHANNEL)}
+  [ -n "$channel" ] && [ "$channel" != mp-previous ] || channel=latest
+  prefix=$(image_prefix)
 
   say "Sao lưu trước khi cập nhật…"
-  local bk; bk=$(backup_now); echo "    $bk"
-  # Keep the running images so 'mp rollback' can return to them.
-  local img
-  for img in $(MP_VERSION=$old images); do docker image inspect "$img" >/dev/null 2>&1 && docker tag "$img" "${img%:*}:mp-previous"; done
-  env_set MP_PREVIOUS_VERSION "$old"
+  local bk; bk=$(backup_now) || die "Sao lưu thất bại nên chưa cập nhật gì. Xem: mp logs mysql"
+  echo "    $bk"
 
-  [ -n "${MP_SKIP_PULL:-}" ] || { say "Đang tải image $(env_get MP_VERSION)…"; compose pull --quiet; }
+  # Stage compose.yaml and mp from the release that matches the images.
+  ref=$(release_ref "$channel")
+  cp "$COMPOSE_FILE" "$COMPOSE_FILE.previous"
+  fetch deploy/compose.yaml "$COMPOSE_FILE" "$ref" || warn "Không tải được compose.yaml mới, dùng bản hiện có."
+
+  local svc pair suffix old_ids="" changed=""
+  for pair in $SERVICES; do svc=${pair%%:*}; old_ids="$old_ids $svc=$(running_image "$svc" || true)"; done
+  if [ -z "${MP_SKIP_PULL:-}" ]; then
+    say "Đang tải image $channel…"
+    if ! MP_VERSION=$channel compose pull --quiet; then
+      cp "$COMPOSE_FILE.previous" "$COMPOSE_FILE"
+      die "Không tải được phiên bản $channel; không có gì thay đổi."
+    fi
+  fi
+  # Keep the running images for rollback, but only when the update really replaces them.
+  for pair in $SERVICES; do
+    svc=${pair%%:*}; suffix=${pair#*:}
+    local old new; old=$(printf '%s\n' $old_ids | sed -n "s/^$svc=//p")
+    new=$(docker image inspect -f '{{.Id}}' "$prefix-$suffix:$channel" 2>/dev/null || true)
+    [ -n "$new" ] || die "Không có image $prefix-$suffix:$channel."
+    if [ -n "$old" ] && [ "$old" != "$new" ]; then changed=1; fi
+  done
+  if [ -n "$changed" ]; then
+    for pair in $SERVICES; do
+      svc=${pair%%:*}; suffix=${pair#*:}
+      local old; old=$(printf '%s\n' $old_ids | sed -n "s/^$svc=//p")
+      [ -n "$old" ] && docker tag "$old" "$prefix-$suffix:mp-previous"
+    done
+    cp "$COMPOSE_FILE.previous" "$COMPOSE_FILE.rollback"
+    env_set MP_PREVIOUS_VERSION "$current"
+  fi
+  env_set MP_CHANNEL "$channel"
+  env_set MP_VERSION "$channel"
+  fetch deploy/mp "$MP_HOME/mp.new" "$ref" && { chmod 755 "$MP_HOME/mp.new"; mv "$MP_HOME/mp.new" "$MP_HOME/mp"; } || true
+
   # `up` itself fails when a dependency never becomes healthy: treat that like a failed health check.
   if ! compose up -d --remove-orphans || ! wait_healthy; then
     warn "Bản mới không khởi động được — đang quay lại bản trước."
@@ -194,16 +259,21 @@ cmd_update() {
     die "Cập nhật thất bại; đã quay lại. Bản sao lưu: $bk"
   fi
   docker image prune -f >/dev/null
-  say "Đã cập nhật: $old → $(env_get MP_VERSION)"
+  if [ -n "$changed" ]; then say "Đã cập nhật: $current → $channel"; else say "Đã là bản mới nhất ($channel)."; fi
 }
 
 cmd_rollback() {
-  local img prev; prev=$(env_get MP_PREVIOUS_VERSION)
-  for img in $(MP_VERSION=mp-previous images); do docker image inspect "$img" >/dev/null 2>&1 || die "Không có bản trước để quay lại."; done
-  env_set MP_VERSION mp-previous
+  local pair suffix prefix prev; prefix=$(image_prefix); prev=$(env_get MP_PREVIOUS_VERSION)
+  for pair in $SERVICES; do
+    suffix=${pair#*:}
+    docker image inspect "$prefix-$suffix:mp-previous" >/dev/null 2>&1 || die "Không có bản trước để quay lại."
+  done
+  [ -f "$COMPOSE_FILE.rollback" ] && cp "$COMPOSE_FILE.rollback" "$COMPOSE_FILE"
+  env_set MP_VERSION mp-previous # MP_CHANNEL is kept: the next `mp update` returns to it
   compose up -d --remove-orphans || true
-  wait_healthy || die "Quay lại cũng không khởi động được. Xem: mp logs; dữ liệu nằm trong $MP_HOME/backups"
-  say "Đã quay lại bản trước (${prev:-?}). Chạy 'mp update' khi có bản sửa."
+  wait_healthy || die "Quay lại cũng không khởi động được. Xem: mp logs; dữ liệu nằm trong $MP_HOME/backups (mp restore)"
+  say "Đã quay lại bản trước (${prev:-?}). 'mp update' sẽ thử lại kênh $(env_get MP_CHANNEL) khi có bản sửa."
+  say "Nếu bản mới đã kịp đổi cấu trúc dữ liệu, khôi phục bản sao lưu trước khi cập nhật: mp restore <file>"
 }
 
 cmd_status() {
@@ -217,8 +287,8 @@ cmd_auto_update() {
   local line="17 3 * * * MP_HOME=$MP_HOME $MP_HOME/mp update --yes >> $MP_HOME/update.log 2>&1"
   command -v crontab >/dev/null || die "Cần cron (crontab)."
   case ${1:-} in
-    on) (crontab -l 2>/dev/null | grep -v "$MP_HOME/mp update"; echo "$line") | crontab -; say "Tự cập nhật lúc 03:17 hằng đêm (log: $MP_HOME/update.log)." ;;
-    off) (crontab -l 2>/dev/null | grep -v "$MP_HOME/mp update") | crontab -; say "Đã tắt tự cập nhật." ;;
+    on) { crontab -l 2>/dev/null | grep -vF "$MP_HOME/mp update" || true; echo "$line"; } | crontab -; say "Tự cập nhật lúc 03:17 hằng đêm (log: $MP_HOME/update.log)." ;;
+    off) { crontab -l 2>/dev/null | grep -vF "$MP_HOME/mp update" || true; } | crontab -; say "Đã tắt tự cập nhật." ;;
     *) die "Dùng: mp auto-update on|off" ;;
   esac
 }
@@ -256,3 +326,4 @@ main() {
 }
 
 main "$@"
+exit
