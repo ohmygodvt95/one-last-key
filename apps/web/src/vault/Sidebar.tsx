@@ -1,4 +1,4 @@
-import { FolderClosed, Globe, IdCard, Inbox, Settings, Settings2, Star, Trash2 } from 'lucide-react';
+import { FolderClosed, Globe, IdCard, Inbox, Settings, Settings2, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../components/ui';
 import { useT } from '../i18n';
@@ -13,6 +13,8 @@ export type SidebarProps = {
   onManageCategories: () => void;
   settingsActive: boolean;
   onOpenSettings: () => void;
+  healthActive: boolean;
+  onOpenHealth: () => void;
 };
 
 const same = (a: Filter, b: Filter) => JSON.stringify(a) === JSON.stringify(b);
@@ -48,7 +50,7 @@ function Heading({ children, action }: { children: ReactNode; action?: ReactNode
 export function Sidebar(p: SidebarProps) {
   const t = useT();
   const row = (f: Filter, icon: ReactNode, label: string, count?: number) => (
-    <Row key={JSON.stringify(f)} active={!p.settingsActive && same(p.filter, f)} icon={icon} label={label} count={count} onClick={() => p.onFilter(f)} />
+    <Row key={JSON.stringify(f)} active={!p.settingsActive && !p.healthActive && same(p.filter, f)} icon={icon} label={label} count={count} onClick={() => p.onFilter(f)} />
   );
   return (
     <nav className="space-y-0.5 p-3">
@@ -70,6 +72,7 @@ export function Sidebar(p: SidebarProps) {
       {p.sites.map((s) => row({ type: 'site', domain: s.domain }, <Globe size={16} />, s.domain, s.count))}
       <div className="space-y-0.5 pt-4">
         {row({ type: 'trash' }, <Trash2 size={16} />, t.trash, p.counts.trash)}
+        <Row active={p.healthActive} icon={<ShieldCheck size={16} />} label={t.health} onClick={p.onOpenHealth} />
         <Row active={p.settingsActive} icon={<Settings size={16} />} label={t.settings} onClick={p.onOpenSettings} />
       </div>
     </nav>

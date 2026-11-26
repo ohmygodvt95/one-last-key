@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useSession } from '../session';
 import { SettingsView } from '../settings/SettingsView';
+import { HealthView } from '../vault/HealthView';
 import { CategoryManager } from '../vault/CategoryManager';
 import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
 import { ItemList } from '../vault/ItemList';
@@ -34,7 +35,7 @@ function Vault() {
   const [manageOpen, setManageOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
-  const [view, setView] = useState<'vault' | 'settings'>('vault');
+  const [view, setView] = useState<'vault' | 'settings' | 'health'>('vault');
   const [profileEdit, setProfileEdit] = useState<{ id: string | null; draft: ProfileData } | null>(null);
 
   const cats = useMemo(() => listCategories(items), [items]);
@@ -142,6 +143,11 @@ function Vault() {
       counts={counts}
       onManageCategories={() => setManageOpen(true)}
       settingsActive={view === 'settings'}
+      healthActive={view === 'health'}
+      onOpenHealth={() => {
+        setView('health');
+        setNavOpen(false);
+      }}
       onOpenSettings={() => {
         setView('settings');
         setNavOpen(false);
@@ -218,6 +224,19 @@ function Vault() {
         {view === 'settings' ? (
           <main className="min-w-0 flex-1 overflow-y-auto">
             <SettingsView store={store} onBack={() => setView('vault')} />
+          </main>
+        ) : view === 'health' ? (
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <HealthView
+              items={items}
+              onOpen={(id) => {
+                setView('vault');
+                setFilter({ type: 'all' });
+                setProfileEdit(null);
+                setEditing(null);
+                setSelectedId(id);
+              }}
+            />
           </main>
         ) : (
           <>
