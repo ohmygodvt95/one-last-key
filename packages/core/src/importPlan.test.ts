@@ -45,6 +45,12 @@ describe('planImport', () => {
     expect(planImport(existing, parsed([noUrl('Epic')])).duplicates).toBe(1);
   });
 
+  it('URL paths keep their case when comparing duplicates', () => {
+    const existing = [existingLogin('e1', 'HTTPS://Example.COM/A', 'me', 'pw')];
+    expect(planImport(existing, parsed([imp('x', { url: 'https://example.com/A', password: 'pw' })])).duplicates).toBe(1);
+    expect(planImport(existing, parsed([imp('y', { url: 'https://example.com/a', password: 'pw' })])).duplicates).toBe(0);
+  });
+
   it('plan creates only missing categories case-insensitively', () => {
     const existing: VaultItem[] = [{ id: 'c1', revision: 1, deletedAt: null, data: { kind: 'category', name: 'Ngân Hàng' } }];
     const plan = planImport(existing, parsed([imp('A', { categoryName: 'ngân hàng' }), imp('B', { categoryName: 'Mua sắm' })]));

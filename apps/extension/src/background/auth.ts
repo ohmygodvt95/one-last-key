@@ -69,7 +69,8 @@ async function tokenRequest(params: Record<string, string>): Promise<Tokens> {
   } catch {
     throw new RpcError('offline');
   }
-  if (res.status >= 500) throw new RpcError('offline');
+  // Server trouble or rate limiting is temporary: never treat it as an expired login.
+  if (res.status >= 500 || res.status === 429) throw new RpcError('offline');
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { error?: string; error_description?: string };
     throw new RpcError('session_expired', `${err.error ?? res.status}: ${err.error_description ?? ''}`);

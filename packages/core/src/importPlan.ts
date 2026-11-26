@@ -10,10 +10,10 @@ const profileKey = (p: { name: string } & Record<string, unknown>) => JSON.strin
 export function normalizeUrl(url: string): string {
   const raw = url.trim();
   try {
-    const u = new URL(raw);
-    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}${u.search}${u.hash}`.toLowerCase().replace(/(^[^?#]*?)\/+$/, '$1');
+    const u = new URL(raw); // lowercases scheme and host only; paths are case-sensitive
+    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}${u.search}${u.hash}`;
   } catch {
-    return raw.replace(/\/+$/, '').toLowerCase();
+    return raw.replace(/\/+$/, '');
   }
 }
 

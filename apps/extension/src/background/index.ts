@@ -6,8 +6,7 @@ import { getSession, removeLocal, setLocal, setSession } from './storage';
 import { handleContextMenu } from './contextMenu';
 import { checkAutoLock, fillTab, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
-const isExtensionPage = (sender: chrome.runtime.MessageSender) =>
-  sender.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''));
+import { allowedFromSender } from './router';
 
 async function handlePopup(msg: PopupRequest): Promise<unknown> {
   switch (msg.type) {
@@ -67,10 +66,10 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
 }
 
 function route(msg: { type?: string }, sender: chrome.runtime.MessageSender): Promise<unknown> | null {
-  if (sender.id !== chrome.runtime.id || typeof msg?.type !== 'string') return null;
-  if (msg.type.startsWith('cs:')) return isExtensionPage(sender) ? null : handleContent(msg as never, sender);
-  if (!isExtensionPage(sender)) return null; // web pages / content scripts cannot use the rest
-  if (msg.type.startsWith('frame:')) return handleFrame(msg as FrameMsg, sender);
+  if (!allowedFromSender(msg, sender)) return null;
+  const type = msg.type as string;
+  if (type.startsWith('cs:')) return handleContent(msg as never, sender);
+  if (type.startsWith('frame:')) return handleFrame(msg as FrameMsg, sender);
   return handlePopup(msg as PopupRequest);
 }
 
@@ -107,6 +106,9 @@ chrome.contextMenus.onClicked.addListener((info, tab) => void handleContextMenu(
 chrome.commands.onCommand.addListener((cmd) => {
   if (cmd === 'open-menu') void openMenuInActiveTab();
 });
+
+// Content scripts never need extension storage: keep the refresh token and ciphertext out of their reach.
+void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
 
 // Create alarms once: re-creating them on every worker start would keep postponing them.
 for (const [name, periodInMinutes] of [['autolock', 1], ['sync', 5]] as const) {

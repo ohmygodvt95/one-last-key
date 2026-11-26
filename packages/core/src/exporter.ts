@@ -88,7 +88,10 @@ export function parseExportJson(text: string): PlainExport | EncryptedExport {
   if (v.version !== EXPORT_VERSION) throw new ImportFormatError('unsupported_version');
   if (v.encrypted === true) {
     const k = v.kdf;
-    if (!isObj(k) || typeof k.salt !== 'string' || typeof v.data !== 'string') throw new ImportFormatError('unknown_format');
+    const int = (x: unknown, lo: number, hi: number) => typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
+    // The file chooses its own KDF cost: cap it so a crafted file cannot freeze the page.
+    if (!isObj(k) || typeof k.salt !== 'string' || typeof v.data !== 'string' || !int(k.memoryKiB, 1024, 1024 * 1024) || !int(k.iterations, 1, 20) || !int(k.parallelism, 1, 16))
+      throw new ImportFormatError('unknown_format');
     return v as EncryptedExport;
   }
   if (v.encrypted !== false || !Array.isArray(v.logins) || !Array.isArray(v.categories)) throw new ImportFormatError('unknown_format');

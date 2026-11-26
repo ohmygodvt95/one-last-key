@@ -2,6 +2,7 @@
 package api
 
 import (
+	"log"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -89,7 +90,9 @@ func NewApp(d Deps) *fiber.App {
 	app.Get("/healthz", func(c fiber.Ctx) error { return c.JSON(fiber.Map{"status": "ok"}) })
 
 	app.Get("/api/v1/config", perIP, func(c fiber.Ctx) error { return c.JSON(d.Public) })
-	v1 := app.Group("/api/v1", d.Auth, perUser)
+	// Failed requests (e.g. forged tokens) also count per IP before authentication.
+	failedPerIP := limiter.New(limiter.Config{Max: rl.PerIP, Expiration: rl.Window, LimitReached: limited, SkipSuccessfulRequests: true})
+	v1 := app.Group("/api/v1", failedPerIP, d.Auth, perUser)
 	s.routes(v1)
 	return app
 }
@@ -116,5 +119,6 @@ func errorHandler(c fiber.Ctx, err error) error {
 		}
 		return apiError(c, e.Code, "invalid_request")
 	}
+	log.Printf("internal error on %s %s: %v", c.Method(), c.Path(), err)
 	return apiError(c, fiber.StatusInternalServerError, "internal")
 }

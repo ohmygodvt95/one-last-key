@@ -61,7 +61,7 @@ export async function handleContent(msg: ContentMsg, sender: Sender): Promise<un
     case 'cs:openMenu': {
       await update('frames', (f) => (f[key(tabId, frameId)] = url));
       const token = b64urlEncode(randomBytes(16));
-      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, mode: msg.mode === 'signup' || msg.mode === 'profile' || msg.mode === 'otp' ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
+      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, documentId: sender.documentId, mode: msg.mode === 'signup' || msg.mode === 'profile' || msg.mode === 'otp' ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
       return { token };
     }
     case 'cs:capture': {
@@ -147,9 +147,20 @@ async function barToken(tabId: number, frameId: number, url: string): Promise<st
     return null;
   }
   const token = b64urlEncode(randomBytes(16));
-  await update('menus', (m) => (m[`${tabId}:bar`] = { token, frameId, mode: 'save', until: Date.now() + PENDING_SAVE_MS }));
+  // Offer at most twice (capture page + next page), then let it go.
+  const k = saveKey(tabId, url);
+  const shown = (pending as { shown?: number }).shown ?? 0;
+  if (shown >= 2) {
+    await update('pendingSave', (p) => delete p[k]);
+    return null;
+  }
+  await update('pendingSave', (p) => p[k] && (p[k]!.shown = shown + 1));
+  await update('menus', (m) => (m[`${tabId}:bar`] = { token, frameId, documentId: undefined, mode: 'save', until: Date.now() + PENDING_SAVE_MS }));
   return token;
 }
+
+/** Delivery target for a menu: its frame, and the exact document when known. */
+const target = (menu: { frameId: number; documentId?: string }) => (menu.documentId ? { frameId: menu.frameId, documentId: menu.documentId } : { frameId: menu.frameId });
 
 async function closeSlot(tabId: number, slotKey: string, frameId: number, what: 'closeMenu' | 'closeBar') {
   await update('menus', (m) => delete m[slotKey]);
@@ -189,7 +200,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       const it = (await getStore()).get(msg.id);
       // Only a login saved for this frame's site can be sent to it.
       if (!it || it.deletedAt || !isLogin(it.data) || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
-      const res = (await chrome.tabs.sendMessage(tabId, { type: 'fill', username: it.data.username, password: it.data.password }, { frameId: menu.frameId })) as { filledPassword?: boolean } | undefined;
+      const res = (await chrome.tabs.sendMessage(tabId, { type: 'fill', username: it.data.username, password: it.data.password }, target(menu))) as { filledPassword?: boolean } | undefined;
       await update('menus', (m) => delete m[slotKey]);
       const fd = registrableDomain(url);
       if (fd) await update('lastFilled', (l) => (l[String(tabId)] = { domain: fd, id: it.id, until: Date.now() + 10 * 60_000 }));
@@ -203,7 +214,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       await touch();
       const it = (await getStore()).get(msg.id);
       if (menu.mode !== 'profile' || !it || it.deletedAt || !isProfile(it.data)) throw new RpcError('not_found');
-      await chrome.tabs.sendMessage(tabId, { type: 'fillProfile', profile: it.data }, { frameId: menu.frameId });
+      await chrome.tabs.sendMessage(tabId, { type: 'fillProfile', profile: it.data }, target(menu));
       await update('menus', (m) => delete m[slotKey]);
       return { ok: true };
     }
@@ -213,7 +224,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       // Same rule as passwords: only a login saved for this frame's site.
       if (menu.mode !== 'otp' || !it || it.deletedAt || !isLogin(it.data) || !it.data.totp || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
       const { code } = await totpFor(it.id);
-      await chrome.tabs.sendMessage(tabId, { type: 'fillOtp', code }, { frameId: menu.frameId });
+      await chrome.tabs.sendMessage(tabId, { type: 'fillOtp', code }, target(menu));
       await update('menus', (m) => delete m[slotKey]);
       return { ok: true };
     }
@@ -227,7 +238,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
     }
     case 'frame:useGenerated':
       if (menu.mode !== 'signup' || !msg.password) throw new RpcError('bad_menu');
-      await chrome.tabs.sendMessage(tabId, { type: 'fill', target: 'signup', password: msg.password }, { frameId: menu.frameId });
+      await chrome.tabs.sendMessage(tabId, { type: 'fill', target: 'signup', password: msg.password }, target(menu));
       await update('menus', (m) => delete m[slotKey]);
       return { ok: true };
     case 'frame:saveInfo': {

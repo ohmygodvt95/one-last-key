@@ -109,3 +109,17 @@ describe('periodic sync', () => {
     expect((await chromeFake.storage.session.get('lastActivity')).lastActivity).toBe(before);
   });
 });
+
+describe('token refresh', () => {
+  it('a rate-limited refresh keeps the session (it is not an expired login)', async () => {
+    await chromeFake.storage.local.set({ tokens: { access: 'tok', refresh: 'r', accessExp: 0, email: '' } });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/token')) return new Response('{"error":"slow_down"}', { status: 429 });
+      return srv.fetch(input, init);
+    }) as typeof fetch;
+    const v = await freshModule();
+    const state = await v.getState();
+    expect(state.status).not.toBe('signedOut');
+    expect(chromeFake.storage.local.data.tokens).toBeDefined();
+  });
+});

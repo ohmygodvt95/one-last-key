@@ -161,3 +161,23 @@ describe('2FA codes', () => {
     expect(sent.code).toMatch(/^\d{6}$/);
   });
 });
+
+describe('minor hardening', () => {
+  it('fills go to the exact document that opened the menu', async () => {
+    const { content, mine } = await setup();
+    const sender = { ...tab('https://bank.example/'), documentId: 'doc-1' } as chrome.runtime.MessageSender;
+    const { token } = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, sender)) as { token: string };
+    await content.handleFrame({ type: 'frame:fill', frameId: 0, token, id: mine.id }, framePage);
+    expect(chromeFake.tabs.sent.at(-1)).toMatchObject({ frameId: 0, documentId: 'doc-1' });
+  });
+
+  it('the save bar is offered at most twice for the same capture', async () => {
+    const { content } = await setup();
+    const first = (await content.handleContent({ type: 'cs:capture', username: 'n', password: 'p' }, tab('https://bank.example/'))) as { token: string | null };
+    expect(first.token).not.toBeNull();
+    const second = (await content.handleContent({ type: 'cs:pendingSave' }, tab('https://bank.example/next'))) as { token: string | null };
+    expect(second.token).not.toBeNull();
+    const third = (await content.handleContent({ type: 'cs:pendingSave' }, tab('https://bank.example/again'))) as { token: string | null };
+    expect(third.token).toBeNull();
+  });
+});

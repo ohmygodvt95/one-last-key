@@ -2,6 +2,9 @@ package store
 
 import (
 	"fmt"
+	"log"
+	"os"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/driver/mysql"
@@ -21,7 +24,11 @@ func Open(driver, dsn string) (*gorm.DB, error) {
 	default:
 		return nil, fmt.Errorf("unsupported DB_DRIVER %q", driver)
 	}
-	db, err := gorm.Open(dialector, &gorm.Config{Logger: logger.Default.LogMode(logger.Warn)})
+	// Quiet logger: no "record not found" noise, and values are never interpolated into logged SQL.
+	quiet := logger.New(log.New(os.Stderr, "", log.LstdFlags), logger.Config{
+		SlowThreshold: time.Second, LogLevel: logger.Warn, IgnoreRecordNotFoundError: true, ParameterizedQueries: true,
+	})
+	db, err := gorm.Open(dialector, &gorm.Config{Logger: quiet})
 	if err != nil {
 		return nil, err
 	}

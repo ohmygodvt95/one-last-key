@@ -68,6 +68,13 @@ describe('exporter', () => {
     expect(parseExportJson('\uFEFF\n' + JSON.stringify(enc))).toEqual(enc);
   });
 
+  it('rejects encrypted files with unreasonable or malformed KDF parameters', async () => {
+    const enc = await encryptExport(buildPlainExport(items, NOW), 'export password 1', FAST);
+    for (const kdf of [{ ...enc.kdf, iterations: 1e9 }, { ...enc.kdf, memoryKiB: 64 * 1024 * 1024 }, { ...enc.kdf, parallelism: 'x' }, { ...enc.kdf, memoryKiB: undefined }]) {
+      expect(() => parseExportJson(JSON.stringify({ ...enc, kdf })), JSON.stringify(kdf)).toThrow(expect.objectContaining({ code: 'unknown_format' }));
+    }
+  });
+
   it('rejects garbage json', () => {
     expect(() => parseExportJson('{not json')).toThrow(expect.objectContaining({ code: 'invalid_json' }));
     expect(() => parseExportJson('{"hello":1}')).toThrow(expect.objectContaining({ code: 'unknown_format' }));
