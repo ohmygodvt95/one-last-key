@@ -25,7 +25,7 @@ export type SessionState = {
   frames?: Record<string, string>;
   /** The menu a content script opened, per tab; the frame must present its token. */
   /** Keyed "<tabId>:menu" or "<tabId>:bar". */
-  menus?: Record<string, { token: string; frameId: number; mode: 'fill' | 'signup' | 'save' | 'profile'; until: number }>;
+  menus?: Record<string, { token: string; frameId: number; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp'; until: number }>;
   /** Credentials a page just submitted, waiting for the user to save them (max 5 minutes). */
   /** Keyed "<tabId>:<eTLD+1>". */
   pendingSave?: Record<string, { url: string; username: string; password: string; until: number }>;

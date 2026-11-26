@@ -1,6 +1,7 @@
 import { CaptureWatcher } from './capture';
 import { type LoginForm, detectLoginForms } from './detect';
 import { setFieldValue, setSelectValue } from './fill';
+import { detectOtpFields } from './otpDetect';
 import { type ProfileForm, detectProfileForms, profileValues } from './profileDetect';
 import type { ProfileData } from '@my-password/core';
 import { FieldIcon, MenuFrame, SaveBarFrame } from './ui';
@@ -18,6 +19,7 @@ const send = async <T,>(msg: object): Promise<T | null> => {
 let frameId = 0;
 let forms: LoginForm[] = [];
 let profileForms: ProfileForm[] = [];
+let otpFields: HTMLInputElement[] = [];
 const profileFormOf = (el: HTMLInputElement) => profileForms.find((f) => f.fields.has(el));
 const icons = new Map<HTMLInputElement, FieldIcon>();
 let menu: MenuFrame | null = null;
@@ -46,6 +48,12 @@ function closeMenu() {
 
 async function openMenu(input: HTMLInputElement) {
   const form = formOf(input);
+  if (!form && otpFields.includes(input)) {
+    closeMenu();
+    const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode: 'otp' });
+    if (opened) menu = new MenuFrame(input, chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=otp`));
+    return;
+  }
   if (!form) {
     if (!profileFormOf(input)) return;
     closeMenu();
@@ -82,6 +90,8 @@ function scan() {
     for (const el of [f.username, f.password, ...f.newPasswords]) if (el) wanted.add(el);
     void offerPending(f);
   }
+  otpFields = detectOtpFields(document).filter((el) => !wanted.has(el));
+  for (const el of otpFields) wanted.add(el);
   profileForms = detectProfileForms(document);
   for (const pf of profileForms) for (const el of pf.fields.keys()) if (el instanceof HTMLInputElement && !wanted.has(el)) wanted.add(el);
   for (const [el, icon] of icons) {
@@ -114,6 +124,10 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
     const pw = form.password && !form.newPasswords.includes(form.password) ? form.password : null;
     if (pw && msg.password !== undefined) setFieldValue(pw, msg.password);
     reply({ filledPassword: !!pw });
+  } else if (msg.type === 'fillOtp') {
+    const anchor = menu?.anchor ?? otpFields[0];
+    closeMenu();
+    if (anchor) setFieldValue(anchor, (msg as unknown as { code: string }).code);
   } else if (msg.type === 'fillProfile') {
     const anchor = menu?.anchor;
     const pf = (anchor && profileFormOf(anchor)) ?? profileForms[0];

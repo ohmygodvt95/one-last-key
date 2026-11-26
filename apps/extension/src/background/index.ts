@@ -3,7 +3,7 @@ import { type PopupRequest, type Response, RpcError } from '../shared/messages';
 import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './auth';
 import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
-import { checkAutoLock, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, touch, unlock } from './vault';
+import { checkAutoLock, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
 const isExtensionPage = (sender: chrome.runtime.MessageSender) =>
   sender.id === chrome.runtime.id && !!sender.url?.startsWith(chrome.runtime.getURL(''));
@@ -52,6 +52,9 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
     case 'saveLogin':
       await touch();
       return saveLogin(msg.login);
+    case 'totp':
+      await touch();
+      return totpFor(msg.id);
     case 'generate':
       return { password: await generatePassword() };
   }

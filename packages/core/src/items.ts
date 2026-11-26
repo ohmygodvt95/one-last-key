@@ -14,6 +14,10 @@ export type LoginData = {
   categoryId: string | null;
   favorite: boolean;
   passwordUpdatedAt: string | null;
+  /** 2FA secret: base32 or otpauth://totp/ URI. */
+  totp?: string;
+  /** Previous passwords, newest first (max PASSWORD_HISTORY_MAX). */
+  history?: { password: string; changedAt: string }[];
 };
 
 export type CategoryData = { kind: 'category'; name: string };

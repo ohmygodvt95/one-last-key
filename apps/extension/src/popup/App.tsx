@@ -1,6 +1,6 @@
 import { registrableDomain } from '@my-password/core';
 import { Alert, Button, Field, IconButton, Input, PasswordInput } from '@my-password/ui';
-import { ExternalLink, KeyRound, Lock, LogOut, Pencil, Plus, RefreshCw, Search, TriangleAlert, User, WandSparkles } from 'lucide-react';
+import { ExternalLink, KeyRound, Lock, LogOut, Pencil, Plus, RefreshCw, Search, Timer, TriangleAlert, User, WandSparkles } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText, t } from '../i18n';
 import { type ItemSummary, type ListResult, type LoginForm, type StateInfo, rpc } from '../shared/messages';
@@ -196,6 +196,18 @@ function ItemRow({ item, onCopied, onEdit }: { item: ItemSummary; onCopied: (wha
       >
         <KeyRound size={15} />
       </IconButton>
+      {item.hasTotp && (
+        <IconButton
+          label={`${t.copyTotp}: ${item.name}`}
+          onClick={async () => {
+            const { code } = await rpc<{ code: string }>({ type: 'totp', id: item.id });
+            await copy(code);
+            onCopied(t.copyTotp);
+          }}
+        >
+          <Timer size={15} />
+        </IconButton>
+      )}
       <IconButton label={`${t.editLogin}: ${item.name}`} onClick={() => onEdit(item.id)}>
         <Pencil size={14} />
       </IconButton>

@@ -9,6 +9,9 @@ import {
   DEFAULT_AUTO_LOCK_MINUTES,
   DEFAULT_GENERATOR,
   generate,
+  parseTotp,
+  totpCode,
+  totpRemaining,
   b64urlEncode,
   getSettings,
   isLogin,
@@ -219,8 +222,17 @@ export async function checkAutoLock(now = Date.now()): Promise<void> {
 }
 
 const summary = (id: string, d: LoginData, insecure = false): ItemSummary => ({
-  id, name: d.name, username: d.username, url: d.urls[0]?.url ?? '', favorite: d.favorite, insecure,
+  id, name: d.name, username: d.username, url: d.urls[0]?.url ?? '', favorite: d.favorite, insecure, hasTotp: !!d.totp,
 });
+
+/** Current 2FA code of a login. */
+export async function totpFor(id: string): Promise<{ code: string; remaining: number }> {
+  const it = (await getStore()).get(id);
+  if (!it || it.deletedAt || !isLogin(it.data) || !it.data.totp) throw new RpcError('not_found');
+  const p = parseTotp(it.data.totp);
+  const now = Date.now();
+  return { code: await totpCode(p, now), remaining: totpRemaining(p, now) };
+}
 
 export async function list(pageUrl: string | null): Promise<ListResult> {
   const s = await getStore();

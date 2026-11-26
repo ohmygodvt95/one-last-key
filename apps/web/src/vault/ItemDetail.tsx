@@ -1,6 +1,6 @@
-import { ApiError, type LoginData, type VaultStore, registrableDomain } from '@my-password/core';
+import { ApiError, type LoginData, TotpError, type VaultStore, parseTotp, registrableDomain, totpCode, totpRemaining } from '@my-password/core';
 import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, Pencil, Plus, RotateCcw, Star, Trash2, WandSparkles, X } from 'lucide-react';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { Alert, Button, Field, IconButton, Input, PasswordInput, cx, inputClass } from '../components/ui';
 import { copySecret } from '../clipboard';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
@@ -42,6 +42,57 @@ function CopyRow({ label, value, secret, mono }: { label: string; value: string;
   );
 }
 
+/** Live 2FA code with a countdown. */
+function TotpRow({ secret }: { secret: string }) {
+  const t = useT();
+  const [state, setState] = useState<{ code: string; left: number; period: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let params: ReturnType<typeof parseTotp>;
+    try {
+      params = parseTotp(secret);
+    } catch {
+      return;
+    }
+    const tick = async () => {
+      const now = Date.now();
+      const code = await totpCode(params, now);
+      if (live) setState({ code, left: totpRemaining(params, now), period: params.period });
+    };
+    void tick();
+    const id = setInterval(tick, 1000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [secret]);
+  if (!state) return null;
+  return (
+    <div className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-zinc-500">{t.totpCode}</div>
+        <div data-testid="totp-code" className="font-mono text-lg tracking-widest tabular-nums">
+          {state.code.replace(/^(\d{3,4})(\d{3,4})$/, '$1 $2')}
+        </div>
+      </div>
+      <svg viewBox="0 0 20 20" className="size-6 -rotate-90" aria-label={`${state.left}s`}>
+        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" className="stroke-zinc-200 dark:stroke-zinc-700" />
+        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" strokeDasharray={`${(state.left / state.period) * 50.3} 50.3`} className={state.left <= 5 ? 'stroke-red-500' : 'stroke-accent-500'} />
+      </svg>
+      <IconButton
+        label={copied ? t.copied : t.copyTotp}
+        onClick={async () => {
+          await navigator.clipboard.writeText(state.code).then(() => setCopied(true), () => setCopied(false));
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        <Copy size={15} className={copied ? 'text-emerald-600' : undefined} />
+      </IconButton>
+    </div>
+  );
+}
+
 function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onToggleFavorite }: {
   item: LoginItem;
   categories: Category[];
@@ -73,6 +124,7 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
       <div className="-mx-3 space-y-0.5">
         <CopyRow label={t.username} value={d.username} />
         <CopyRow label={t.password} value={d.password} secret />
+        {d.totp && <TotpRow secret={d.totp} />}
         {d.urls.map((u, i) => (
           <div key={i} className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
             <div className="min-w-0 flex-1">
@@ -142,8 +194,18 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
     let name = d.name.trim();
     if (!name) name = (urls[0] && registrableDomain(urls[0].url)) || '';
     const passwordUpdatedAt = d.password !== initial.password ? new Date().toISOString() : d.passwordUpdatedAt;
+    const totp = (d.totp ?? '').trim();
+    if (totp) {
+      try {
+        parseTotp(totp);
+      } catch (err) {
+        setError(err instanceof TotpError ? t.totpInvalid : String(err));
+        setBusy(false);
+        return;
+      }
+    }
     try {
-      await onSave({ ...d, name, urls, passwordUpdatedAt });
+      await onSave({ ...d, name, urls, passwordUpdatedAt, totp: totp || undefined });
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'item_too_large' ? t.itemTooLarge : `${t.saveFailed}: ${err instanceof Error ? err.message : String(err)}`);
       setBusy(false);
@@ -206,6 +268,9 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
           setPwKey((k) => k + 1);
         }}
       />
+      <Field label={t.totp} hint={t.totpHint}>
+        {(id) => <Input id={id} autoComplete="off" spellCheck={false} className="font-mono" value={d.totp ?? ''} onChange={(e) => set('totp', e.target.value)} />}
+      </Field>
       <Field label={t.category}>
         {(id) => (
           <select id={id} className={inputClass} value={d.categoryId ?? ''} onChange={(e) => set('categoryId', e.target.value || null)}>

@@ -29,3 +29,38 @@ export function randomBytes(n: number): Uint8Array {
 
 /** Copies into a fresh ArrayBuffer-backed view, as WebCrypto typings require. */
 export const buf = (b: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(b);
+
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+/** RFC 4648 base32 without padding. */
+export function base32Encode(bytes: Uint8Array): string {
+  let bits = 0, value = 0, out = '';
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += B32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
+  return out;
+}
+
+/** RFC 4648 base32; ignores case, spaces, dashes and padding. Throws on other characters. */
+export function base32Decode(input: string): Uint8Array {
+  const s = input.toUpperCase().replace(/[\s=-]/g, '');
+  const out: number[] = [];
+  let bits = 0, value = 0;
+  for (const ch of s) {
+    const v = B32.indexOf(ch);
+    if (v < 0) throw new Error('invalid base32');
+    value = (value << 5) | v;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(out);
+}

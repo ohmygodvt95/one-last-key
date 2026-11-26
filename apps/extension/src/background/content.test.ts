@@ -141,3 +141,23 @@ describe('review fixes', () => {
     expect(await content.handleContent({ type: 'cs:hello' }, tab('https://vault.example/'))).toMatchObject({ disabled: true });
   });
 });
+
+describe('2FA codes', () => {
+  it('fills a code only from a login saved for the frame site', async () => {
+    const { content, mine, other } = await setup();
+    const vault = await import('./vault');
+    const store = await vault.getStore();
+    for (const it of [mine, other]) {
+      const cur = store.get(it.id)!;
+      await store.save(it.id, { ...(cur.data as LoginData), totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' }, cur.revision);
+    }
+    const { token } = (await content.handleContent({ type: 'cs:openMenu', mode: 'otp' }, tab('https://bank.example/2fa'))) as { token: string };
+    const listed = (await content.handleFrame({ type: 'frame:list', frameId: 0, token }, framePage)) as { items: { id: string }[] };
+    expect(listed.items.map((i) => i.id)).toEqual([mine.id]);
+    await expect(content.handleFrame({ type: 'frame:fillOtp', frameId: 0, token, id: other.id }, framePage)).rejects.toMatchObject({ code: 'not_found' });
+    await content.handleFrame({ type: 'frame:fillOtp', frameId: 0, token, id: mine.id }, framePage);
+    const sent = chromeFake.tabs.sent.at(-1)!.msg as { type: string; code: string };
+    expect(sent.type).toBe('fillOtp');
+    expect(sent.code).toMatch(/^\d{6}$/);
+  });
+});
