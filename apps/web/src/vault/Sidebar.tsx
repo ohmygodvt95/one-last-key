@@ -1,4 +1,4 @@
-import { ChevronsUpDown, FolderClosed, FolderOpen, Globe, Inbox, Lock, Settings, Settings2, ShieldCheck, Star, Trash2, WandSparkles } from 'lucide-react';
+import { Archive, ChevronsUpDown, FolderClosed, FolderOpen, Globe, Inbox, Lock, Settings, Settings2, ShieldCheck, Star, Tag, Trash2, WandSparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { IconButton, LogoTile, cx } from '../components/ui';
 import { useT } from '../i18n';
@@ -13,6 +13,7 @@ export type SidebarProps = {
   route: Route;
   onNavigate: (r: Route) => void;
   categories: { id: string; name: string }[];
+  tags: { tag: string; count: number }[];
   siteCount: number;
   counts: VaultCounts;
   onManageCategories: () => void;
@@ -50,8 +51,7 @@ function Heading({ children, action }: { children: ReactNode; action?: ReactNode
 
 /**
  * The left column: account menu and lock on top, then where to look (all, favourites, health),
- * what kind, which category, the trash; tools at the bottom.
- * Tags and Archive (phase 3) go between the categories and the trash.
+ * what kind, which category, which tag, then the archive and the trash; tools at the bottom.
  */
 export function Sidebar(p: SidebarProps) {
   const t = useT();
@@ -113,7 +113,17 @@ export function Sidebar(p: SidebarProps) {
           {p.categories.map((c) => list({ type: 'category', id: c.id }, <FolderClosed size={16} />, c.name, p.counts.byCategory.get(c.id)))}
           {list({ type: 'category', id: null }, <FolderOpen size={16} />, t.uncategorized, p.counts.uncategorized)}
 
-          <div className="pt-4">{list({ type: 'trash' }, <Trash2 size={16} />, t.trash, p.counts.trash)}</div>
+          {p.tags.length > 0 && (
+            <>
+              <Heading>{t.tags}</Heading>
+              {p.tags.map((x) => list({ type: 'tag', tag: x.tag }, <Tag size={16} />, x.tag, x.count))}
+            </>
+          )}
+
+          <div className="space-y-0.5 pt-4">
+            {list({ type: 'archive' }, <Archive size={16} />, t.archive, p.counts.archive)}
+            {list({ type: 'trash' }, <Trash2 size={16} />, t.trash, p.counts.trash)}
+          </div>
         </div>
 
         <div className="shrink-0 space-y-0.5 border-t p-2">

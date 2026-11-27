@@ -84,7 +84,7 @@ breach?: { at: string; revision: number; hits: Record<string /* item id */, numb
 
 ### Task 6: Nhân bản
 
-- [ ] `duplicateItem(data, suffix)`; menu chi tiết; mở form của bản sao sau khi tạo.
+- [ ] `duplicateItem(data, copyName)`; menu chi tiết; mở bản sao sau khi tạo.
 
 ### Task 7: Sức khỏe kiểu Watchtower
 

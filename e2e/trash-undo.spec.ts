@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addLogin } from './extension';
-import { createVault, listItem, nav, resetDb, signIn } from './helpers';
+import { createVault, listItem, nav, resetDb, signIn, moveToTrash } from './helpers';
 
 test.beforeEach(() => resetDb());
 
@@ -11,7 +11,7 @@ test('moving to the trash can be undone from the toast', async ({ page }) => {
   await addLogin(page, 'Gmail', 'https://mail.google.com', 'me@gmail.com', 'gm-pass-2');
   await listItem(page, /GitHub/).click();
 
-  await page.getByRole('button', { name: 'Chuyển vào thùng rác' }).click();
+  await moveToTrash(page);
   const toast = page.getByRole('status').filter({ hasText: 'Đã chuyển vào thùng rác' });
   await expect(toast).toBeVisible();
   // Gone from the list, and nothing is left open.
@@ -30,7 +30,7 @@ test('moving to the trash can be undone from the toast', async ({ page }) => {
   await expect(page.getByTestId('password-value')).toHaveText('gh-pass-1');
 
   // Without Undo it stays in the trash, from where it can be restored or deleted for good.
-  await page.getByRole('button', { name: 'Chuyển vào thùng rác' }).click();
+  await moveToTrash(page);
   await nav(page).getByRole('button', { name: /Thùng rác/ }).click();
   await expect(page).toHaveURL(/\/trash$/);
   await listItem(page, /GitHub/).click();

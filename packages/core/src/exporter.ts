@@ -1,7 +1,7 @@
 import { type KdfParams, decrypt, deriveMasterKey, encrypt, newKdfParams, DecryptError } from './crypto';
 import { utf8Decode, utf8Encode } from './encoding';
-import { ImportFormatError, type ImportedNote, type ImportedProfile, type ParsedImport, registerJsonImporter } from './importers';
-import { type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isNote, isProfile } from './items';
+import { ImportFormatError, type ImportedCard, type ImportedExtras, type ImportedNote, type ImportedProfile, type ParsedImport, registerJsonImporter } from './importers';
+import { type CardData, type ItemData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, type VaultItem, fieldsOf, isArchived, isCard, isCategory, isLogin, isNote, isProfile, tagsOf } from './items';
 import { WrongPasswordError } from './vault';
 
 export const EXPORT_FORMAT = 'my-password-export';
@@ -22,6 +22,8 @@ export type PlainExport = {
   profiles?: ExportedProfile[];
   /** Absent in files from before notes existed. */
   notes?: (Omit<NoteData, 'kind' | 'categoryId'> & { category: string | null })[];
+  /** Absent in files from before cards existed. */
+  cards?: (Omit<CardData, 'kind' | 'categoryId'> & { category: string | null })[];
 };
 
 export type EncryptedExport = {
@@ -51,7 +53,13 @@ export function buildPlainExport(items: VaultItem[], now = new Date()): PlainExp
     const { kind: _kind, categoryId, ...rest } = i.data as NoteData;
     return { ...rest, category: (categoryId && names.get(categoryId)) || null };
   });
-  return { format: EXPORT_FORMAT, version: EXPORT_VERSION, encrypted: false, exportedAt: now.toISOString(), categories, logins, profiles, notes };
+  const cards = live.filter((i) => isCard(i.data)).map((i) => {
+    const { kind: _kind, categoryId, ...rest } = i.data as CardData;
+    return { ...rest, category: (categoryId && names.get(categoryId)) || null };
+  });
+  // Tags, custom fields and the archive flag travel inside each item. `cards` is left out of a
+  // vault without cards so such a file is byte-for-byte what earlier versions wrote.
+  return { format: EXPORT_FORMAT, version: EXPORT_VERSION, encrypted: false, exportedAt: now.toISOString(), categories, logins, profiles, notes, ...(cards.length ? { cards } : {}) };
 }
 
 export async function encryptExport(plain: PlainExport, password: string, kdfOverrides?: Partial<Omit<KdfParams, 'salt'>>): Promise<EncryptedExport> {
@@ -101,6 +109,14 @@ export function parseExportJson(text: string): PlainExport | EncryptedExport {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
+/** Tags, custom fields and the archive flag of an exported item, read as tolerantly as from the vault. */
+function extrasOf(x: unknown): ImportedExtras {
+  const d = x as ItemData;
+  const tags = tagsOf(d);
+  const fields = fieldsOf(d);
+  return { ...(tags.length ? { tags } : {}), ...(fields.length ? { fields } : {}), ...(isArchived(d) ? { archived: true } : {}) };
+}
+
 export function plainExportToImport(p: PlainExport): ParsedImport {
   const categories: string[] = [];
   const logins = p.logins.map((l) => {
@@ -123,6 +139,7 @@ export function plainExportToImport(p: PlainExport): ParsedImport {
       ...(Array.isArray(l.history)
         ? { history: l.history.filter((h) => h && typeof h.password === 'string' && typeof h.changedAt === 'string').map((h) => ({ password: h.password, changedAt: h.changedAt })) }
         : {}),
+      ...extrasOf(l),
     };
   });
   const profiles = (Array.isArray(p.profiles) ? p.profiles : []).filter((x) => x && typeof x === 'object').map((x) => {
@@ -130,16 +147,21 @@ export function plainExportToImport(p: PlainExport): ParsedImport {
     if (categoryName && !categories.includes(categoryName)) categories.push(categoryName);
     const out = { name: str(x.name), categoryName } as ImportedProfile;
     for (const f of PROFILE_FIELDS) out[f] = str(x[f]);
-    return out;
+    return Object.assign(out, extrasOf(x));
   });
   const notes: ImportedNote[] = (Array.isArray(p.notes) ? p.notes : []).filter((x) => x && typeof x === 'object').map((x) => {
     const categoryName = typeof x.category === 'string' && x.category ? x.category : null;
     if (categoryName && !categories.includes(categoryName)) categories.push(categoryName);
-    return { name: str(x.name), notes: str(x.notes), favorite: x.favorite === true, categoryName };
+    return { name: str(x.name), notes: str(x.notes), favorite: x.favorite === true, categoryName, ...extrasOf(x) };
+  });
+  const cards: ImportedCard[] = (Array.isArray(p.cards) ? p.cards : []).filter((x) => x && typeof x === 'object').map((x) => {
+    const categoryName = typeof x.category === 'string' && x.category ? x.category : null;
+    if (categoryName && !categories.includes(categoryName)) categories.push(categoryName);
+    return { name: str(x.name), cardholder: str(x.cardholder), number: str(x.number).replace(/\D/g, ''), expMonth: str(x.expMonth), expYear: str(x.expYear), cvv: str(x.cvv), notes: str(x.notes), favorite: x.favorite === true, categoryName, ...extrasOf(x) };
   });
   // Empty categories are kept too, so a restore recreates the full structure.
   for (const c of p.categories) if (c && typeof c.name === 'string' && c.name && !categories.includes(c.name)) categories.push(c.name);
-  return { source: 'my-password', logins, categories, skipped: [], profiles, notes };
+  return { source: 'my-password', logins, categories, skipped: [], profiles, notes, cards };
 }
 
 registerJsonImporter((text) => {

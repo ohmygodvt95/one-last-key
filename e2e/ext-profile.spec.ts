@@ -1,4 +1,4 @@
-import { resetDb, SITE_A } from './helpers';
+import { resetDb, SITE_A, moveToTrash } from './helpers';
 import { expect, setUpExtension, test, unlockPopup } from './extension';
 
 test.beforeEach(() => resetDb());
@@ -17,7 +17,7 @@ test('profile created in the web vault fills an address form', async ({ context 
       await web.getByLabel('Quận/Huyện/Thành phố').fill('Quận 1');
       await web.getByLabel('Tỉnh/Thành phố').fill('TP Hồ Chí Minh');
       await web.getByLabel('Quốc gia').fill('Viet Nam');
-      await web.getByRole('button', { name: 'Lưu' }).click();
+      await web.getByRole('button', { name: 'Lưu', exact: true }).click();
       await expect(web.getByRole('heading', { name: 'Nhà riêng' })).toBeVisible();
     },
   });
@@ -46,8 +46,8 @@ test('trashed profile can be restored from the shared trash', async ({ page }) =
   await page.getByRole('banner').getByRole('button', { name: 'Thêm' }).click();
   await page.getByLabel('Tên hồ sơ').fill('Công ty');
   await page.getByLabel('Công ty').fill('ACME');
-  await page.getByRole('button', { name: 'Lưu' }).click();
-  await page.getByRole('button', { name: 'Chuyển vào thùng rác' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await moveToTrash(page);
   await page.getByRole('navigation').getByRole('button', { name: /Thùng rác/ }).click();
   await page.getByRole('button', { name: /Công ty/ }).first().click();
   await page.getByRole('button', { name: 'Khôi phục' }).click();

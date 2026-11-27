@@ -24,10 +24,10 @@ test('2FA: the web vault shows the code and the extension fills it into an OTP f
       await addLogin(web, 'Bank', SITE_A, 'me', 'pw');
       await web.getByRole('button', { name: 'Sửa' }).click();
       await web.getByLabel('Khóa 2FA (TOTP)').fill('not a secret');
-      await web.getByRole('button', { name: 'Lưu' }).click();
+      await web.getByRole('button', { name: 'Lưu', exact: true }).click();
       await expect(web.getByText('Khóa 2FA không hợp lệ.')).toBeVisible();
       await web.getByLabel('Khóa 2FA (TOTP)').fill(SECRET.toLowerCase());
-      await web.getByRole('button', { name: 'Lưu' }).click();
+      await web.getByRole('button', { name: 'Lưu', exact: true }).click();
       await expect(web.getByTestId('totp-code')).toBeVisible();
       const shown = (await web.getByTestId('totp-code').textContent())!.replace(/\s/g, '');
       expect(expectedCodes()).toContain(shown);

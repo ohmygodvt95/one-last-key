@@ -1,4 +1,4 @@
-import { type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, TotpError, type VaultStore, parseTotp, registrableDomain } from '@my-password/core';
+import { type CardData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, TotpError, type VaultStore, fieldsOf, formatCardNumber, normalizeCardNumber, parseTotp, registrableDomain, tagsOf, withExtras } from '@my-password/core';
 import { Plus, WandSparkles, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, DetailHeader, DetailShell, Field, IconButton, Input, PasswordInput, Select, cx, inputClass } from '../components/ui';
@@ -6,6 +6,7 @@ import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useT } from '../i18n';
 import { saveErrorText } from '../saveError';
 import { EntryIcon } from './EntryIcon';
+import { FieldsEditor, TagsInput } from './FormExtras';
 import { type KindId, KINDS, type ListData } from './kinds';
 
 type Category = { id: string; name: string };
@@ -154,8 +155,56 @@ function ProfileForm({ d, set, categories }: FieldsProps<ProfileData>) {
   );
 }
 
+const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+
+function CardForm({ d, set, categories }: FieldsProps<CardData>) {
+  const t = useT();
+  return (
+    <>
+      <Card>
+        <Field label={t.name}>{(id) => <Input id={id} autoFocus value={d.name} onChange={(e) => set('name', e.target.value)} />}</Field>
+        <Field label={t.cardholder}>{(id) => <Input id={id} autoComplete="off" spellCheck={false} value={d.cardholder} onChange={(e) => set('cardholder', e.target.value)} />}</Field>
+        <Field label={t.cardNumber}>
+          {(id) => <Input id={id} autoComplete="off" inputMode="numeric" spellCheck={false} className="font-mono" value={formatCardNumber(d.number)} onChange={(e) => set('number', normalizeCardNumber(e.target.value))} />}
+        </Field>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label={t.cardExpMonth}>
+            {(id) => (
+              <Select id={id} value={d.expMonth} onChange={(e) => set('expMonth', e.target.value)}>
+                <option value="">--</option>
+                {MONTHS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={t.cardExpYear}>
+            {(id) => <Input id={id} autoComplete="off" inputMode="numeric" maxLength={4} placeholder="2030" value={d.expYear} onChange={(e) => set('expYear', e.target.value.replace(/\D/g, ''))} />}
+          </Field>
+          <Field label={t.cardCvv}>
+            {(id) => <PasswordInput id={id} autoComplete="off" inputMode="numeric" maxLength={4} value={d.cvv} onChange={(e) => set('cvv', e.target.value.replace(/\D/g, ''))} showLabel={t.show} hideLabel={t.hide} />}
+          </Field>
+        </div>
+      </Card>
+      <Card>
+        <CategoryField value={d.categoryId} categories={categories} onChange={(v) => set('categoryId', v)} />
+        <Field label={t.notes}>{(id) => <textarea id={id} rows={3} className={cx(inputClass, 'h-auto py-2')} value={d.notes} onChange={(e) => set('notes', e.target.value)} />}</Field>
+      </Card>
+    </>
+  );
+}
+
 /** Tidies a draft before it is saved (trim, default the name); throws FormError to stop with a message. */
-function prepare(d: ListData, invalidTotp: string): ListData {
+function prepare(raw: ListData, messages: { totp: string; expiry: string }): ListData {
+  // Empty tags/fields leave no key behind, so an item that never used them keeps its old shape.
+  const d = withExtras(raw, { tags: raw.tags ?? [], fields: raw.fields ?? [] });
+  if (d.kind === 'card') {
+    const year = d.expYear.trim();
+    if (year && !/^(\d{2}|\d{4})$/.test(year)) throw new FormError(messages.expiry);
+    return { ...d, name: d.name.trim() || d.cardholder.trim(), cardholder: d.cardholder.trim(), number: normalizeCardNumber(d.number), expYear: year.length === 2 ? `20${year}` : year };
+  }
   if (d.kind === 'note') return { ...d, name: d.name.trim() || d.notes.split('\n')[0]!.slice(0, 60) };
   if (d.kind === 'profile') return { ...d, name: d.name.trim() || d.fullName.trim() };
   const urls = d.urls.map((u) => ({ ...u, url: u.url.trim() })).filter((u) => u.url);
@@ -165,7 +214,7 @@ function prepare(d: ListData, invalidTotp: string): ListData {
     try {
       parseTotp(totp);
     } catch (err) {
-      throw new FormError(err instanceof TotpError ? invalidTotp : String(err));
+      throw new FormError(err instanceof TotpError ? messages.totp : String(err));
     }
   }
   // passwordUpdatedAt and history are maintained by withPasswordChange on save.
@@ -177,11 +226,13 @@ function prepare(d: ListData, invalidTotp: string): ListData {
  * cards of inputs. Reports whether the draft differs from what it started as (`onDirtyChange`),
  * so the caller can ask before the edits are thrown away.
  */
-export function ItemForm({ kind, isNew, initial, categories, store, onSave, onCancel, onDirtyChange }: {
+export function ItemForm({ kind, isNew, initial, categories, knownTags = [], store, onSave, onCancel, onDirtyChange }: {
   kind: KindId;
   isNew: boolean;
   initial: ListData;
   categories: Category[];
+  /** Tags used elsewhere in the vault, offered while typing. */
+  knownTags?: string[];
   store: VaultStore;
   onSave: (d: ListData) => Promise<void>;
   onCancel: () => void;
@@ -190,11 +241,12 @@ export function ItemForm({ kind, isNew, initial, categories, store, onSave, onCa
   const t = useT();
   const formId = useId();
   const def = KINDS[kind];
-  const [d, setD] = useState<ListData>(initial);
+  // Tags and fields are read tolerantly once; an item without them starts (and stays) without the keys.
+  const [d, setD] = useState<ListData>(() => withExtras(initial, { tags: tagsOf(initial), fields: fieldsOf(initial) }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  const start = useRef(JSON.stringify(initial));
+  const start = useRef(JSON.stringify(d));
   const dirty = JSON.stringify(d) !== start.current;
 
   const report = useRef(onDirtyChange);
@@ -213,7 +265,7 @@ export function ItemForm({ kind, isNew, initial, categories, store, onSave, onCa
     setBusy(true);
     setError(null);
     try {
-      await onSave(prepare(d, t.totpInvalid));
+      await onSave(prepare(d, { totp: t.totpInvalid, expiry: t.cardExpiryInvalid }));
     } catch (err) {
       setError(err instanceof FormError ? err.message : saveErrorText(t, err));
       setBusy(false);
@@ -247,7 +299,13 @@ export function ItemForm({ kind, isNew, initial, categories, store, onSave, onCa
             <Alert>{error}</Alert>
           </div>
         )}
-        {d.kind === 'login' ? <LoginForm d={d} {...fields} /> : d.kind === 'note' ? <NoteForm d={d} {...fields} /> : <ProfileForm d={d} {...fields} />}
+        {d.kind === 'login' ? <LoginForm d={d} {...fields} /> : d.kind === 'note' ? <NoteForm d={d} {...fields} /> : d.kind === 'card' ? <CardForm d={d} {...fields} /> : <ProfileForm d={d} {...fields} />}
+        <Card>
+          <TagsInput value={d.tags ?? []} onChange={(tags) => set('tags', tags)} known={knownTags} />
+        </Card>
+        <Card>
+          <FieldsEditor value={d.fields ?? []} onChange={(f) => set('fields', f)} />
+        </Card>
       </DetailShell>
     </form>
   );

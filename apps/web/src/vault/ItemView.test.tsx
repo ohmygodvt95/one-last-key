@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { emptyLogin, emptyNote, emptyProfile } from '@my-password/core';
+import { emptyCard, emptyLogin, emptyNote, emptyProfile } from '@my-password/core';
 import type { VaultStore } from '@my-password/core';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -95,7 +95,7 @@ describe('ItemView', () => {
     const login = view(item({ ...emptyLogin(), name: 'Gmail', username: 'an@gmail.com', password: 'pw', categoryId: 'c1', urls: [{ url: 'https://mail.google.com', match: 'host' }], notes: 'dòng 1\ndòng 2' }));
     expect(screen.getByRole('heading', { name: 'Gmail' })).toBeTruthy();
     expect(screen.getByText('Đăng nhập · Công việc')).toBeTruthy();
-    for (const name of ['Sao chép username', 'Sao chép mật khẩu', 'Sửa', 'Chuyển vào thùng rác', 'Yêu thích']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Sao chép username', 'Sao chép mật khẩu', 'Sửa', 'Tùy chọn khác', 'Yêu thích']) expect(screen.getByRole('button', { name })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Mở trang' }).getAttribute('href')).toBe('https://mail.google.com');
     expect(screen.getByText('Địa chỉ trang · Đúng host')).toBeTruthy();
     login.unmount();
@@ -121,10 +121,74 @@ describe('ItemView', () => {
     view(item({ ...emptyLogin(), name: 'Gmail' }), { onEdit, onTrash, onToggleFavorite });
     await user.click(screen.getByRole('button', { name: 'Sửa' }));
     await user.click(screen.getByRole('button', { name: 'Yêu thích' }));
-    await user.click(screen.getByRole('button', { name: 'Chuyển vào thùng rác' }));
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khác' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Chuyển vào thùng rác' }));
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onToggleFavorite).toHaveBeenCalledTimes(1);
     expect(onTrash).toHaveBeenCalledExactlyOnceWith('a1');
+  });
+
+  it('the "more" menu duplicates, archives and trashes; an archived item offers to unarchive and says where it went', async () => {
+    const user = userEvent.setup();
+    const onDuplicate = vi.fn();
+    const onArchive = vi.fn();
+    const live = view(item({ ...emptyLogin(), name: 'Gmail' }), { onDuplicate, onArchive });
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khác' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Nhân bản' }));
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khác' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Lưu trữ' }));
+    expect(onDuplicate).toHaveBeenCalledTimes(1);
+    expect(onArchive).toHaveBeenCalledExactlyOnceWith(true);
+    live.unmount();
+
+    view(item({ ...emptyLogin(), name: 'Old', archived: true }), { onDuplicate, onArchive });
+    expect(screen.getByText(/đang được lưu trữ/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khác' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Bỏ lưu trữ' }));
+    expect(onArchive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('shows tags, custom fields by type, and a card with its number and CVV masked', async () => {
+    const user = userEvent.setup();
+    const onOpenTag = vi.fn();
+    const login = view(
+      item({
+        ...emptyLogin(),
+        name: 'Ngân hàng',
+        tags: ['Tài chính', 'Gia đình'],
+        fields: [
+          { label: 'Mã khách hàng', value: 'KH-7781', type: 'text' },
+          { label: 'PIN', value: '904512', type: 'hidden' },
+          { label: 'Trang hỗ trợ', value: 'https://help.example/bank', type: 'url' },
+          { label: 'Không an toàn', value: 'javascript:alert(1)', type: 'url' },
+        ],
+      }),
+      { onOpenTag },
+    );
+    await user.click(screen.getByRole('button', { name: 'Gia đình' }));
+    expect(onOpenTag).toHaveBeenCalledExactlyOnceWith('Gia đình');
+    expect(screen.getByText('KH-7781')).toBeTruthy();
+    expect(screen.queryByText('904512')).toBeNull(); // hidden until revealed
+    expect(screen.getByTestId('custom-hidden').textContent).toBe('••••••••');
+    const links = screen.getAllByRole('link', { name: 'Mở liên kết' });
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://help.example/bank']); // only http(s) becomes a link
+    login.unmount();
+
+    view(item({ ...emptyCard(), name: 'Thẻ Visa', cardholder: 'NGUYEN VAN AN', number: '4111111111111111', expMonth: '03', expYear: '2031', cvv: '737' }));
+    expect(screen.getByText('Thẻ thanh toán · Chưa phân loại')).toBeTruthy();
+    expect(screen.getByTestId('card-number').textContent).toBe('•••• •••• •••• 1111');
+    expect(screen.getByTestId('card-cvv').textContent).toBe('•••');
+    expect(screen.getByText('03/2031')).toBeTruthy();
+    await user.click(screen.getAllByRole('button', { name: 'Hiện' })[0]!);
+    expect(screen.getByTestId('card-number').textContent).toBe('4111 1111 1111 1111');
+  });
+
+  it('an item written before tags and custom fields existed shows no empty groups', () => {
+    const old = { kind: 'login', name: 'Old', urls: [], username: 'u', password: 'p', notes: '', categoryId: null, favorite: false, passwordUpdatedAt: null } as ListItem['data'];
+    view(item(old));
+    expect(screen.getByRole('heading', { name: 'Old' })).toBeTruthy();
+    expect(screen.queryByText('Trường tùy chỉnh')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Nhãn' })).toBeNull();
   });
 
   it('deleting forever asks in a dialog first: cancel and Escape keep the item, confirm purges it', async () => {
@@ -204,5 +268,67 @@ describe('ItemForm', () => {
     expect(screen.getByLabelText('Tiêu đề')).toBeTruthy();
     expect(screen.getByLabelText('Nội dung')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hủy' })).toBeTruthy();
+  });
+
+  it('tags: Enter and comma add, repeats are ignored, suggestions add with a click, chips remove', async () => {
+    const user = userEvent.setup();
+    const p = form({ knownTags: ['Công việc', 'Gia đình'] });
+    const box = screen.getByLabelText('Nhãn');
+    await user.type(box, 'Ngân hàng{Enter}');
+    await user.type(box, 'ngân hàng,');
+    await user.type(box, 'cong');
+    await user.click(screen.getByRole('button', { name: 'Công việc' }));
+    expect(screen.getAllByTestId('tag-chip').map((c) => c.textContent)).toEqual(['Ngân hàng', 'Công việc']);
+    expect(p.onSave).not.toHaveBeenCalled(); // Enter in the tag box did not submit the form
+    await user.click(screen.getByRole('button', { name: 'Bỏ nhãn Ngân hàng' }));
+    await user.type(box, 'chưa nhấn enter');
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(p.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tags: ['Công việc', 'chưa nhấn enter'] }));
+  });
+
+  it('custom fields: add, pick a type, remove; empty rows are not saved', async () => {
+    const user = userEvent.setup();
+    const p = form();
+    await user.click(screen.getByRole('button', { name: 'Thêm trường' }));
+    await user.type(screen.getByLabelText('Nhãn trường 1'), 'PIN');
+    await user.selectOptions(screen.getByLabelText('Kiểu 1'), 'hidden');
+    await user.type(screen.getByLabelText('Giá trị 1'), '904512');
+    expect(screen.getByLabelText('Giá trị 1').getAttribute('type')).toBe('password');
+    await user.click(screen.getByRole('button', { name: 'Thêm trường' })); // left empty: dropped
+    await user.click(screen.getByRole('button', { name: 'Thêm trường' }));
+    await user.type(screen.getByLabelText('Nhãn trường 3'), 'Tạm');
+    await user.click(screen.getByRole('button', { name: 'Xóa trường 3' }));
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(p.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ fields: [{ label: 'PIN', value: '904512', type: 'hidden' }] }));
+  });
+
+  it('editing an old-shape item saves it without empty tags/fields keys and keeps unknown keys', async () => {
+    const user = userEvent.setup();
+    const old = { kind: 'login', name: 'Old', urls: [], username: 'u', password: 'p', notes: '', categoryId: null, favorite: false, passwordUpdatedAt: null, fromTheFuture: { keep: true } } as unknown as ListItem['data'];
+    const p = form({ initial: old, isNew: false });
+    expect(p.onDirtyChange).toHaveBeenLastCalledWith(false);
+    await user.type(screen.getByLabelText('Username'), '2');
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    const saved = (vi.mocked(p.onSave).mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(saved).toMatchObject({ username: 'u2', fromTheFuture: { keep: true } });
+    expect('tags' in saved || 'fields' in saved || 'archived' in saved).toBe(false);
+  });
+
+  it('a card: digits only for the number, two-digit year completed, bad year refused', async () => {
+    const user = userEvent.setup();
+    const p = form({ kind: 'card', initial: emptyCard() });
+    expect(screen.getByRole('heading', { name: 'Thêm thẻ thanh toán' })).toBeTruthy();
+    await user.type(screen.getByLabelText('Chủ thẻ'), ' NGUYEN VAN AN ');
+    await user.type(screen.getByLabelText('Số thẻ'), '4111 1111-1111 1111');
+    expect((screen.getByLabelText('Số thẻ') as HTMLInputElement).value).toBe('4111 1111 1111 1111');
+    await user.selectOptions(screen.getByLabelText('Tháng hết hạn'), '03');
+    await user.type(screen.getByLabelText('Năm hết hạn'), '203');
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Năm hết hạn không hợp lệ/);
+    await user.clear(screen.getByLabelText('Năm hết hạn'));
+    await user.type(screen.getByLabelText('Năm hết hạn'), '31');
+    await user.type(screen.getByLabelText('Mã bảo mật (CVV)'), '737');
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(p.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'card', name: 'NGUYEN VAN AN', cardholder: 'NGUYEN VAN AN', number: '4111111111111111', expMonth: '03', expYear: '2031', cvv: '737' }));
   });
 });

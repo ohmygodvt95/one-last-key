@@ -1,5 +1,5 @@
-import type { CategoryData, LoginData, NoteData, ProfileData, VaultItem } from '@my-password/core';
-import { emptyProfile } from '@my-password/core';
+import type { CardData, CategoryData, LoginData, NoteData, ProfileData, VaultItem } from '@my-password/core';
+import { emptyCard, emptyProfile } from '@my-password/core';
 import { describe, expect, it } from 'vitest';
 import { dicts } from '../i18n';
 import { groupByLetter, letterOf, listEntries, vaultCounts } from './unified';
@@ -11,6 +11,7 @@ const login = (id: string, over: Partial<LoginData> = {}, deletedAt: string | nu
 const note = (id: string, over: Partial<NoteData> = {}, deletedAt: string | null = null) =>
   item(id, { kind: 'note', name: id, notes: '', categoryId: null, favorite: false, ...over }, deletedAt);
 const profile = (id: string, over: Partial<ProfileData> = {}, deletedAt: string | null = null) => item(id, { ...emptyProfile(), name: id, ...over }, deletedAt);
+const card = (id: string, over: Partial<CardData> = {}) => item(id, { ...emptyCard(), name: id, ...over });
 const cat = (id: string, name: string) => item(id, { kind: 'category', name } satisfies CategoryData);
 
 const items: VaultItem[] = [
@@ -23,7 +24,7 @@ const items: VaultItem[] = [
   note('n-old', { name: 'Ghi chú cũ' }, '2026-01-01T00:00:00Z'),
   cat('c1', 'Tài chính'),
   item('s', { kind: 'settings', neverSave: [], generator: {} as never, autoLockMinutes: 15 }),
-  item('u', { kind: 'card', name: 'From the future' }),
+  item('u', { kind: 'passkey', name: 'From the future' }),
 ];
 const ids = (r: { item: VaultItem }[]) => r.map((e) => e.item.id);
 
@@ -84,6 +85,59 @@ describe('listEntries', () => {
 
   it('sorts by most recently changed (highest revision first)', () => {
     expect(ids(listEntries(items, { type: 'all' }, '', 'recent'))).toEqual(['p-home', 'n-codes', 'n-wifi', 'l-git', 'l-bank']);
+  });
+});
+
+describe('phase 3: cards, tags, custom fields, archive', () => {
+  const more: VaultItem[] = [
+    ...items,
+    card('k-visa', { name: 'Thẻ Visa', cardholder: 'NGUYEN VAN AN', number: '4111111111111111', cvv: '737', tags: ['Tài chính'] }),
+    login('l-tagged', { name: 'Tagged', tags: ['Công việc', 'tài chính'], fields: [{ label: 'Mã khách hàng', value: 'KH-7781', type: 'text' }, { label: 'PIN', value: '904512', type: 'hidden' }] }),
+    login('l-arch', { name: 'Archived', username: 'octo-old', archived: true, tags: ['Công việc'] }),
+    note('n-arch-trash', { name: 'Archived then trashed', archived: true }, '2026-01-01T00:00:00Z'),
+  ];
+
+  it('cards are listed, have their own filter, and show brand and last four digits', () => {
+    expect(ids(listEntries(more, { type: 'cards' }))).toEqual(['k-visa']);
+    expect(listEntries(more, { type: 'cards' })[0]).toMatchObject({ kind: 'card', subtitle: 'Visa •••• 1111' });
+    expect(ids(listEntries(more, { type: 'all' }))).toContain('k-visa');
+  });
+
+  it('never searches a card number or CVV, but finds the cardholder', () => {
+    expect(listEntries(more, { type: 'all' }, '4111111111111111')).toEqual([]);
+    expect(listEntries(more, { type: 'all' }, '737')).toEqual([]);
+    expect(ids(listEntries(more, { type: 'all' }, 'nguyen van an'))).toContain('k-visa');
+  });
+
+  it('a tag filter lists every kind carrying the tag, whatever its case', () => {
+    expect(ids(listEntries(more, { type: 'tag', tag: 'tài chính' }))).toEqual(['l-tagged', 'k-visa']);
+    expect(ids(listEntries(more, { type: 'tag', tag: 'Công việc' }))).toEqual(['l-tagged']);
+  });
+
+  it('search finds tags and custom fields; a hidden field only by its label', () => {
+    expect(listEntries(more, { type: 'all' }, 'cong viec')[0]).toMatchObject({ item: { id: 'l-tagged' } });
+    const byValue = listEntries(more, { type: 'all' }, 'kh-7781');
+    expect(ids(byValue)).toEqual(['l-tagged']);
+    expect(byValue[0]!.match!.label(dicts.vi)).toBe('Mã khách hàng');
+    expect(ids(listEntries(more, { type: 'all' }, 'pin'))).toContain('l-tagged');
+    expect(listEntries(more, { type: 'all' }, '904512')).toEqual([]);
+  });
+
+  it('archived items show only under Archive: not in All, kinds, tags, or search', () => {
+    expect(ids(listEntries(more, { type: 'archive' }))).toEqual(['l-arch']);
+    for (const f of [{ type: 'all' }, { type: 'logins' }, { type: 'tag', tag: 'Công việc' }, { type: 'category', id: null }] as const) expect(ids(listEntries(more, f))).not.toContain('l-arch');
+    expect(listEntries(more, { type: 'all' }, 'octo-old')).toEqual([]);
+    expect(ids(listEntries(more, { type: 'archive' }, 'octo-old'))).toEqual(['l-arch']);
+  });
+
+  it('a trashed item is in the trash even if it was archived', () => {
+    expect(ids(listEntries(more, { type: 'trash' }))).toContain('n-arch-trash');
+    expect(ids(listEntries(more, { type: 'archive' }))).not.toContain('n-arch-trash');
+  });
+
+  it('counts leave archived items out of everything but the archive', () => {
+    const c = vaultCounts(more);
+    expect(c).toMatchObject({ all: 7, archive: 1, trash: 3, byKind: { login: 3, note: 2, profile: 1, card: 1 } });
   });
 });
 

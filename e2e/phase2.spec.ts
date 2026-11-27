@@ -67,7 +67,7 @@ test('password generator: options, copy, use in form, remembered', async ({ page
   await page.getByRole('button', { name: 'Dùng mật khẩu này' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByLabel('Mật khẩu', { exact: true })).toHaveValue(toUse);
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await page.getByRole('button', { name: 'Hiện' }).click();
   await expect(page.getByTestId('password-value')).toHaveText(toUse);
 

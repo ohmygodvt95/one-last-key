@@ -30,7 +30,7 @@ test('production stack: first login, create vault, add, reload, unlock', async (
   await page.getByLabel('Tên', { exact: true }).fill('Prod item');
   await page.getByLabel('Username', { exact: true }).fill('me');
   await page.getByLabel('Mật khẩu', { exact: true }).fill('prod-secret');
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Prod item' })).toBeVisible();
 
   await page.reload();

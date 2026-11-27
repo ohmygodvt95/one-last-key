@@ -79,6 +79,6 @@ export async function addLogin(page: Page, name: string, url: string, username: 
   await page.getByLabel('Địa chỉ trang 1').fill(url);
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
 }

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { EXT_ID, addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
-import { SITE_A, createVault, listItem, nav, resetDb, signIn } from './helpers';
+import { SITE_A, createVault, listItem, nav, resetDb, signIn, moveToTrash } from './helpers';
 
 // The end-of-phase review set: main screens in light and dark at 1280px, the key ones at 390px too.
 // Visual review only: runs when SHOT_DIR is set.
@@ -32,7 +32,7 @@ async function addNote(page: Page, title: string, body: string) {
   await page.getByRole('menuitem', { name: 'Thêm ghi chú' }).click();
   await page.getByLabel('Tiêu đề').fill(title);
   await page.getByLabel('Nội dung').fill(body);
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 }
 
@@ -88,7 +88,7 @@ test('review screenshots: web vault', async ({ browser }) => {
         await page.getByLabel('Mật khẩu', { exact: true }).fill('Correct-Horse-Battery-Staple-92');
         await page.getByLabel('Ghi chú').fill('Tài khoản công ty. Mã khôi phục nằm trong ghi chú “Mã khôi phục GitHub”.');
       }
-      await page.getByRole('button', { name: 'Lưu' }).click();
+      await page.getByRole('button', { name: 'Lưu', exact: true }).click();
       await expect(page.getByRole('heading', { name })).toBeVisible();
       await page.getByRole('button', { name: 'Yêu thích' }).last().click();
     }
@@ -104,7 +104,7 @@ test('review screenshots: web vault', async ({ browser }) => {
   await page.getByLabel('Địa chỉ', { exact: true }).fill('12 Lê Lợi, phường Bến Nghé');
   await page.getByLabel('Quận/Huyện/Thành phố').fill('Quận 1');
   await page.getByLabel('Tỉnh/Thành phố').fill('TP Hồ Chí Minh');
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Nhà riêng' })).toBeVisible();
   await shots(page, dir!, 'profile-detail');
 
@@ -198,7 +198,7 @@ test('review screenshots: web vault', async ({ browser }) => {
   // Trash: the item just moved there, with the Undo toast still up.
   await nav(page).getByRole('button', { name: /Tất cả/ }).click();
   await listItem(page, /^Zalo/).click();
-  await page.getByRole('button', { name: 'Chuyển vào thùng rác' }).click();
+  await moveToTrash(page);
   const toast = page.getByRole('status').filter({ hasText: 'Đã chuyển vào thùng rác' });
   await expect(toast).toBeVisible();
   await nav(page).getByRole('button', { name: /Thùng rác/ }).click();

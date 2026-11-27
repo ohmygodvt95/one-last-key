@@ -14,7 +14,7 @@ test('quick find: Ctrl+K finds any item, runs commands and copies fields from th
   await page.getByRole('banner').getByRole('button', { name: 'Thêm' }).click();
   await page.getByLabel('Tiêu đề').fill('Wifi nhà');
   await page.getByLabel('Nội dung').fill('SSID: NhaMinh\nmật khẩu: rất-khó-đoán');
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Wifi nhà' })).toBeVisible();
   await nav(page).getByRole('button', { name: /Tất cả/ }).click();
 

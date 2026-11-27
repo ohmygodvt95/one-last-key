@@ -1,4 +1,4 @@
-import { FolderOpen, KeyRound, Puzzle, SearchX, Star, Trash2, Upload } from 'lucide-react';
+import { Archive, FolderOpen, KeyRound, Puzzle, SearchX, Star, Tag, Trash2, Upload } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { MARK_BOW, MARK_SHAFT } from '@my-password/ui/brand';
 import { Button, EmptyState, Kbd, LogoMark } from '../components/ui';
@@ -110,6 +110,13 @@ export function EmptyList({ filter, query, onAdd, onClearSearch }: { filter: Fil
     icon = <Trash2 size={22} />;
     text = t.emptyTrash;
     add = null;
+  } else if (filter.type === 'archive') {
+    icon = <Archive size={22} />;
+    text = t.emptyArchive;
+    add = null;
+  } else if (filter.type === 'tag') {
+    icon = <Tag size={22} />;
+    text = t.emptyTag;
   } else if (filter.type === 'category') {
     icon = <FolderOpen size={22} />;
     text = filter.id === null ? t.empty : t.emptyCategory;

@@ -1,4 +1,4 @@
-import { type LoginData, type NoteData, type ProfileData, type VaultItem, isCategory, isLogin, isNote, isProfile, registrableDomain } from '@my-password/core';
+import { type LoginData, type NoteData, type ProfileData, type VaultItem, isArchived, isCategory, isLogin, isNote, isProfile, registrableDomain } from '@my-password/core';
 
 export type Filter =
   | { type: 'all' }
@@ -8,7 +8,10 @@ export type Filter =
   | { type: 'trash' }
   | { type: 'logins' }
   | { type: 'profiles' }
-  | { type: 'notes' };
+  | { type: 'notes' }
+  | { type: 'cards' }
+  | { type: 'tag'; tag: string }
+  | { type: 'archive' };
 
 export type LoginItem = VaultItem & { data: LoginData };
 
@@ -48,7 +51,7 @@ export function applyFilter(items: VaultItem[], filter: Filter, query: string): 
 export function siteGroups(items: VaultItem[]): { domain: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const i of items) {
-    if (i.deletedAt || !isLogin(i.data)) continue;
+    if (i.deletedAt || !isLogin(i.data) || isArchived(i.data)) continue;
     for (const d of itemDomains(i.data)) counts.set(d, (counts.get(d) ?? 0) + 1);
   }
   return [...counts].map(([domain, count]) => ({ domain, count })).sort((a, b) => a.domain.localeCompare(b.domain));

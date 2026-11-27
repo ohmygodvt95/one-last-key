@@ -1,4 +1,5 @@
 import { parseCsv } from './csv';
+import type { CardData, CustomField } from './items';
 
 export type ImportedLogin = {
   name: string;
@@ -13,13 +14,18 @@ export type ImportedLogin = {
   passwordUpdatedAt?: string | null;
   totp?: string;
   history?: { password: string; changedAt: string }[];
-};
+} & ImportedExtras;
 
-export type ImportedNote = { name: string; notes: string; favorite: boolean; categoryName: string | null };
+/** Optional on every imported item; absent in formats that have no such thing. */
+export type ImportedExtras = { tags?: string[]; fields?: CustomField[]; archived?: boolean };
+
+export type ImportedNote = { name: string; notes: string; favorite: boolean; categoryName: string | null } & ImportedExtras;
 
 export type ImportedProfile = Omit<import('./items').ProfileData, 'kind' | 'categoryId'> & { categoryName: string | null };
 
-export type ImportSource = 'lastpass' | 'chrome' | 'my-password';
+export type ImportedCard = Omit<CardData, 'kind' | 'categoryId'> & { categoryName: string | null };
+
+export type ImportSource = 'lastpass' | 'chrome' | 'my-password' | 'bitwarden' | 'bitwarden-csv' | '1password' | 'keepass' | 'firefox';
 
 export type ParsedImport = {
   source: ImportSource;
@@ -28,8 +34,10 @@ export type ParsedImport = {
   skipped: { row: number; reason: 'secure_note' | 'empty' }[];
   /** Address profiles (own exports only). */
   profiles?: ImportedProfile[];
-  /** Secure notes (LastPass and own exports). */
+  /** Secure notes (LastPass, Bitwarden and own exports). */
   notes?: ImportedNote[];
+  /** Payment cards (Bitwarden JSON and own exports). */
+  cards?: ImportedCard[];
 };
 
 export type ImportFormatErrorCode = 'unknown_format' | 'missing_columns' | 'invalid_json' | 'unsupported_version' | 'encrypted';

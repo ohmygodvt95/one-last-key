@@ -1,11 +1,14 @@
 import { ApiError } from './api';
-import type { ImportedLogin, ImportedNote, ImportedProfile, ParsedImport } from './importers';
-import { type CategoryData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCategory, isLogin, isNote, isProfile } from './items';
+import type { ImportedCard, ImportedExtras, ImportedLogin, ImportedNote, ImportedProfile, ParsedImport } from './importers';
+import { type CardData, type CategoryData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, type VaultItem, isCard, isCategory, isLogin, isNote, isProfile, withExtras } from './items';
 import type { VaultStore } from './sync';
 
 /** A duplicate login whose existing copy has no 2FA key, while the file has one. */
 export type TotpAdd = { id: string; name: string; totp: string };
-export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; notes: ImportedNote[]; duplicates: number; totpAdds: TotpAdd[] };
+export type ImportPlan = { newCategories: string[]; logins: ImportedLogin[]; profiles: ImportedProfile[]; notes: ImportedNote[]; cards: ImportedCard[]; duplicates: number; totpAdds: TotpAdd[] };
+
+/** Splits the optional extras off an imported row and applies them the way an edit would (no empty keys). */
+const applyExtras = <D extends LoginData | NoteData | ProfileData | CardData>(data: D, x: ImportedExtras): D => withExtras(data, { tags: x.tags ?? [], fields: x.fields ?? [], archived: x.archived === true });
 
 const profileKey = (p: { name: string } & Record<string, unknown>) => JSON.stringify([p.name, ...PROFILE_FIELDS.map((f) => p[f])]);
 
@@ -77,8 +80,20 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
     seenNotes.add(k);
     notes.push(n);
   }
+  const cardKey = (c: { name: string; number: string; expMonth: string; expYear: string }) => JSON.stringify([c.name.trim(), c.number, c.expMonth, c.expYear]);
+  const seenCards = new Set(existing.filter((i) => !i.deletedAt && isCard(i.data)).map((i) => cardKey(i.data as CardData)));
+  const cards: ImportedCard[] = [];
+  for (const c of parsed.cards ?? []) {
+    const k = cardKey(c);
+    if (seenCards.has(k)) {
+      duplicates++;
+      continue;
+    }
+    seenCards.add(k);
+    cards.push(c);
+  }
   const have = new Set(existing.filter((i) => !i.deletedAt && isCategory(i.data)).map((i) => foldName((i.data as CategoryData).name)));
-  const used = new Set([...logins, ...profiles, ...notes].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
+  const used = new Set([...logins, ...profiles, ...notes, ...cards].map((l) => l.categoryName).filter((c): c is string => !!c).map(foldName));
   const wanted = parsed.source === 'my-password' ? parsed.categories : parsed.categories.filter((c) => used.has(foldName(c)));
   const newCategories: string[] = [];
   for (const c of wanted) {
@@ -88,7 +103,7 @@ export function planImport(existing: VaultItem[], parsed: ParsedImport): ImportP
       newCategories.push(c);
     }
   }
-  return { newCategories, logins, profiles, notes, duplicates, totpAdds };
+  return { newCategories, logins, profiles, notes, cards, duplicates, totpAdds };
 }
 
 /** Creates the planned categories and logins one by one; a failing item does not stop the rest. */
@@ -130,7 +145,7 @@ export async function runImport(
       ...(l.history?.length ? { history: l.history } : {}),
     };
     try {
-      await store.save(null, data);
+      await store.save(null, applyExtras(data, l));
       imported++;
     } catch (e) {
       failed.push({ name: l.name, error: errorCode(e) });
@@ -138,10 +153,10 @@ export async function runImport(
     step();
   }
   for (const p of plan.profiles ?? []) {
-    const { categoryName, ...fields } = p;
+    const { categoryName, tags: _tags, fields: _fields, archived: _archived, ...fields } = p;
     const data: ProfileData = { ...fields, kind: 'profile', categoryId: (categoryName && categoryIds.get(foldName(categoryName))) || null };
     try {
-      await store.save(null, data);
+      await store.save(null, applyExtras(data, p));
       imported++;
     } catch (e) {
       failed.push({ name: p.name, error: errorCode(e) });
@@ -151,10 +166,20 @@ export async function runImport(
   for (const n of plan.notes ?? []) {
     const data: NoteData = { kind: 'note', name: n.name, notes: n.notes, favorite: n.favorite, categoryId: (n.categoryName && categoryIds.get(foldName(n.categoryName))) || null };
     try {
-      await store.save(null, data);
+      await store.save(null, applyExtras(data, n));
       imported++;
     } catch (e) {
       failed.push({ name: n.name, error: errorCode(e) });
+    }
+    step();
+  }
+  for (const c of plan.cards ?? []) {
+    const data: CardData = { kind: 'card', name: c.name, cardholder: c.cardholder, number: c.number, expMonth: c.expMonth, expYear: c.expYear, cvv: c.cvv, notes: c.notes, favorite: c.favorite, categoryId: (c.categoryName && categoryIds.get(foldName(c.categoryName))) || null };
+    try {
+      await store.save(null, applyExtras(data, c));
+      imported++;
+    } catch (e) {
+      failed.push({ name: c.name, error: errorCode(e) });
     }
     step();
   }
@@ -177,7 +202,7 @@ export async function runImport(
 
 /** Number of writes runImport will make (for progress bars). */
 export function importTotal(plan: ImportPlan): number {
-  return plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0) + (plan.notes?.length ?? 0) + (plan.totpAdds?.length ?? 0);
+  return plan.newCategories.length + plan.logins.length + (plan.profiles?.length ?? 0) + (plan.notes?.length ?? 0) + (plan.cards?.length ?? 0) + (plan.totpAdds?.length ?? 0);
 }
 
 /** Syncs first, then plans: the local cache may miss items written by another

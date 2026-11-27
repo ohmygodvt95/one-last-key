@@ -1,4 +1,4 @@
-import { ApiError, isLogin, withPasswordChange } from '@my-password/core';
+import { ApiError, allTags, duplicateItem, isLogin, withExtras, withPasswordChange } from '@my-password/core';
 import { ChevronDown, ChevronLeft, CircleUserRound, Menu as MenuIcon, Plus, WandSparkles } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Drawer, IconButton, Menu, MenuItem, MenuSeparator, SearchInput, Tooltip, cx, useConfirm, useToast } from '../components/ui';
@@ -57,6 +57,8 @@ function Vault() {
 
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Editing | null>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
   const [manageOpen, setManageOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
@@ -110,6 +112,7 @@ function Vault() {
   const cats = useMemo(() => listCategories(items), [items]);
   const sites = useMemo(() => siteGroups(items), [items]);
   const counts = useMemo(() => vaultCounts(items), [items]);
+  const tags = useMemo(() => allTags(items), [items]);
   const entries = useMemo(() => (route.view === 'list' ? listEntries(items, filter, query, sort) : []), [items, route.view, filter, query, sort]);
   const selected = useMemo(() => (itemId ? (items.find((i): i is ListItem => i.id === itemId && isListItem(i)) ?? null) : null), [items, itemId]);
 
@@ -118,8 +121,9 @@ function Vault() {
     if (route.view !== 'list') return;
     const found = route.itemId ? store.get(route.itemId) : undefined;
     if (route.itemId && !(found && isListItem(found))) navigate({ ...route, itemId: null }, { replace: true, force: true });
+    else if (route.filter.type === 'tag' && !tags.some((x) => x.tag.toLocaleLowerCase('vi') === (route.filter as { tag: string }).tag.toLocaleLowerCase('vi')) && !editingRef.current) navigate(HOME, { replace: true, force: true });
     else if (route.filter.type === 'category' && route.filter.id && !cats.some((c) => c.id === (route.filter as { id: string }).id)) navigate(HOME, { replace: true, force: true });
-  }, [route, items, cats, store, navigate]);
+  }, [route, items, cats, tags, store, navigate]);
 
   useEffect(() => {
     if (selected && !selected.deletedAt) touchRecent(selected.id);
@@ -164,7 +168,7 @@ function Vault() {
   };
 
   async function startNew(wanted?: KindId) {
-    const base: Filter = route.view === 'list' && route.filter.type !== 'trash' ? route.filter : ALL;
+    const base: Filter = route.view === 'list' && route.filter.type !== 'trash' && route.filter.type !== 'archive' ? route.filter : ALL;
     const kind = wanted ?? kindOfFilter(base) ?? 'login';
     // A list of one kind (or of one site's logins) cannot show another kind: add it under All.
     const fits = (kindOfFilter(base) ?? kind) === kind && (base.type !== 'site' || kind === 'login');
@@ -172,6 +176,7 @@ function Vault() {
     const draft = KINDS[kind].empty();
     if (target.filter.type === 'category' && target.filter.id) draft.categoryId = target.filter.id;
     if (target.filter.type === 'favorites' && 'favorite' in draft) draft.favorite = true;
+    if (target.filter.type === 'tag') draft.tags = [target.filter.tag];
     if (target.filter.type === 'site' && draft.kind === 'login') draft.urls = [{ url: `https://${target.filter.domain}`, match: 'domain' }];
     if (await go(target)) setEditing({ at: routePath(target), id: null, kind, draft, baseRevision: 0, nonce: ++formCount.current });
   }
@@ -221,6 +226,28 @@ function Vault() {
       deselect(id);
       toast.show({ id: 'trash', message: t.deletedForever });
     }, fail);
+
+  /** Archived items leave every list but the archive; unarchiving puts them back. Either way: one click to undo. */
+  const setArchived = (item: ListItem, archived: boolean) => {
+    const flip = (id: string, to: boolean) => {
+      const cur = store.get(id);
+      return cur && !cur.deletedAt ? store.save(id, withExtras(cur.data, { archived: to }), cur.revision) : Promise.resolve(null);
+    };
+    flip(item.id, archived).then(() => {
+      deselect(item.id);
+      toast.show({ id: 'archive', message: archived ? t.archived : t.unarchived, duration: 8000, action: { label: t.undo, onClick: () => void flip(item.id, !archived).catch(fail) } });
+    }, fail);
+  };
+  /** Saves a copy as a new item and opens it. */
+  const duplicate = (item: ListItem) => {
+    store.save(null, duplicateItem(item.data, t.copyOf)).then((copy) => {
+      const here = routeRef.current;
+      const stay = here.view === 'list' && here.filter.type !== 'archive' && here.filter.type !== 'favorites';
+      navigate({ view: 'list', filter: stay ? here.filter : ALL, itemId: copy.id }, { replace: true, force: true });
+      toast.show({ id: 'save', message: t.duplicated, tone: 'success' });
+    }, fail);
+  };
+  const openTag = (tag: string) => void go({ view: 'list', filter: { type: 'tag', tag }, itemId: null });
 
   /** Moves the selection through the visible list (arrow keys, Home/End). */
   function move(where: 'next' | 'prev' | 'first' | 'last') {
@@ -304,6 +331,7 @@ function Vault() {
       route={route}
       onNavigate={openRoute}
       categories={cats}
+      tags={tags}
       siteCount={sites.length}
       counts={counts}
       onManageCategories={() => setManageOpen(true)}
@@ -326,6 +354,10 @@ function Vault() {
         ? t.favorites
         : filter.type === 'trash'
           ? t.trash
+          : filter.type === 'archive'
+            ? t.archive
+            : filter.type === 'tag'
+              ? filter.tag
           : filter.type === 'site'
             ? filter.domain
             : filter.type === 'category'
@@ -449,6 +481,7 @@ function Vault() {
                     isNew={activeEditing.id === null}
                     initial={activeEditing.draft}
                     categories={cats}
+                    knownTags={tags.map((x) => x.tag)}
                     store={store}
                     onSave={save}
                     onCancel={() => void cancelEdit()}
@@ -467,6 +500,9 @@ function Vault() {
                     onRestore={(id) => void restore(id)}
                     onPurge={(id) => void purge(id)}
                     onToggleFavorite={() => toggleFavorite(selected)}
+                    onDuplicate={() => duplicate(selected)}
+                    onArchive={(a) => setArchived(selected, a)}
+                    onOpenTag={openTag}
                   />
                 ) : vaultEmpty ? (
                   firstRun

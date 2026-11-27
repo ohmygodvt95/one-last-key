@@ -1,4 +1,4 @@
-import { type VaultItem, parseTotp, totpCode } from '@my-password/core';
+import { type VaultItem, isArchived, parseTotp, totpCode } from '@my-password/core';
 import { Copy, ExternalLink, Hash, KeyRound, Keyboard, Lock, Pencil, RefreshCw, Settings, ShieldCheck, User, WandSparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type CommandAction, type CommandGroup, type CommandItem, CommandPalette, Kbd } from '../components/ui';
@@ -75,6 +75,9 @@ export function QuickFind(p: QuickFindProps) {
       if (url) out.push({ id: 'open', label: t.open, icon: <ExternalLink size={15} />, onSelect: () => void window.open(url, '_blank', 'noopener,noreferrer') });
     } else if (d.kind === 'note') {
       if (d.notes) out.push({ id: 'copy', label: t.copyNote, icon: <Copy size={15} />, onSelect: () => void copy(d.notes) });
+    } else if (d.kind === 'card') {
+      if (d.number) out.push({ id: 'number', label: t.copyCardNumber, icon: <Copy size={15} />, onSelect: () => void copy(d.number, { secret: true }) });
+      if (d.cvv) out.push({ id: 'cvv', label: t.copyCvv, icon: <Copy size={15} />, onSelect: () => void copy(d.cvv, { secret: true }) });
     } else {
       if (d.email) out.push({ id: 'email', label: `${t.copy} ${t.profileFields.email}`, icon: <Copy size={15} />, onSelect: () => void copy(d.email) });
       if (d.phone) out.push({ id: 'phone', label: `${t.copy} ${t.profileFields.phone}`, icon: <Copy size={15} />, onSelect: () => void copy(d.phone) });
@@ -121,7 +124,7 @@ export function QuickFind(p: QuickFindProps) {
     ].map((c) => ({ ...c, icon: <CommandIcon>{c.icon}</CommandIcon>, title: <Highlight text={c.text} query={query} /> }));
 
     if (!q) {
-      const live = new Map(p.items.filter((i): i is ListItem => isListItem(i) && !i.deletedAt).map((i) => [i.id, i]));
+      const live = new Map(p.items.filter((i): i is ListItem => isListItem(i) && !i.deletedAt && !isArchived(i.data)).map((i) => [i.id, i]));
       const recent = recentIds()
         .map((id) => live.get(id))
         .filter((i): i is ListItem => !!i)

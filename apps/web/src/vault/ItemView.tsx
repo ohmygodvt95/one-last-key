@@ -1,7 +1,7 @@
-import { type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, parseTotp, totpCode, totpRemaining } from '@my-password/core';
-import { ALargeSmall, ArrowLeft, Check, ChevronRight, ExternalLink, Eye, EyeOff, Pencil, RotateCcw, Star, Trash2 } from 'lucide-react';
+import { type CardData, type CustomField, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, cardExpired, expiryText, fieldsOf, formatCardNumber, isArchived, luhnValid, parseTotp, tagsOf, totpCode, totpRemaining } from '@my-password/core';
+import { ALargeSmall, Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, CopyPlus, Ellipsis, ExternalLink, Eye, EyeOff, Pencil, RotateCcw, Star, Tag, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, DetailHeader, DetailShell, FieldGroup, FieldRow, IconButton, PasswordText, StrengthBar, Tooltip, cx, useConfirm } from '../components/ui';
+import { Alert, Badge, Button, DetailHeader, DetailShell, FieldGroup, FieldRow, IconButton, Menu, MenuItem, MenuSeparator, PasswordText, StrengthBar, Tooltip, cx, useConfirm } from '../components/ui';
 import { useCopy } from '../copy';
 import { useT } from '../i18n';
 import { EntryIcon } from './EntryIcon';
@@ -112,6 +112,30 @@ export function PasswordField({ label, value, current = true }: { label: ReactNo
       </CopyField>
       {current && <LargeType value={value} open={large} onOpenChange={setLarge} />}
     </>
+  );
+}
+
+/** A secret other than the login password (CVV, card number, hidden custom field): masked until revealed, copied with auto-clear. */
+export function SecretField({ label, value, copyLabel, masked, shown: display, testId }: { label: ReactNode; value: string; copyLabel: string; /** What to show while hidden. */ masked?: string; /** How to show the revealed value (default: as is). */ shown?: string; testId?: string }) {
+  const t = useT();
+  const [shown, setShown] = useState(false);
+  if (!value) return null;
+  return (
+    <CopyField
+      label={label}
+      value={value}
+      secret
+      copyLabel={copyLabel}
+      actions={
+        <IconButton label={shown ? t.hide : t.show} onClick={() => setShown((s) => !s)}>
+          {shown ? <EyeOff size={15} /> : <Eye size={15} />}
+        </IconButton>
+      }
+    >
+      <span data-testid={testId} className="block min-h-5 font-mono">
+        {shown ? <span className="break-all">{display ?? value}</span> : <span className="tracking-wider text-fg-muted">{masked ?? '•'.repeat(8)}</span>}
+      </span>
+    </CopyField>
   );
 }
 
@@ -263,11 +287,84 @@ function ProfileFields({ d }: { d: ProfileData }) {
   );
 }
 
+function CardFields({ d }: { d: CardData }) {
+  const t = useT();
+  const expiry = expiryText(d, true);
+  const expired = cardExpired(d);
+  return (
+    <>
+      {(d.cardholder || d.number || expiry || d.cvv) && (
+        <FieldGroup>
+          <CopyField label={t.cardholder} value={d.cardholder} copyLabel={`${t.copy} ${t.cardholder}`} />
+          <SecretField label={t.cardNumber} value={d.number} copyLabel={t.copyCardNumber} masked={`•••• •••• •••• ${d.number.slice(-4)}`} shown={formatCardNumber(d.number)} testId="card-number" />
+          <CopyField label={t.cardExpiry} value={expiry} copyLabel={`${t.copy} ${t.cardExpiry}`} mono actions={expired ? <Badge tone="danger" className="mr-1.5">{t.cardExpired}</Badge> : undefined} />
+          <SecretField label={t.cardCvv} value={d.cvv} copyLabel={t.copyCvv} masked="•••" testId="card-cvv" />
+        </FieldGroup>
+      )}
+      {d.number && !luhnValid(d.number) && <Alert tone="warning">{t.cardNumberSuspect}</Alert>}
+      {d.notes && (
+        <FieldGroup>
+          <CopyField label={t.notes} value={d.notes} copyLabel={`${t.copy}: ${t.notes}`}>
+            <span className="block break-words whitespace-pre-wrap">{d.notes}</span>
+          </CopyField>
+        </FieldGroup>
+      )}
+    </>
+  );
+}
+
+/** The person's own fields, for any kind. A link opens only when it is http(s). */
+function CustomFields({ fields }: { fields: CustomField[] }) {
+  const t = useT();
+  const shown = fields.filter((f) => f.value);
+  if (shown.length === 0) return null;
+  return (
+    <FieldGroup title={t.customFields}>
+      {shown.map((f, i) =>
+        f.type === 'hidden' ? (
+          <SecretField key={i} label={f.label || t.fieldValue} value={f.value} copyLabel={`${t.copy}: ${f.label}`} testId="custom-hidden" />
+        ) : (
+          <CopyField
+            key={i}
+            label={f.label || t.fieldValue}
+            value={f.value}
+            copyLabel={`${t.copy}: ${f.label}`}
+            actions={
+              f.type === 'url' && /^https?:\/\//i.test(f.value) ? (
+                <a href={f.value} target="_blank" rel="noopener noreferrer" title={t.openLink} aria-label={t.openLink} className="focus-ring inline-flex size-8 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-sunken hover:text-fg">
+                  <ExternalLink size={15} />
+                </a>
+              ) : undefined
+            }
+          >
+            <span className="block break-words whitespace-pre-wrap">{f.value}</span>
+          </CopyField>
+        ),
+      )}
+    </FieldGroup>
+  );
+}
+
+function Tags({ tags, onOpen }: { tags: string[]; onOpen?: (tag: string) => void }) {
+  const t = useT();
+  if (tags.length === 0) return null;
+  return (
+    <div role="group" aria-label={t.tags} className="flex flex-wrap items-center gap-1.5 px-1">
+      <Tag size={14} aria-hidden="true" className="text-fg-subtle" />
+      {tags.map((tag) => (
+        <button key={tag} type="button" onClick={() => onOpen?.(tag)} className="focus-ring inline-flex h-6 max-w-full items-center rounded-full bg-accent-soft px-2.5 text-xs font-medium text-accent-text transition-colors hover:bg-accent/20">
+          <span className="truncate">{tag}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The detail pane for an item of any kind: a fixed header with the item's actions over cards
  * of click-to-copy fields. Each kind only supplies its fields; add a kind by adding a case below.
  */
-export function ItemView({ item, categories, onBack, onEdit, onTrash, onRestore, onPurge, onToggleFavorite }: {
+export function ItemView({ item, categories, notices, onBack, onEdit, onTrash, onRestore, onPurge, onToggleFavorite, onDuplicate, onArchive, onOpenTag }: {
   item: ListItem;
   categories: Category[];
   onBack: () => void;
@@ -276,12 +373,19 @@ export function ItemView({ item, categories, onBack, onEdit, onTrash, onRestore,
   onRestore: (id: string) => void;
   onPurge: (id: string) => void;
   onToggleFavorite: () => void;
+  /** Warnings about this item (health), shown above its fields. */
+  notices?: ReactNode;
+  onDuplicate?: () => void;
+  /** Archives or unarchives, depending on `archived`. */
+  onArchive?: (archived: boolean) => void;
+  onOpenTag?: (tag: string) => void;
 }) {
   const t = useT();
   const { confirm, dialog } = useConfirm({ cancelLabel: t.cancel });
   const d = item.data;
   const def = kindOf(d);
   const inTrash = !!item.deletedAt;
+  const archived = isArchived(d);
   const category = categories.find((c) => c.id === d.categoryId)?.name ?? t.uncategorized;
   const favorite = 'favorite' in d && d.favorite === true;
 
@@ -306,10 +410,28 @@ export function ItemView({ item, categories, onBack, onEdit, onTrash, onRestore,
           <Pencil size={14} /> {t.edit}
         </Button>
       </Tooltip>
-      {/* Duplicate and Archive (phase 3) join this in a "more" menu; alone, Trash stays one click away. */}
-      <IconButton label={t.moveToTrash} onClick={() => onTrash(item.id)}>
-        <Trash2 size={16} />
-      </IconButton>
+      <Menu
+        trigger={
+          <IconButton label={t.itemMenu}>
+            <Ellipsis size={17} />
+          </IconButton>
+        }
+      >
+        {onDuplicate && (
+          <MenuItem icon={<CopyPlus size={15} />} onSelect={onDuplicate}>
+            {t.duplicate}
+          </MenuItem>
+        )}
+        {onArchive && (
+          <MenuItem icon={archived ? <ArchiveRestore size={15} /> : <Archive size={15} />} onSelect={() => onArchive(!archived)}>
+            {archived ? t.unarchive : t.archive}
+          </MenuItem>
+        )}
+        {(onDuplicate || onArchive) && <MenuSeparator />}
+        <MenuItem icon={<Trash2 size={15} />} tone="danger" onSelect={() => onTrash(item.id)}>
+          {t.moveToTrash}
+        </MenuItem>
+      </Menu>
     </>
   );
 
@@ -330,7 +452,11 @@ export function ItemView({ item, categories, onBack, onEdit, onTrash, onRestore,
       }
     >
       {inTrash && <Alert tone="warning">{t.inTrashNotice}</Alert>}
-      {d.kind === 'login' ? <LoginFields d={d} itemId={item.id} /> : d.kind === 'note' ? <NoteFields d={d} /> : <ProfileFields d={d} />}
+      {!inTrash && archived && <Alert tone="info">{t.archivedNotice}</Alert>}
+      {!inTrash && notices}
+      {d.kind === 'login' ? <LoginFields d={d} itemId={item.id} /> : d.kind === 'note' ? <NoteFields d={d} /> : d.kind === 'card' ? <CardFields d={d} /> : <ProfileFields d={d} />}
+      <CustomFields fields={fieldsOf(d)} />
+      <Tags tags={tagsOf(d)} onOpen={inTrash ? undefined : onOpenTag} />
       {dialog}
     </DetailShell>
   );

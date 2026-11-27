@@ -18,7 +18,7 @@ test('quick add with a generated password, then quick edit, from the popup', asy
   await expect(p.getByLabel('Mật khẩu', { exact: true })).toHaveValue(/^.{20}$/);
   const generated = await p.getByLabel('Mật khẩu', { exact: true }).inputValue();
   expect(generated).toHaveLength(20);
-  await p.getByRole('button', { name: 'Lưu' }).click();
+  await p.getByRole('button', { name: 'Lưu', exact: true }).click();
 
   const thisPage = p.locator('section').filter({ has: p.getByRole('heading', { name: /Trang này/ }) });
   await expect(thisPage.getByText('carol')).toBeVisible();
@@ -28,7 +28,7 @@ test('quick add with a generated password, then quick edit, from the popup', asy
   await thisPage.getByRole('button', { name: 'Sửa: 127.0.0.1' }).click();
   await expect(p.getByLabel('Mật khẩu', { exact: true })).toHaveValue(generated);
   await p.getByLabel('Tên', { exact: true }).fill('Site A (popup)');
-  await p.getByRole('button', { name: 'Lưu' }).click();
+  await p.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(thisPage.getByText('Site A (popup)')).toBeVisible();
 
   // The web vault sees it

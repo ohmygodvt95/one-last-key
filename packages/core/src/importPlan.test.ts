@@ -200,4 +200,44 @@ describe('prepareImport', () => {
     await runImport(a, await prepareImport(a, parsed([imp('A')])));
     expect((await prepareImport(b, parsed([imp('A')]))).duplicates).toBe(1);
   });
+
+  it('tags, custom fields, the archive flag and cards survive export → import into another vault', async () => {
+    const { buildPlainExport, plainExportToImport, parseExportJson } = await import('./exporter');
+    const a = newStore();
+    await a.save(null, { kind: 'category', name: 'Tài chính' });
+    const cat = a.items()[0]!.id;
+    await a.save(null, { kind: 'login', name: 'Bank', urls: [{ url: 'https://bank.example', match: 'domain' }], username: 'an', password: 'pw-1', notes: '', categoryId: cat, favorite: false, passwordUpdatedAt: null, tags: ['Tài chính', 'gia đình'], fields: [{ label: 'PIN', value: '904512', type: 'hidden' }], archived: true });
+    await a.save(null, { kind: 'note', name: 'Wifi', notes: 'x', categoryId: null, favorite: false, tags: ['nhà'] });
+    await a.save(null, { kind: 'card', name: 'Visa', cardholder: 'NGUYEN VAN AN', number: '4111111111111111', expMonth: '03', expYear: '2031', cvv: '737', notes: 'thẻ phụ', categoryId: cat, favorite: true, fields: [{ label: 'Hotline', value: '1900 0000', type: 'text' }] });
+    await a.save(null, { kind: 'login', name: 'Plain', urls: [], username: 'u', password: 'p', notes: 'n', categoryId: null, favorite: false, passwordUpdatedAt: null });
+
+    const file = JSON.stringify(buildPlainExport(a.items()));
+    const parsedFile = plainExportToImport(parseExportJson(file) as never);
+    const b = newStore();
+    const res = await runImport(b, await prepareImport(b, parsedFile));
+    expect(res).toMatchObject({ imported: 4, failed: [] });
+    const byName = (n: string) => b.items().find((i) => (i.data as { name: string }).name === n)!.data;
+    expect(byName('Bank')).toMatchObject({ tags: ['Tài chính', 'gia đình'], fields: [{ label: 'PIN', value: '904512', type: 'hidden' }], archived: true });
+    expect(byName('Wifi')).toMatchObject({ kind: 'note', tags: ['nhà'] });
+    expect(byName('Visa')).toMatchObject({ kind: 'card', cardholder: 'NGUYEN VAN AN', number: '4111111111111111', expMonth: '03', expYear: '2031', cvv: '737', notes: 'thẻ phụ', favorite: true, fields: [{ label: 'Hotline', value: '1900 0000', type: 'text' }] });
+    expect((byName('Visa') as { categoryId: string }).categoryId).toBe(b.items().find((i) => i.data.kind === 'category')!.id);
+    // An item that used none of the new features comes out with the old shape.
+    expect(Object.keys(byName('Plain')).sort()).toEqual(['categoryId', 'favorite', 'kind', 'name', 'notes', 'password', 'passwordUpdatedAt', 'urls', 'username']);
+    // Importing the same file again creates nothing.
+    expect((await prepareImport(b, parsedFile)).duplicates).toBe(4);
+  });
+
+  it('a file from before cards, tags and fields existed still imports, and a vault without cards exports no cards key', async () => {
+    const { buildPlainExport, plainExportToImport, parseExportJson } = await import('./exporter');
+    const old = JSON.stringify({
+      format: 'my-password-export', version: 1, encrypted: false, exportedAt: '2026-11-01T00:00:00.000Z',
+      categories: [], logins: [{ name: 'Old', urls: [{ url: 'https://old.example', match: 'domain' }], username: 'u', password: 'p', notes: '', favorite: false, passwordUpdatedAt: null, category: null }],
+    });
+    const p = plainExportToImport(parseExportJson(old) as never);
+    expect(p.cards).toEqual([]);
+    expect(p.logins[0]).not.toHaveProperty('tags');
+    const s = newStore();
+    await runImport(s, await prepareImport(s, p));
+    expect('cards' in buildPlainExport(s.items())).toBe(false);
+  });
 });

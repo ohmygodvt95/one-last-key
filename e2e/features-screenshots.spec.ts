@@ -18,7 +18,7 @@ test('feature screenshots for visual review', async ({ browser }) => {
   await page.getByRole('button', { name: 'Sửa' }).click();
   await page.getByLabel('Khóa 2FA (TOTP)').fill('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
   await page.getByLabel('Mật khẩu', { exact: true }).fill('Correct-Horse-Battery-Staple-92');
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await page.getByText('Lịch sử mật khẩu (1)').click();
   await expect(page.getByTestId('totp-code')).toBeVisible();
   await page.screenshot({ path: `${dir}/totp-history.png` });
@@ -27,7 +27,7 @@ test('feature screenshots for visual review', async ({ browser }) => {
   await page.getByRole('banner').getByRole('button', { name: 'Thêm' }).click();
   await page.getByLabel('Tiêu đề').fill('Wi-Fi nhà');
   await page.getByLabel('Nội dung').fill('SSID: NhaMinh\nMật khẩu: rat-kho-doan-2026');
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await page.screenshot({ path: `${dir}/notes.png` });
 
   await page.getByRole('navigation').getByRole('button', { name: 'Kiểm tra mật khẩu' }).click();

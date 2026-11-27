@@ -42,3 +42,9 @@ export async function unlock(page: Page, password = MASTER) {
 export const nav = (page: Page) => page.getByRole('navigation');
 export const listItem = (page: Page, name: string | RegExp) =>
   page.getByRole('region', { name: 'Tất cả' }).getByRole('button', { name });
+
+/** Moves the open item to the trash through its "more" menu (Duplicate / Archive / Move to trash). */
+export async function moveToTrash(page: Page) {
+  await page.getByRole('button', { name: 'Tùy chọn khác' }).click();
+  await page.getByRole('menuitem', { name: 'Chuyển vào thùng rác' }).click();
+}

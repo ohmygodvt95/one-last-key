@@ -12,6 +12,8 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
  *   /logins /notes /profiles   one item kind    /settings[/security|import|export|account]
  *   /category/<id>         a category (/category/none: uncategorized)
  *   /site/<domain>         logins of one site
+ *   /cards                 payment cards        /archive    archived items
+ *   /tag/<name>            items with a tag
  *   /trash                 the trash
  *   …/i/<itemId>           any list above with an item open
  *
@@ -27,7 +29,7 @@ export type Route =
 export const HOME: Route = { view: 'list', filter: { type: 'all' }, itemId: null };
 
 /** List filters that are a single fixed path segment. */
-const SIMPLE = ['favorites', 'logins', 'notes', 'profiles', 'trash'] as const;
+const SIMPLE = ['favorites', 'logins', 'notes', 'profiles', 'cards', 'archive', 'trash'] as const;
 const NONE = 'none';
 const enc = encodeURIComponent;
 
@@ -40,6 +42,8 @@ function filterSegments(f: Filter): string[] {
       return ['category', f.id === null ? NONE : f.id === NONE ? '~none' : enc(f.id)];
     case 'site':
       return ['site', enc(f.domain)];
+    case 'tag':
+      return ['tag', enc(f.tag)];
     default:
       return [f.type];
   }
@@ -82,6 +86,9 @@ export function parseRoute(pathname: string): Route {
     tail = rest.slice(1);
   } else if (head === 'site' && rest[0] !== undefined) {
     filter = { type: 'site', domain: rest[0] };
+    tail = rest.slice(1);
+  } else if (head === 'tag' && rest[0] !== undefined) {
+    filter = { type: 'tag', tag: rest[0] };
     tail = rest.slice(1);
   } else {
     return HOME;

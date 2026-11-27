@@ -1,7 +1,7 @@
 import type { CardData } from './items';
 
 /** Digits only (spaces and dashes are how people type and paste card numbers). */
-export const normalizeCardNumber = (s: string): string => s.replace(/\D/g, '').slice(0, 19);
+export const normalizeCardNumber = (s: string): string => (typeof s === 'string' ? s : '').replace(/\D/g, '').slice(0, 19);
 
 /** "4111 1111 1111 1111"; American Express groups as 4-6-5. */
 export function formatCardNumber(number: string): string {

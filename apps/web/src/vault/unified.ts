@@ -1,8 +1,8 @@
-import { type VaultItem, isCategory, isLogin } from '@my-password/core';
+import { type VaultItem, fieldsOf, hasTag, isArchived, isCategory, isLogin, tagsOf } from '@my-password/core';
 import type { Dict } from '../i18n';
 import { type Filter, fold, itemDomains } from './filters';
 import { excerpt } from './highlight';
-import { type KindId, type ListItem, isFavorite, isListItem, kindOf } from './kinds';
+import { type KindId, type ListItem, type SearchField, isFavorite, isListItem, kindOf } from './kinds';
 
 export type Sort = 'name' | 'recent';
 
@@ -28,12 +28,16 @@ function inFilter(i: ListItem, filter: Filter, categories: Set<string>): boolean
   switch (filter.type) {
     case 'all':
     case 'trash':
+    case 'archive':
       return true;
+    case 'tag':
+      return hasTag(d, filter.tag);
     case 'favorites':
       return isFavorite(d);
     case 'logins':
     case 'notes':
     case 'profiles':
+    case 'cards':
       return kindOf(d).filter.type === filter.type;
     case 'category':
       return filter.id === null ? !d.categoryId || !categories.has(d.categoryId) : d.categoryId === filter.id;
@@ -42,10 +46,23 @@ function inFilter(i: ListItem, filter: Filter, categories: Set<string>): boolean
   }
 }
 
+/** Where an item lives: the trash, the archive, or the vault proper. Every filter shows exactly one of them. */
+const placeOf = (i: VaultItem): 'trash' | 'archive' | 'vault' => (i.deletedAt ? 'trash' : isArchived(i.data) ? 'archive' : 'vault');
+const placeFor = (f: Filter) => (f.type === 'trash' ? 'trash' : f.type === 'archive' ? 'archive' : 'vault');
+
+/** What search looks at on any kind: tags, and custom fields (a hidden field only by its label). */
+function extraSearchFields(i: ListItem): SearchField[] {
+  return [
+    ...tagsOf(i.data).map((tag) => ({ label: (t: Dict) => t.tags, value: tag })),
+    ...fieldsOf(i.data).map((f) => ({ label: () => f.label, value: f.type === 'hidden' ? f.label : `${f.value} ${f.label}` })),
+  ];
+}
+
 /**
  * The items a filter shows, of every kind, narrowed by the search and sorted.
- * Search ignores case and diacritics and looks at the name, the row's second line and the
- * kind's other text fields (never secrets). With a query, name matches come first.
+ * Archived items appear only under Archive, trashed ones only under Trash.
+ * Search ignores case and diacritics and looks at the name, the row's second line, the
+ * kind's other text fields, tags and custom fields (never secrets). With a query, name matches come first.
  */
 export function listEntries(items: VaultItem[], filter: Filter, query = '', sort: Sort = 'name'): Entry[] {
   const categories = liveCategoryIds(items);
@@ -53,7 +70,7 @@ export function listEntries(items: VaultItem[], filter: Filter, query = '', sort
   const ranked: { e: Entry; rank: number }[] = [];
   for (const i of items) {
     if (!isListItem(i)) continue;
-    if (filter.type === 'trash' ? !i.deletedAt : !!i.deletedAt) continue;
+    if (placeOf(i) !== placeFor(filter)) continue;
     if (!inFilter(i, filter, categories)) continue;
     const def = kindOf(i.data);
     const e: Entry = { item: i, kind: def.kind, title: i.data.name, subtitle: def.subtitle(i.data), match: null };
@@ -66,7 +83,7 @@ export function listEntries(items: VaultItem[], filter: Filter, query = '', sort
     else if (title.includes(q)) ranked.push({ e, rank: 1 });
     else if (fold(e.subtitle).includes(q)) ranked.push({ e, rank: 2 });
     else {
-      const hit = def.searchFields(i.data).find((f) => fold(f.value).includes(q));
+      const hit = [...def.searchFields(i.data), ...extraSearchFields(i)].find((f) => fold(f.value).includes(q));
       if (!hit) continue;
       e.match = { label: hit.label, text: excerpt(hit.value, query) };
       ranked.push({ e, rank: 3 });
@@ -101,6 +118,7 @@ export type VaultCounts = {
   all: number;
   favorites: number;
   trash: number;
+  archive: number;
   uncategorized: number;
   byKind: Record<KindId, number>;
   byCategory: Map<string, number>;
@@ -109,11 +127,15 @@ export type VaultCounts = {
 /** The numbers next to the sidebar rows. */
 export function vaultCounts(items: VaultItem[]): VaultCounts {
   const categories = liveCategoryIds(items);
-  const c: VaultCounts = { all: 0, favorites: 0, trash: 0, uncategorized: 0, byKind: { login: 0, note: 0, profile: 0 }, byCategory: new Map() };
+  const c: VaultCounts = { all: 0, favorites: 0, trash: 0, archive: 0, uncategorized: 0, byKind: { login: 0, note: 0, profile: 0, card: 0 }, byCategory: new Map() };
   for (const i of items) {
     if (!isListItem(i)) continue;
     if (i.deletedAt) {
       c.trash++;
+      continue;
+    }
+    if (isArchived(i.data)) {
+      c.archive++;
       continue;
     }
     c.all++;

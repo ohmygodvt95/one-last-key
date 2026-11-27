@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { MASTER, resetDb } from './helpers';
+import { MASTER, resetDb, moveToTrash } from './helpers';
 
 test.beforeEach(() => resetDb());
 
@@ -44,7 +44,7 @@ test('web vault: sign in, set up, add, lock, unlock, trash, restore', async ({ p
   await page.getByLabel('Username', { exact: true }).fill('me');
   await page.getByLabel('Mật khẩu', { exact: true }).fill('p@ss🔐');
   await page.getByRole('combobox', { name: 'Danh mục' }).selectOption({ label: 'Công việc' });
-  await page.getByRole('button', { name: 'Lưu' }).click();
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'GitHub' })).toBeVisible();
 
   // Reload: session restores silently, vault is locked
@@ -76,7 +76,7 @@ test('web vault: sign in, set up, add, lock, unlock, trash, restore', async ({ p
 
   // Trash and restore
   await page.getByRole('button', { name: /GitHub/ }).click();
-  await page.getByRole('button', { name: 'Chuyển vào thùng rác' }).click();
+  await moveToTrash(page);
   await nav.getByRole('button', { name: /Thùng rác/ }).click();
   await page.getByRole('button', { name: /GitHub/ }).click();
   await page.getByRole('button', { name: 'Khôi phục' }).click();
