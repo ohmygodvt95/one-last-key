@@ -29,13 +29,13 @@ function Row({ active, icon, label, count, onClick }: { active: boolean; icon: R
       className={cx(
         'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors',
         active
-          ? 'bg-accent-50 font-medium text-accent-700 dark:bg-accent-700/20 dark:text-accent-100'
-          : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/70',
+          ? 'bg-accent-soft font-medium text-accent-text'
+          : 'text-fg-muted hover:bg-surface-hover',
       )}
     >
       <span className="shrink-0 opacity-80">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count !== undefined && count > 0 && <span className="text-xs text-zinc-400 tabular-nums">{count}</span>}
+      {count !== undefined && count > 0 && <span className="text-xs text-fg-subtle tabular-nums">{count}</span>}
     </button>
   );
 }
@@ -43,7 +43,7 @@ function Row({ active, icon, label, count, onClick }: { active: boolean; icon: R
 function Heading({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mt-5 mb-1 flex items-center justify-between px-2.5">
-      <span className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-500">{children}</span>
+      <span className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">{children}</span>
       {action}
     </div>
   );
@@ -64,7 +64,7 @@ export function Sidebar(p: SidebarProps) {
       <Row active={p.sitesActive} icon={<Globe size={16} />} label={t.sites} count={p.siteCount} onClick={p.onOpenSites} />
       <Heading
         action={
-          <button onClick={p.onManageCategories} className="rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200" aria-label={t.manageCategories} title={t.manageCategories}>
+          <button onClick={p.onManageCategories} className="rounded p-0.5 text-fg-subtle hover:text-fg" aria-label={t.manageCategories} title={t.manageCategories}>
             <Settings2 size={14} />
           </button>
         }

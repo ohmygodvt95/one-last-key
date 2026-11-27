@@ -29,9 +29,9 @@ export function AccountSection() {
   return (
     <section className="space-y-4">
       <h2 className="text-base font-semibold">{t.accountTitle}</h2>
-      <form onSubmit={submit} className="space-y-3 rounded-lg border border-red-200 p-4 dark:border-red-900/60">
-        <h3 className="text-sm font-semibold text-red-700 dark:text-red-400">{t.deleteAccountTitle}</h3>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.deleteAccountBody}</p>
+      <form onSubmit={submit} className="space-y-3 rounded-lg border border-danger-border p-4">
+        <h3 className="text-sm font-semibold text-danger-text">{t.deleteAccountTitle}</h3>
+        <p className="text-sm text-fg-muted">{t.deleteAccountBody}</p>
         <Field label={t.masterPassword}>
           {(id) => <PasswordInput id={id} autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} showLabel={t.show} hideLabel={t.hide} />}
         </Field>

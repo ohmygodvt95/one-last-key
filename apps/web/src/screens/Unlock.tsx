@@ -30,7 +30,7 @@ export function UnlockScreen() {
   const footer = (
     <span className="space-x-3">
       {s.account && <span>{s.account.email}</span>}
-      <button className="underline underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200" onClick={() => s.signOut()}>
+      <button className="underline underline-offset-2 hover:text-fg" onClick={() => s.signOut()}>
         {t.signOut}
       </button>
     </span>
@@ -89,7 +89,7 @@ export function UnlockScreen() {
         <Button type="submit" className="w-full" disabled={busy || !pw}>
           {busy ? t.unlocking : t.unlock}
         </Button>
-        <button type="button" className="w-full text-center text-sm text-accent-600 hover:underline dark:text-accent-500" onClick={() => (setMode('recover'), setError(null))}>
+        <button type="button" className="w-full text-center text-sm text-accent-text hover:underline" onClick={() => (setMode('recover'), setError(null))}>
           {t.forgotPassword}
         </button>
       </form>

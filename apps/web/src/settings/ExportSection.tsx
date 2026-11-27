@@ -52,13 +52,13 @@ export function ExportSection({ store }: { store: VaultStore }) {
     <label
       className={cx(
         'flex cursor-pointer gap-3 rounded-lg border p-3 text-sm',
-        mode === value ? 'border-accent-500 bg-accent-50/60 dark:bg-accent-700/10' : 'border-zinc-200 dark:border-zinc-800',
+        mode === value ? 'border-accent bg-accent-soft' : 'border-border',
       )}
     >
-      <input type="radio" name="export-mode" className="mt-0.5 accent-accent-600" checked={mode === value} onChange={() => (setMode(value), setDone(false))} />
+      <input type="radio" name="export-mode" className="mt-0.5 accent-accent" checked={mode === value} onChange={() => (setMode(value), setDone(false))} />
       <span>
         <span className="block font-medium">{label}</span>
-        <span className="text-zinc-500">{hint}</span>
+        <span className="text-fg-subtle">{hint}</span>
       </span>
     </label>
   );
@@ -67,7 +67,7 @@ export function ExportSection({ store }: { store: VaultStore }) {
     <section className="space-y-4">
       <div>
         <h2 className="text-base font-semibold">{t.exportTitle}</h2>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t.exportBody}</p>
+        <p className="mt-1 text-sm text-fg-muted">{t.exportBody}</p>
       </div>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-2 sm:grid-cols-2">

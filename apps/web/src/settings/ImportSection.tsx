@@ -95,7 +95,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
     <section className="space-y-4">
       <div>
         <h2 className="text-base font-semibold">{t.importTitle}</h2>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t.importBody}</p>
+        <p className="mt-1 text-sm text-fg-muted">{t.importBody}</p>
       </div>
 
       {(step.kind === 'idle' || step.kind === 'done') && (
@@ -108,9 +108,9 @@ export function ImportSection({ store }: { store: VaultStore }) {
       )}
 
       {step.kind === 'password' && (
-        <form onSubmit={decrypt} className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            <span className="font-medium text-zinc-800 dark:text-zinc-200">{step.file}</span> — {t.filePasswordBody}
+        <form onSubmit={decrypt} className="space-y-3 rounded-lg border border-border p-4">
+          <p className="text-sm text-fg-muted">
+            <span className="font-medium text-fg">{step.file}</span> — {t.filePasswordBody}
           </p>
           <Field label={t.filePassword}>
             {(id) => <PasswordInput id={id} autoFocus autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} showLabel={t.show} hideLabel={t.hide} />}
@@ -127,43 +127,43 @@ export function ImportSection({ store }: { store: VaultStore }) {
       )}
 
       {step.kind === 'preview' && (
-        <div className="space-y-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="space-y-4 rounded-lg border border-border p-4">
           <div className="text-sm">
             <span className="font-medium">{step.file}</span>
-            <span className="text-zinc-500"> · {t.sourceNames[step.parsed.source]}</span>
+            <span className="text-fg-subtle"> · {t.sourceNames[step.parsed.source]}</span>
           </div>
           <dl data-testid="import-preview" className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
-            <dt className="text-zinc-600 dark:text-zinc-400">{t.willImport}</dt>
+            <dt className="text-fg-muted">{t.willImport}</dt>
             <dd data-testid="count-import" className="text-right font-semibold tabular-nums">{step.plan.logins.length}</dd>
             {step.plan.profiles.length > 0 && (
               <>
-                <dt className="text-zinc-600 dark:text-zinc-400">{t.profilesToImport}</dt>
+                <dt className="text-fg-muted">{t.profilesToImport}</dt>
                 <dd data-testid="count-profiles" className="text-right tabular-nums">{step.plan.profiles.length}</dd>
               </>
             )}
-            <dt className="text-zinc-600 dark:text-zinc-400">{t.duplicatesSkipped}</dt>
+            <dt className="text-fg-muted">{t.duplicatesSkipped}</dt>
             <dd data-testid="count-duplicates" className="text-right tabular-nums">{step.plan.duplicates}</dd>
             {step.plan.totpAdds.length > 0 && (
               <>
-                <dt className="text-zinc-600 dark:text-zinc-400">{t.totpToAdd}</dt>
+                <dt className="text-fg-muted">{t.totpToAdd}</dt>
                 <dd data-testid="count-totp-adds" className="text-right tabular-nums">{step.plan.totpAdds.length}</dd>
               </>
             )}
             {step.plan.notes.length > 0 && (
               <>
-                <dt className="text-zinc-600 dark:text-zinc-400">{t.secureNotesSkipped}</dt>
+                <dt className="text-fg-muted">{t.secureNotesSkipped}</dt>
                 <dd data-testid="count-notes" className="text-right tabular-nums">{step.plan.notes.length}</dd>
               </>
             )}
             {step.parsed.skipped.some((s) => s.reason === 'empty') && (
               <>
-                <dt className="text-zinc-600 dark:text-zinc-400">{t.emptyRowsSkipped}</dt>
+                <dt className="text-fg-muted">{t.emptyRowsSkipped}</dt>
                 <dd className="text-right tabular-nums">{step.parsed.skipped.filter((s) => s.reason === 'empty').length}</dd>
               </>
             )}
             {step.plan.newCategories.length > 0 && (
               <>
-                <dt className="text-zinc-600 dark:text-zinc-400">{t.newCategories}</dt>
+                <dt className="text-fg-muted">{t.newCategories}</dt>
                 <dd data-testid="new-categories" className="text-right">{step.plan.newCategories.join(', ')}</dd>
               </>
             )}
@@ -176,7 +176,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
               {t.cancel}
             </Button>
           </div>
-          {importTotal(step.plan) === 0 && <p className="text-sm text-zinc-500">{t.nothingToImport}</p>}
+          {importTotal(step.plan) === 0 && <p className="text-sm text-fg-subtle">{t.nothingToImport}</p>}
         </div>
       )}
 
@@ -185,8 +185,8 @@ export function ImportSection({ store }: { store: VaultStore }) {
           <div className="text-sm">
             {t.importing} {step.done}/{step.total}
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-            <div className="h-full bg-accent-600 transition-[width]" style={{ width: `${step.total ? (step.done / step.total) * 100 : 100}%` }} />
+          <div className="h-2 overflow-hidden rounded-full bg-border">
+            <div className="h-full bg-accent transition-[width]" style={{ width: `${step.total ? (step.done / step.total) * 100 : 100}%` }} />
           </div>
         </div>
       )}

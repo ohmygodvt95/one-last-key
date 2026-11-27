@@ -5,7 +5,7 @@ import { useSession } from '../session';
 
 export function LoadingScreen() {
   const t = useT();
-  return <div className="flex h-full items-center justify-center text-sm text-zinc-500">{t.loading}</div>;
+  return <div className="flex h-full items-center justify-center text-sm text-fg-subtle">{t.loading}</div>;
 }
 
 export function NotAllowedScreen() {
@@ -14,7 +14,7 @@ export function NotAllowedScreen() {
   return (
     <AuthLayout title={t.notAllowedTitle}>
       <div className="space-y-5">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.notAllowedBody}</p>
+        <p className="text-sm text-fg-muted">{t.notAllowedBody}</p>
         <Button variant="secondary" className="w-full" onClick={() => s.signOut()}>
           {t.signOut}
         </Button>

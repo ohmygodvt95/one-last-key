@@ -29,13 +29,13 @@ function Chip({ label, title, on, disabled, onChange }: { label: string; title: 
       disabled={disabled}
       onClick={() => onChange(!on)}
       className={cx(
-        'flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border font-mono text-[13px] disabled:cursor-not-allowed',
+        'flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border font-mono text-ui disabled:cursor-not-allowed',
         on
-          ? 'border-accent-500/40 bg-accent-50 text-accent-700 dark:border-accent-500/40 dark:bg-accent-700/25 dark:text-accent-100'
-          : 'border-zinc-200 text-zinc-400 hover:border-zinc-300 hover:text-zinc-600 dark:border-zinc-800 dark:text-zinc-500 dark:hover:border-zinc-700 dark:hover:text-zinc-300',
+          ? 'border-accent bg-accent-soft text-accent-text'
+          : 'border-border text-fg-subtle hover:border-border-strong hover:text-fg',
       )}
     >
-      <span aria-hidden className={cx('size-1.5 rounded-full transition-colors', on ? 'bg-accent-600 dark:bg-accent-500' : 'bg-zinc-300 dark:bg-zinc-700')} />
+      <span aria-hidden className={cx('size-1.5 rounded-full transition-colors', on ? 'bg-accent' : 'bg-border-strong')} />
       {label}
     </button>
   );
@@ -47,7 +47,7 @@ function Slider({ label, value, min, max, onChange }: { label: string; value: nu
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <label htmlFor={id} className="text-[13px] text-zinc-600 dark:text-zinc-400">
+        <label htmlFor={id} className="text-ui text-fg-muted">
           {label}
         </label>
         <output htmlFor={id} className="text-sm font-semibold tabular-nums">
@@ -71,17 +71,17 @@ function Slider({ label, value, min, max, onChange }: { label: string; value: nu
 function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-3 py-1 text-left active:!scale-100">
-      <span className="text-[13px] text-zinc-600 dark:text-zinc-400">{label}</span>
-      <span className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200', checked ? 'bg-accent-600' : 'bg-zinc-300 dark:bg-zinc-700')}>
-        <span className={cx('absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform duration-200 ease-out', checked && 'translate-x-4')} />
+      <span className="text-ui text-fg-muted">{label}</span>
+      <span className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200', checked ? 'bg-accent' : 'bg-border-strong')}>
+        <span className={cx('absolute top-0.5 left-0.5 size-4 rounded-full bg-surface-raised shadow transition-transform duration-200 ease-out', checked && 'translate-x-4')} />
       </span>
     </button>
   );
 }
 
-const charClass = (ch: string) => (/[0-9]/.test(ch) ? 'text-sky-600 dark:text-sky-400' : /[A-Za-z]/.test(ch) ? undefined : 'text-rose-600 dark:text-rose-400');
-const LEVEL_BAR = ['bg-rose-500', 'bg-amber-500', 'bg-emerald-500', 'bg-emerald-500'];
-const LEVEL_TEXT = ['text-rose-600 dark:text-rose-400', 'text-amber-600 dark:text-amber-400', 'text-emerald-600 dark:text-emerald-400', 'text-emerald-600 dark:text-emerald-400'];
+const charClass = (ch: string) => (/[0-9]/.test(ch) ? 'text-accent-text' : /[A-Za-z]/.test(ch) ? undefined : 'text-fg-subtle');
+const LEVEL_BAR = ['bg-danger', 'bg-warning', 'bg-success', 'bg-success'];
+const LEVEL_TEXT = ['text-danger-text', 'text-warning-text', 'text-success-text', 'text-success-text'];
 
 export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Promise<void>; onSave: (password: string) => void }) {
   const [opts, setOpts] = useState<GeneratorOptions | null>(readSaved);
@@ -103,7 +103,7 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
   const key = JSON.stringify(opts);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const password = useMemo(() => (opts ? generate(clampGeneratorOptions(opts)) : ''), [key, nonce]);
-  if (!opts) return <p className="p-1 text-sm text-zinc-500">{t.loading}</p>;
+  if (!opts) return <p className="p-1 text-sm text-fg-subtle">{t.loading}</p>;
 
   const bits = estimateEntropyBits(opts);
   const level = bits < 50 ? 0 : bits < 80 ? 1 : bits < 110 ? 2 : 3;
@@ -130,7 +130,7 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
 
   return (
     <div className="mp-rise space-y-3.5" data-testid="popup-generator">
-      <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-gradient-to-b from-zinc-50 to-white dark:border-zinc-800 dark:from-zinc-950 dark:to-zinc-900">
+      <div className="relative overflow-hidden rounded-xl border border-border bg-surface-sunken">
         <div className="flex items-start gap-1 p-3.5 pb-2">
           <div data-testid="generated-password" aria-live="polite" aria-label={password} className="min-h-[3.25rem] min-w-0 flex-1 font-mono text-base leading-relaxed font-medium tracking-wide break-all select-all">
             {[...password].map((ch, i) => (
@@ -144,16 +144,16 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
             aria-label={t.regenerate}
             title={t.regenerate}
             onClick={() => (setNonce((n) => n + 1), setCopied(false))}
-            className="-mt-1 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            className="-mt-1 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg"
           >
             <RefreshCw key={nonce} size={15} className={nonce ? 'mp-spin-once' : undefined} />
           </button>
         </div>
         <div className="flex items-center justify-between px-3.5 pb-2.5 text-xs">
           <span className={cx('font-medium transition-colors', LEVEL_TEXT[level])}>{t.strengthLevels[level]}</span>
-          <span className="text-zinc-400 tabular-nums">{`${Math.round(bits)} bit`}</span>
+          <span className="text-fg-subtle tabular-nums">{`${Math.round(bits)} bit`}</span>
         </div>
-        <div className="h-[3px] bg-zinc-100 dark:bg-zinc-800" aria-hidden>
+        <div className="h-[3px] bg-surface-sunken" aria-hidden>
           <div className={cx('h-full rounded-r-full transition-[width,background-color] duration-500 ease-out', LEVEL_BAR[level])} style={{ width: `${Math.min(100, (bits / 128) * 100)}%` }} />
         </div>
       </div>
@@ -170,10 +170,10 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
         </Button>
       </div>
 
-      <div role="radiogroup" aria-label={t.generate} className="relative grid grid-cols-2 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800">
+      <div role="radiogroup" aria-label={t.generate} className="relative grid grid-cols-2 rounded-lg bg-surface-sunken p-0.5">
         <span
           aria-hidden
-          className={cx('absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] dark:bg-zinc-950', opts.mode === 'words' && 'translate-x-full')}
+          className={cx('absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-surface-raised shadow-raised transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]', opts.mode === 'words' && 'translate-x-full')}
         />
         {(
           [
@@ -187,7 +187,7 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
             role="radio"
             aria-checked={opts.mode === mode}
             onClick={() => set({ ...opts, mode })}
-            className={cx('relative rounded-md py-1.5 text-[13px] font-medium active:!scale-100', opts.mode === mode ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300')}
+            className={cx('relative rounded-md py-1.5 text-ui font-medium active:!scale-100', opts.mode === mode ? 'text-fg' : 'text-fg-subtle hover:text-fg')}
           >
             {label}
           </button>

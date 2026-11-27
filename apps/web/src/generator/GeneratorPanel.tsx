@@ -10,7 +10,7 @@ function Toggle({ label, checked, disabled, onChange }: { label: string; checked
   const id = useId();
   return (
     <div className="flex items-center justify-between gap-3 py-1.5">
-      <label htmlFor={id} className={cx('text-sm', disabled ? 'text-zinc-400' : 'text-zinc-700 dark:text-zinc-300')}>
+      <label htmlFor={id} className={cx('text-sm', disabled ? 'text-fg-subtle' : 'text-fg-muted')}>
         {label}
       </label>
       <Switch.Root
@@ -18,9 +18,9 @@ function Toggle({ label, checked, disabled, onChange }: { label: string; checked
         checked={checked}
         disabled={disabled}
         onCheckedChange={onChange}
-        className="relative h-5 w-9 shrink-0 rounded-full bg-zinc-300 transition-colors disabled:cursor-not-allowed disabled:opacity-60 data-[state=checked]:bg-accent-600 dark:bg-zinc-700"
+        className="relative h-5 w-9 shrink-0 rounded-full bg-border-strong transition-colors disabled:cursor-not-allowed disabled:opacity-60 data-[state=checked]:bg-accent"
       >
-        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
+        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-surface-raised shadow transition-transform data-[state=checked]:translate-x-[18px]" />
       </Switch.Root>
     </div>
   );
@@ -38,7 +38,7 @@ function NumberRow({ label, value, min, max, disabled, onChange, slider }: { lab
   };
   return (
     <div className="flex items-center gap-3 py-1.5">
-      <label htmlFor={id} className={cx('min-w-0 flex-1 text-sm', disabled ? 'text-zinc-400' : 'text-zinc-700 dark:text-zinc-300')}>
+      <label htmlFor={id} className={cx('min-w-0 flex-1 text-sm', disabled ? 'text-fg-subtle' : 'text-fg-muted')}>
         {label}
       </label>
       {slider && (
@@ -50,7 +50,7 @@ function NumberRow({ label, value, min, max, disabled, onChange, slider }: { lab
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="w-28 shrink-0 accent-accent-600 sm:w-40"
+          className="w-28 shrink-0 accent-accent sm:w-40"
         />
       )}
       <input
@@ -80,7 +80,7 @@ export function ColoredPassword({ value }: { value: string }) {
   return (
     <>
       {[...value].map((ch, i) => (
-        <span key={i} className={/[0-9]/.test(ch) ? 'text-sky-600 dark:text-sky-400' : /[A-Za-z]/.test(ch) ? undefined : 'text-rose-600 dark:text-rose-400'}>
+        <span key={i} className={/[0-9]/.test(ch) ? 'text-accent-text' : /[A-Za-z]/.test(ch) ? undefined : 'text-fg-subtle'}>
           {ch}
         </span>
       ))}
@@ -117,13 +117,13 @@ export function GeneratorPanel({ value, onChange, onUse, onCopy, footer }: {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
-        <div data-testid="generated-password" className="min-h-12 font-mono text-[17px] leading-relaxed break-all select-all" aria-live="polite">
+      <div className="rounded-lg border border-border bg-surface-sunken p-3">
+        <div data-testid="generated-password" className="min-h-12 font-mono text-lg leading-relaxed break-all select-all" aria-live="polite">
           <ColoredPassword value={password} />
         </div>
         <div className="mt-2 flex items-center gap-2">
-          <span className="text-xs text-zinc-500">
-            {t.entropyLabel}: <span className="font-medium text-zinc-700 dark:text-zinc-300">{t.entropyLevels[level]}</span>{' '}
+          <span className="text-xs text-fg-subtle">
+            {t.entropyLabel}: <span className="font-medium text-fg-muted">{t.entropyLevels[level]}</span>{' '}
             <span data-testid="entropy" className="tabular-nums">{`${Math.round(bits)} bit`}</span>
           </span>
           <div className="ml-auto flex items-center gap-1">
@@ -142,7 +142,7 @@ export function GeneratorPanel({ value, onChange, onUse, onCopy, footer }: {
                 )
               }
             >
-              {copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+              {copied ? <Check size={15} className="text-success-text" /> : <Copy size={15} />}
             </IconButton>
           </div>
         </div>
@@ -152,7 +152,7 @@ export function GeneratorPanel({ value, onChange, onUse, onCopy, footer }: {
         type="single"
         value={value.mode}
         onValueChange={(m) => m && set({ ...value, mode: m as GeneratorOptions['mode'] })}
-        className="grid grid-cols-2 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800"
+        className="grid grid-cols-2 rounded-lg bg-surface-sunken p-1"
       >
         {(
           [
@@ -163,7 +163,7 @@ export function GeneratorPanel({ value, onChange, onUse, onCopy, footer }: {
           <ToggleGroup.Item
             key={v}
             value={v}
-            className="rounded-md py-1.5 text-sm font-medium text-zinc-600 data-[state=on]:bg-white data-[state=on]:text-zinc-900 data-[state=on]:shadow-sm dark:text-zinc-400 dark:data-[state=on]:bg-zinc-950 dark:data-[state=on]:text-zinc-100"
+            className="rounded-md py-1.5 text-sm font-medium text-fg-muted data-[state=on]:bg-surface-raised data-[state=on]:text-fg data-[state=on]:shadow-raised"
           >
             {label}
           </ToggleGroup.Item>
@@ -171,7 +171,7 @@ export function GeneratorPanel({ value, onChange, onUse, onCopy, footer }: {
       </ToggleGroup.Root>
 
       {value.mode === 'chars' ? (
-        <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <div className="divide-y divide-border">
           <NumberRow label={t.length} value={c.length} min={LENGTH_MIN} max={LENGTH_MAX} onChange={(length) => setChars({ length })} slider />
           <div className="py-1">
             <Toggle label={t.upper} checked={c.upper} disabled={lockIfLast(c.upper)} onChange={(upper) => setChars({ upper })} />
@@ -189,7 +189,7 @@ export function GeneratorPanel({ value, onChange, onUse, onCopy, footer }: {
           </div>
         </div>
       ) : (
-        <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <div className="divide-y divide-border">
           <NumberRow label={t.wordCount} value={w.words} min={WORDS_MIN} max={WORDS_MAX} onChange={(words) => setWords({ words })} slider />
           <div className="py-1">
             <SymbolSetRow value={w.separator} label={t.separator} maxLength={3} onChange={(separator) => setWords({ separator })} />
@@ -215,7 +215,7 @@ function SymbolSetRow({ label, value, onChange, disabled, maxLength }: { label: 
   const [text, setText] = useState(value);
   return (
     <div className="flex items-center gap-3 py-1.5">
-      <label htmlFor={id} className={cx('min-w-0 flex-1 text-sm', disabled ? 'text-zinc-400' : 'text-zinc-700 dark:text-zinc-300')}>
+      <label htmlFor={id} className={cx('min-w-0 flex-1 text-sm', disabled ? 'text-fg-subtle' : 'text-fg-muted')}>
         {label}
       </label>
       <input

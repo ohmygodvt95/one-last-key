@@ -1,6 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CopyRow, TotpRow } from './ItemDetail';
+import { emptyLogin } from '@my-password/core';
+import type { VaultStore } from '@my-password/core';
+import userEvent from '@testing-library/user-event';
+import { CopyRow, ItemDetail, TotpRow } from './ItemDetail';
+import type { LoginItem } from './filters';
 
 const setClipboard = (writeText: (s: string) => Promise<void>) =>
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText, readText: async () => '' } });
@@ -38,5 +42,31 @@ describe('TotpRow', () => {
     rerender(<TotpRow secret="JBSWY3DPEHPK3PXP" />);
     expect(screen.queryByText(before!)).toBeNull(); // never shows the previous item's code
     expect((await screen.findByTestId('totp-code')).textContent).toMatch(/^\d{3} \d{3}$/);
+  });
+});
+
+describe('deleting forever', () => {
+  it('asks in a dialog first: cancel and Escape keep the item, confirm purges it', async () => {
+    const user = userEvent.setup();
+    const onPurge = vi.fn();
+    const item = { id: 'a1', revision: 3, updatedAt: '2026-01-01T00:00:00Z', deletedAt: '2026-01-02T00:00:00Z', data: { ...emptyLogin(), name: 'Gmail' } } as unknown as LoginItem;
+    const noop = () => {};
+    render(
+      <ItemDetail mode={{ kind: 'view', item }} categories={[]} store={{} as VaultStore} notice={null} onBack={noop} onEdit={noop} onCancel={noop} onSave={async () => {}} onTrash={noop} onRestore={noop} onPurge={onPurge} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Xóa vĩnh viễn mục này? Không thể hoàn tác.' });
+    expect(dialog).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onPurge).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
+    await user.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
+    expect(onPurge).toHaveBeenCalledExactlyOnceWith('a1');
   });
 });

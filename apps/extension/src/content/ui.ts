@@ -1,6 +1,7 @@
 // The in-page icon (closed shadow root) and the menu iframe (extension origin).
+import { tileSvg } from '@my-password/ui/brand';
 
-const ICON_SVG = `<svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4f46e5"/><path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><rect x="8" y="14" width="16" height="11" rx="2.5" fill="#fff"/><circle cx="16" cy="19.5" r="2" fill="#4f46e5"/></svg>`;
+const ICON_SVG = tileSvg('width="18" height="18" aria-hidden="true"', 0.84);
 const Z = '2147483646';
 
 export class FieldIcon {

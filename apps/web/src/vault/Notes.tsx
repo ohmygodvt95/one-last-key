@@ -1,7 +1,7 @@
 import type { NoteData } from '@my-password/core';
 import { ArrowLeft, Copy, NotebookPen, Pencil, RotateCcw, Star, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { Alert, Button, Field, IconButton, Input, cx, inputClass } from '../components/ui';
+import { Alert, Button, Field, IconButton, Input, cx, inputClass, useConfirm } from '../components/ui';
 import { useT } from '../i18n';
 import type { NoteItem } from './filters';
 import { saveErrorText } from '../saveError';
@@ -10,25 +10,25 @@ type Category = { id: string; name: string };
 
 export function NoteList({ items, selectedId, onSelect, emptyText }: { items: NoteItem[]; selectedId: string | null; onSelect: (id: string) => void; emptyText: string }) {
   const t = useT();
-  if (!items.length) return <p className="p-6 text-center text-sm text-zinc-500">{emptyText}</p>;
+  if (!items.length) return <p className="p-6 text-center text-sm text-fg-subtle">{emptyText}</p>;
   return (
-    <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+    <ul className="divide-y divide-border">
       {items.map((n) => (
         <li key={n.id}>
           <button
             onClick={() => onSelect(n.id)}
             aria-current={selectedId === n.id ? 'true' : undefined}
-            className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', selectedId === n.id ? 'bg-accent-50 dark:bg-accent-700/20' : 'hover:bg-zinc-50 dark:hover:bg-zinc-900')}
+            className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', selectedId === n.id ? 'bg-accent-soft' : 'hover:bg-surface-hover')}
           >
-            <div aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white">
+            <div aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-fg-muted">
               <NotebookPen size={17} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-sm font-medium">{n.data.name || t.untitledNote}</span>
-                {n.data.favorite && <Star size={12} className="shrink-0 fill-amber-400 text-amber-400" />}
+                {n.data.favorite && <Star size={12} className="shrink-0 fill-accent text-accent" />}
               </div>
-              <div className="truncate text-xs text-zinc-500">{n.data.notes.split('\n')[0] || '—'}</div>
+              <div className="truncate text-xs text-fg-subtle">{n.data.notes.split('\n')[0] || '—'}</div>
             </div>
           </button>
         </li>
@@ -53,7 +53,7 @@ export function NoteDetail(props: {
   const { item, draft } = props;
   return (
     <div className="mx-auto max-w-xl p-5 sm:p-6">
-      <button onClick={props.onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-800 md:hidden dark:hover:text-zinc-200">
+      <button onClick={props.onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-fg-subtle hover:text-fg md:hidden">
         <ArrowLeft size={15} /> {t.back2}
       </button>
       {draft ? (
@@ -67,40 +67,42 @@ export function NoteDetail(props: {
 
 function ViewNote({ item, categories, onEdit, onTrash, onRestore, onPurge, onSave }: { item: NoteItem; categories: Category[]; onEdit: () => void; onTrash: (id: string) => void; onRestore: (id: string) => void; onPurge: (id: string) => void; onSave: (id: string | null, d: NoteData, baseRevision?: number) => Promise<void> }) {
   const t = useT();
+  const { confirm, dialog } = useConfirm({ cancelLabel: t.cancel });
   const d = item.data;
   const inTrash = !!item.deletedAt;
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-3">
-        <div aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white">
+        <div aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-fg-muted">
           <NotebookPen size={17} />
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-semibold">{d.name || t.untitledNote}</h2>
-          <p className="text-sm text-zinc-500">{categories.find((c) => c.id === d.categoryId)?.name ?? t.uncategorized}</p>
+          <p className="text-sm text-fg-subtle">{categories.find((c) => c.id === d.categoryId)?.name ?? t.uncategorized}</p>
         </div>
         {!inTrash && (
           <IconButton label={t.favorite} onClick={() => void onSave(item.id, { ...d, favorite: !d.favorite }, item.revision)}>
-            <Star size={17} className={d.favorite ? 'fill-amber-400 text-amber-400' : undefined} />
+            <Star size={17} className={d.favorite ? 'fill-accent text-accent' : undefined} />
           </IconButton>
         )}
       </div>
       {inTrash && <Alert tone="warning">{t.inTrashNotice}</Alert>}
-      <div className="relative rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="relative rounded-lg border border-border bg-surface-sunken p-3">
         <p data-testid="note-body" className="pr-8 text-sm whitespace-pre-wrap break-words">{d.notes}</p>
         <IconButton label={t.copy} className="absolute top-2 right-2" onClick={() => void navigator.clipboard.writeText(d.notes).catch(() => {})}>
           <Copy size={15} />
         </IconButton>
       </div>
-      <div className="flex flex-wrap gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
         {inTrash ? (
           <>
             <Button variant="secondary" onClick={() => onRestore(item.id)}>
               <RotateCcw size={15} /> {t.restore}
             </Button>
-            <Button variant="danger" onClick={() => window.confirm(t.deleteForeverConfirm) && onPurge(item.id)}>
+            <Button variant="danger" onClick={async () => (await confirm({ title: t.deleteForeverConfirm, confirmLabel: t.deleteForever, tone: 'danger' })) && onPurge(item.id)}>
               <Trash2 size={15} /> {t.deleteForever}
             </Button>
+            {dialog}
           </>
         ) : (
           <>

@@ -1,4 +1,4 @@
-import { Button } from '@my-password/ui';
+import { Button, LogoTile } from '@my-password/ui';
 import { X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SaveInfo } from '../background/content';
@@ -35,22 +35,22 @@ export function SaveBar({ frameId, token }: { frameId: number; token: string }) 
   if (!info) return <div ref={ref} className="p-3 text-sm">{error}</div>;
   const title = (info.decision === 'update' ? t.updateTitle : info.decision === 'locked' ? t.lockedSaveTitle : t.saveTitle).replace('{host}', info.host);
   return (
-    <div ref={ref} className="space-y-3 rounded-xl bg-white p-3 text-sm dark:bg-zinc-900" role="dialog" aria-label={title}>
+    <div ref={ref} className="space-y-3 rounded-xl bg-surface-raised p-3 text-sm" role="dialog" aria-label={title}>
       <div className="flex items-start gap-2">
-        <img src="icons/icon-32.png" alt="" className="mt-0.5 size-5" />
+        <LogoTile size={20} className="mt-0.5" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{title}</p>
-          {info.username && <p className="truncate text-zinc-500">{info.username}</p>}
+          {info.username && <p className="truncate text-fg-subtle">{info.username}</p>}
         </div>
-        <button aria-label={t.notNow} className="rounded p-0.5 text-zinc-400 hover:text-zinc-700" onClick={() => void act({ type: 'frame:dismiss', never: false })}>
+        <button aria-label={t.notNow} className="rounded p-0.5 text-fg-subtle hover:text-fg" onClick={() => void act({ type: 'frame:dismiss', never: false })}>
           <X size={15} />
         </button>
       </div>
-      {info.decision === 'locked' && <p className="text-zinc-600 dark:text-zinc-300">{t.lockedSaveBody}</p>}
+      {info.decision === 'locked' && <p className="text-fg-muted">{t.lockedSaveBody}</p>}
       {info.decision === 'save' && info.categories.length > 0 && (
         <label className="flex items-center gap-2">
-          <span className="text-zinc-600 dark:text-zinc-400">{t.category}</span>
-          <select className="h-8 flex-1 rounded-md border border-zinc-300 bg-white px-2 dark:border-zinc-700 dark:bg-zinc-800" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+          <span className="text-fg-muted">{t.category}</span>
+          <select className="h-8 flex-1 rounded-md border border-border-strong bg-surface-raised px-2" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">{t.uncategorized}</option>
             {info.categories.map((c) => (
               <option key={c.id} value={c.id}>
@@ -60,7 +60,7 @@ export function SaveBar({ frameId, token }: { frameId: number; token: string }) 
           </select>
         </label>
       )}
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p className="text-danger-text">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={busy || !armed} onClick={() => void act({ type: 'frame:save', categoryId: categoryId || null })}>
           {info.decision === 'update' ? t.update : t.save}
@@ -69,7 +69,7 @@ export function SaveBar({ frameId, token }: { frameId: number; token: string }) 
           {t.notNow}
         </Button>
         {info.decision !== 'update' && (
-          <button className="ml-auto text-xs text-zinc-500 hover:underline" disabled={busy || !armed} onClick={() => void act({ type: 'frame:dismiss', never: true })}>
+          <button className="ml-auto text-xs text-fg-subtle hover:underline" disabled={busy || !armed} onClick={() => void act({ type: 'frame:dismiss', never: true })}>
             {t.never}
           </button>
         )}

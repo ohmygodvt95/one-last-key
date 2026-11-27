@@ -1,9 +1,8 @@
 import { ApiError, type LoginData, type NoteData, type ProfileData, emptyLogin, emptyNote, emptyProfile, isLogin, withPasswordChange } from '@my-password/core';
-import { DropdownMenu } from 'radix-ui';
-import { ChevronLeft, EllipsisVertical, Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
+import { ChevronLeft, EllipsisVertical, Lock, LogOut, Menu as MenuIcon, Plus, RefreshCw, WandSparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Preferences } from '../components/Preferences';
-import { Alert, Button, IconButton, cx } from '../components/ui';
+import { Alert, Button, Drawer, IconButton, Logo, Menu, MenuItem, MenuSeparator, SearchInput, cx } from '../components/ui';
 import { getLang, setLang, useT } from '../i18n';
 import { setTheme } from '../theme';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
@@ -219,56 +218,32 @@ function Vault() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 sm:px-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface-raised px-3 sm:px-4">
         <IconButton label={t.categories} className="md:hidden" onClick={() => setNavOpen(true)}>
-          <Menu size={18} />
+          <MenuIcon size={18} />
         </IconButton>
-        <div className="hidden w-52 shrink-0 items-center gap-2 font-semibold md:flex">
-          <img src="/favicon.svg" alt="" className="size-6" />
-          {t.appName}
-        </div>
-        <div className="relative max-w-xl min-w-0 flex-1">
-          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400" />
-          <input
-            ref={searchRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.search}
-            aria-label={t.search}
-            className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 pr-3 pl-9 text-sm focus:border-accent-500 focus:bg-white focus:ring-2 focus:ring-accent-500/30 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:focus:bg-zinc-900"
-          />
-        </div>
+        <Logo size={24} name={t.appName} className="hidden w-52 shrink-0 md:flex" />
+        <SearchInput ref={searchRef} value={query} onValueChange={setQuery} placeholder={t.search} aria-label={t.search} className="max-w-xl min-w-0 flex-1" />
         <Button size="sm" onClick={startNew} className="shrink-0">
           <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
         </Button>
         <div className="ml-auto flex items-center sm:hidden">
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
+          <Menu
+            trigger={
               <IconButton label={t.moreActions}>
                 <EllipsisVertical size={17} />
               </IconButton>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-48 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-                {(
-                  [
-                    [t.generator, () => setGenOpen(true)],
-                    [syncing ? t.syncing : t.sync, () => void sync()],
-                    [getLang() === 'vi' ? 'English' : 'Tiếng Việt', () => setLang(getLang() === 'vi' ? 'en' : 'vi')],
-                    [t.themeLight, () => setTheme('light')],
-                    [t.themeDark, () => setTheme('dark')],
-                    [t.lock, () => s.lock()],
-                    [t.signOut, () => void s.signOut()],
-                  ] as const
-                ).map(([label, onSelect]) => (
-                  <DropdownMenu.Item key={label} onSelect={onSelect} className="cursor-default rounded-md px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-zinc-100 dark:data-[highlighted]:bg-zinc-800">
-                    {label}
-                  </DropdownMenu.Item>
-                ))}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+            }
+          >
+            <MenuItem onSelect={() => setGenOpen(true)}>{t.generator}</MenuItem>
+            <MenuItem onSelect={() => void sync()}>{syncing ? t.syncing : t.sync}</MenuItem>
+            <MenuItem onSelect={() => setLang(getLang() === 'vi' ? 'en' : 'vi')}>{getLang() === 'vi' ? 'English' : 'Tiếng Việt'}</MenuItem>
+            <MenuItem onSelect={() => setTheme('light')}>{t.themeLight}</MenuItem>
+            <MenuItem onSelect={() => setTheme('dark')}>{t.themeDark}</MenuItem>
+            <MenuSeparator />
+            <MenuItem onSelect={() => s.lock()}>{t.lock}</MenuItem>
+            <MenuItem onSelect={() => void s.signOut()}>{t.signOut}</MenuItem>
+          </Menu>
         </div>
         <div className="ml-auto hidden items-center sm:flex">
           <IconButton label={t.generator} onClick={() => setGenOpen(true)}>
@@ -288,7 +263,7 @@ function Vault() {
       </header>
 
       {(syncError || actionError || errors.length > 0) && (
-        <div className="space-y-1 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
+        <div className="space-y-1 border-b border-border px-4 py-2">
           {syncError && <Alert>{`${t.syncFailed}: ${syncError}`}</Alert>}
           {actionError && <Alert>{actionError}</Alert>}
           {errors.length > 0 && <Alert tone="warning">{`${errors.length} ${t.corruptItems}`}</Alert>}
@@ -296,20 +271,10 @@ function Vault() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-zinc-200 bg-white md:block dark:border-zinc-800 dark:bg-zinc-900">{sidebar}</aside>
-        {navOpen && (
-          <div className="fixed inset-0 z-40 md:hidden">
-            <div className="absolute inset-0 bg-zinc-950/40" onClick={() => setNavOpen(false)} />
-            <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-white shadow-xl dark:bg-zinc-900">
-              <div className="flex justify-end p-2">
-                <IconButton label={t.close} onClick={() => setNavOpen(false)}>
-                  <X size={16} />
-                </IconButton>
-              </div>
-              {sidebar}
-            </aside>
-          </div>
-        )}
+        <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-border bg-surface-raised md:block">{sidebar}</aside>
+        <Drawer open={navOpen} onOpenChange={setNavOpen} title={t.categories} closeLabel={t.close}>
+          {sidebar}
+        </Drawer>
         {view === 'settings' ? (
           <main className="min-w-0 flex-1 overflow-y-auto">
             <SettingsView store={store} onBack={() => setView('vault')} />
@@ -335,11 +300,11 @@ function Vault() {
           <>
         <section
           aria-label={t.all}
-          className={cx('min-w-0 flex-1 overflow-y-auto border-r border-zinc-200 bg-white md:max-w-sm dark:border-zinc-800 dark:bg-zinc-900', showDetail && 'hidden md:block')}
+          className={cx('min-w-0 flex-1 overflow-y-auto border-r border-border bg-surface-raised md:max-w-sm', showDetail && 'hidden md:block')}
         >
           {filter.type === 'site' && (
-            <div className="flex items-center gap-1 border-b border-zinc-100 px-2 py-1.5 text-sm dark:border-zinc-800/80">
-              <button onClick={() => setView('sites')} className="flex items-center gap-1 rounded-md px-2 py-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+            <div className="flex items-center gap-1 border-b border-border px-2 py-1.5 text-sm">
+              <button onClick={() => setView('sites')} className="flex items-center gap-1 rounded-md px-2 py-1 text-fg-subtle hover:bg-surface-hover hover:text-fg">
                 <ChevronLeft size={15} />
                 {t.sites}
               </button>
@@ -447,7 +412,7 @@ function Vault() {
               })}
             />
           ) : (
-            <p className="hidden p-10 text-center text-sm text-zinc-500 md:block">{t.selectItem}</p>
+            <p className="hidden p-10 text-center text-sm text-fg-subtle md:block">{t.selectItem}</p>
           )}
         </section>
           </>

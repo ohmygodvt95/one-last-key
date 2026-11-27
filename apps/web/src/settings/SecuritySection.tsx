@@ -49,7 +49,7 @@ export function SecuritySection() {
     <section className="space-y-6">
       <h2 className="text-base font-semibold">{t.securityTitle}</h2>
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="autolock" className="text-sm text-zinc-700 dark:text-zinc-300">
+        <label htmlFor="autolock" className="text-sm text-fg-muted">
           {t.autoLock}
         </label>
         <select
@@ -70,10 +70,10 @@ export function SecuritySection() {
             </option>
           ))}
         </select>
-        {lockSaved && <span className="text-sm text-emerald-600">{t.autoLockSaved}</span>}
+        {lockSaved && <span className="text-sm text-success-text">{t.autoLockSaved}</span>}
       </div>
 
-      <form onSubmit={change} className="space-y-3 border-t border-zinc-200 pt-5 dark:border-zinc-800" noValidate>
+      <form onSubmit={change} className="space-y-3 border-t border-border pt-5" noValidate>
         <h3 className="text-sm font-semibold">{t.changePasswordTitle}</h3>
         <Field label={t.currentPassword}>
           {(id) => <PasswordInput id={id} autoComplete="off" value={oldPw} onChange={(e) => setOldPw(e.target.value)} showLabel={t.show} hideLabel={t.hide} />}

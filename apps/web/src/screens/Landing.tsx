@@ -1,5 +1,6 @@
 import { ArrowRight, Download, FileUp, Gauge, KeyRound, Lock, MousePointerClick, PlusCircle, ShieldCheck, Timer, TriangleAlert } from 'lucide-react';
 import { Preferences } from '../components/Preferences';
+import { ItemAvatar, Logo, LogoMark, LogoTile } from '../components/ui';
 import { useT } from '../i18n';
 
 const EXTENSION_URL = 'https://github.com/ohmygodvt95/my-password/releases/latest';
@@ -20,11 +21,11 @@ function GoogleMark() {
 function SignInButton({ googleLogin, onLogin, size = 'lg', onAccent = false }: { googleLogin: boolean; onLogin: (viaGoogle: boolean) => void; size?: 'sm' | 'lg'; onAccent?: boolean }) {
   const t = useT();
   const base =
-    'inline-flex items-center justify-center gap-2.5 rounded-xl font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500';
+    'inline-flex items-center justify-center gap-2.5 rounded-control font-medium transition focus-ring';
   if (size === 'sm') {
     return (
       // Plain sign-in: Keycloak's form, which also offers Google — accounts made with `mp add-user` need it.
-      <button onClick={() => onLogin(false)} className={`${base} h-9 bg-accent-600 px-3.5 text-sm text-white hover:bg-accent-700`}>
+      <button onClick={() => onLogin(false)} className={`${base} h-9 bg-primary px-3.5 text-sm text-on-primary hover:bg-primary-hover`}>
         {t.signIn}
       </button>
     );
@@ -32,7 +33,7 @@ function SignInButton({ googleLogin, onLogin, size = 'lg', onAccent = false }: {
   return googleLogin ? (
     <button
       onClick={() => onLogin(true)}
-      className={`${base} h-12 border border-zinc-300 bg-white px-5 text-[15px] text-zinc-800 shadow-sm hover:border-zinc-400 hover:shadow dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-500`}
+      className={`${base} h-12 border border-border-strong bg-surface-raised px-5 text-md text-fg shadow-raised hover:bg-surface-hover`}
     >
       <GoogleMark />
       {t.signInGoogle}
@@ -40,7 +41,7 @@ function SignInButton({ googleLogin, onLogin, size = 'lg', onAccent = false }: {
   ) : (
     <button
       onClick={() => onLogin(false)}
-      className={`${base} h-12 px-5 text-[15px] shadow-sm ${onAccent ? 'bg-white text-accent-700 hover:bg-accent-50' : 'bg-accent-600 text-white hover:bg-accent-700'}`}
+      className={`${base} h-12 px-5 text-md shadow-raised ${onAccent ? 'bg-brand-gold text-brand-ink hover:brightness-110' : 'bg-primary text-on-primary hover:bg-primary-hover'}`}
     >
       {t.signIn}
       <ArrowRight size={17} />
@@ -52,47 +53,47 @@ function SignInButton({ googleLogin, onLogin, size = 'lg', onAccent = false }: {
 function VaultPreview() {
   const t = useT();
   const rows = [
-    { name: 'Gmail', user: 'an.nguyen@gmail.com', color: 'bg-red-500', letter: 'G' },
-    { name: 'Vietcombank', user: 'annguyen', color: 'bg-emerald-600', letter: 'V' },
-    { name: 'GitHub', user: 'an-nguyen', color: 'bg-zinc-800 dark:bg-zinc-600', letter: 'G', totp: true },
-    { name: 'Shopee', user: '0912 345 678', color: 'bg-orange-500', letter: 'S' },
+    { name: 'Gmail', user: 'an.nguyen@gmail.com' },
+    { name: 'Vietcombank', user: 'annguyen' },
+    { name: 'GitHub', user: 'an-nguyen', totp: true },
+    { name: 'Shopee', user: '0912 345 678' },
   ];
   return (
     <div role="img" aria-label={t.landing.vaultPreview} className="relative mx-auto w-full max-w-md select-none">
-      <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-accent-500/25 via-fuchsia-400/15 to-sky-400/20 blur-2xl dark:from-accent-500/30 dark:via-fuchsia-500/10 dark:to-sky-500/10" />
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl shadow-zinc-900/5 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/30">
-        <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
-          <span className="size-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
-          <span className="size-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
-          <span className="size-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
-          <div className="ml-3 flex h-6 flex-1 items-center gap-1.5 rounded-md bg-zinc-100 px-2 text-[11px] text-zinc-400 dark:bg-zinc-800">
+      <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-accent/20 blur-2xl" />
+      <div className="overflow-hidden rounded-dialog border border-border bg-surface-raised shadow-overlay">
+        <div className="flex items-center gap-1.5 border-b border-border px-4 py-3">
+          <span className="size-2.5 rounded-full bg-border" />
+          <span className="size-2.5 rounded-full bg-border" />
+          <span className="size-2.5 rounded-full bg-border" />
+          <div className="ml-3 flex h-6 flex-1 items-center gap-1.5 rounded-md bg-surface-sunken px-2 text-2xs text-fg-subtle">
             <Lock size={11} /> onelastkey.com
           </div>
         </div>
-        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <ul className="divide-y divide-border">
           {rows.map((r, i) => (
-            <li key={r.name} className={`flex items-center gap-3 px-4 py-3 ${i === 2 ? 'bg-accent-50/70 dark:bg-accent-500/10' : ''}`}>
-              <span className={`grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold text-white ${r.color}`}>{r.letter}</span>
+            <li key={r.name} className={`flex items-center gap-3 px-4 py-3 ${i === 2 ? 'bg-accent-soft' : ''}`}>
+              <ItemAvatar name={r.name} size={36} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{r.name}</div>
-                <div className="truncate text-xs text-zinc-500">{r.user}</div>
+                <div className="truncate text-xs text-fg-subtle">{r.user}</div>
               </div>
               {r.totp ? (
-                <span className="rounded-md bg-white px-2 py-1 font-mono text-xs tracking-widest text-accent-700 ring-1 ring-accent-200 dark:bg-zinc-950 dark:text-accent-100 dark:ring-accent-500/40">
+                <span className="rounded-md bg-surface-raised px-2 py-1 font-mono text-xs tracking-widest text-accent-text ring-1 ring-accent-border">
                   482 913
                 </span>
               ) : (
-                <span className="font-mono text-xs tracking-wider text-zinc-300 dark:text-zinc-600">••••••••</span>
+                <span className="font-mono text-xs tracking-wider text-fg-subtle">••••••••</span>
               )}
             </li>
           ))}
         </ul>
-        <div className="border-t border-zinc-100 bg-zinc-50/80 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900">
-            <span className="truncate font-mono text-xs text-zinc-700 dark:text-zinc-200">k7#Vq9!mZ2@pLx4&amp;Rw8t</span>
+        <div className="border-t border-border bg-surface-sunken px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-raised px-3 py-2">
+            <span className="truncate font-mono text-xs text-fg-muted">k7#Vq9!mZ2@pLx4&amp;Rw8t</span>
             <span className="flex gap-0.5">
               {[0, 1, 2, 3].map((n) => (
-                <span key={n} className="h-1.5 w-4 rounded-full bg-emerald-500" />
+                <span key={n} className="h-1.5 w-4 rounded-full bg-success" />
               ))}
             </span>
           </div>
@@ -106,14 +107,11 @@ export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogi
   const t = useT();
   const L = t.landing;
   return (
-    <div className="min-h-full overflow-x-hidden bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[36rem] bg-[radial-gradient(60rem_28rem_at_50%_-8rem,var(--color-accent-100),transparent)] dark:bg-[radial-gradient(60rem_28rem_at_50%_-8rem,oklch(0.3_0.12_277/0.45),transparent)]" />
+    <div className="min-h-full overflow-x-hidden bg-surface-raised text-fg">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[36rem] bg-[radial-gradient(60rem_28rem_at_50%_-8rem,var(--olk-accent-soft),transparent)]" />
 
       <header className="relative mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-        <div className="flex items-center gap-2 font-semibold">
-          <img src="/favicon.svg" alt="" className="size-7" />
-          {t.appName}
-        </div>
+        <Logo size={28} name={t.appName} />
         <div className="flex items-center gap-1 sm:gap-2">
           <Preferences />
           <SignInButton googleLogin={googleLogin} onLogin={onLogin} size="sm" />
@@ -123,38 +121,38 @@ export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogi
       <main className="relative">
         <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 pt-10 pb-20 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
           <div className="text-center lg:text-left">
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-200 bg-accent-50 px-3 py-1 text-xs font-medium text-accent-700 dark:border-accent-500/30 dark:bg-accent-500/10 dark:text-accent-100">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-accent-soft px-3 py-1 text-xs font-medium text-accent-text">
               <ShieldCheck size={13} /> {L.eyebrow}
             </p>
             <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">{L.title}</h1>
-            <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 lg:mx-0 dark:text-zinc-400">{L.lead}</p>
+            <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-fg-muted lg:mx-0">{L.lead}</p>
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
               <SignInButton googleLogin={googleLogin} onLogin={onLogin} />
               <a
                 href={EXTENSION_URL}
-                className="inline-flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                className="inline-flex h-12 items-center gap-2 rounded-control px-4 text-md font-medium text-fg-muted hover:bg-surface-hover hover:text-fg focus-ring"
               >
                 <Download size={17} /> {L.getExtension}
               </a>
             </div>
-            {googleLogin && <p className="mt-4 text-sm text-zinc-500">{L.free}</p>}
+            {googleLogin && <p className="mt-4 text-sm text-fg-subtle">{L.free}</p>}
           </div>
           <VaultPreview />
         </section>
 
-        <section className="border-t border-zinc-100 bg-zinc-50/60 py-20 dark:border-zinc-900 dark:bg-zinc-900/30">
+        <section className="border-t border-border bg-surface-sunken py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <h2 className="mx-auto max-w-2xl text-center text-3xl font-bold tracking-tight text-balance">{L.featuresTitle}</h2>
             <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {L.features.map((f, i) => {
                 const Icon = FEATURE_ICONS[i] ?? ShieldCheck;
                 return (
-                  <div key={f.title} className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-                    <div className="grid size-10 place-items-center rounded-xl bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-100">
+                  <div key={f.title} className="rounded-2xl border border-border bg-surface-raised p-6">
+                    <div className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text">
                       <Icon size={20} />
                     </div>
                     <h3 className="mt-4 font-semibold">{f.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{f.body}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{f.body}</p>
                   </div>
                 );
               })}
@@ -167,12 +165,12 @@ export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogi
             <h2 className="mx-auto max-w-2xl text-center text-3xl font-bold tracking-tight text-balance">{L.howTitle}</h2>
             <ol className="mt-12 grid gap-6 md:grid-cols-3">
               {L.how.map((h, i) => (
-                <li key={h.title} className="relative rounded-2xl p-6 ring-1 ring-zinc-200 dark:ring-zinc-800">
-                  <span className="grid size-8 place-items-center rounded-full bg-accent-600 text-sm font-semibold text-white">{i + 1}</span>
+                <li key={h.title} className="relative rounded-2xl p-6 ring-1 ring-border">
+                  <span className="grid size-8 place-items-center rounded-full bg-accent text-sm font-semibold text-on-accent">{i + 1}</span>
                   <h3 className="mt-4 font-semibold">{h.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{h.body}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{h.body}</p>
                   {i === 2 && (
-                    <p aria-hidden="true" className="mt-4 truncate rounded-lg bg-zinc-100 px-3 py-2 font-mono text-[11px] text-zinc-500 dark:bg-zinc-900">
+                    <p aria-hidden="true" className="mt-4 truncate rounded-lg bg-surface-sunken px-3 py-2 font-mono text-2xs text-fg-subtle">
                       v1.Qm9vZ2xlLm…x7Kp2Zq9a1R
                     </p>
                   )}
@@ -180,8 +178,8 @@ export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogi
               ))}
             </ol>
 
-            <div className="mx-auto mt-10 flex max-w-3xl gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-              <TriangleAlert className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" size={20} />
+            <div className="mx-auto mt-10 flex max-w-3xl gap-4 rounded-2xl border border-warning-border bg-warning-soft p-5 text-warning-text">
+              <TriangleAlert className="mt-0.5 shrink-0 text-warning-text" size={20} />
               <div>
                 <h3 className="font-semibold">{L.warningTitle}</h3>
                 <p className="mt-1 text-sm leading-relaxed">{L.warning}</p>
@@ -191,26 +189,27 @@ export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogi
         </section>
 
         <section className="px-4 pb-20 sm:px-6">
-          <div className="mx-auto max-w-4xl rounded-3xl bg-gradient-to-br from-accent-600 to-accent-700 px-6 py-12 text-center text-white shadow-xl shadow-accent-600/20">
+          <div className="relative mx-auto max-w-4xl overflow-hidden rounded-3xl border border-border bg-brand-ink px-6 py-12 text-center text-white shadow-overlay">
+            <LogoMark size={220} className="pointer-events-none absolute -right-10 -bottom-16 rotate-12 text-brand-gold opacity-10" />
             <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{L.ctaTitle}</h2>
-            {googleLogin && <p className="mt-2 text-accent-100">{L.free}</p>}
-            <div className="mt-7 flex justify-center">
+            {googleLogin && <p className="mt-2 text-white/70">{L.free}</p>}
+            <div className="relative mt-7 flex justify-center">
               <SignInButton googleLogin={googleLogin} onLogin={onLogin} onAccent />
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-zinc-100 dark:border-zinc-900">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:px-6">
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-fg-subtle sm:flex-row sm:px-6">
           <div className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="" className="size-5" /> {t.appName}
+            <LogoTile size={20} /> {t.appName}
           </div>
           <nav className="flex gap-5">
-            <a href="/privacy" className="hover:text-zinc-800 dark:hover:text-zinc-200">
+            <a href="/privacy" className="hover:text-fg">
               {L.terms}
             </a>
-            <a href={SOURCE_URL} className="hover:text-zinc-800 dark:hover:text-zinc-200">
+            <a href={SOURCE_URL} className="hover:text-fg">
               {L.source}
             </a>
           </nav>

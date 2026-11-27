@@ -1,5 +1,5 @@
 import { registrableDomain } from '@my-password/core';
-import { Alert, Button, Field, IconButton, Input, PasswordInput, cx } from '@my-password/ui';
+import { Alert, Button, Field, IconButton, Input, ItemAvatar, LogoTile, PasswordInput, cx } from '@my-password/ui';
 import { ChevronLeft, ChevronRight, ExternalLink, FolderClosed, Globe, History, KeyRound, LayoutGrid, Lock, LogOut, MousePointerClick, Pencil, Plus, RefreshCw, Search, Star, Timer, TriangleAlert, User, WandSparkles, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText, t } from '../i18n';
@@ -9,8 +9,8 @@ import { Generator } from './Generator';
 function Shell({ children, header, toolbar, tall }: { children: ReactNode; header?: ReactNode; toolbar?: ReactNode; tall?: boolean }) {
   return (
     <div className={cx('flex w-[360px] flex-col', tall ? 'h-[540px]' : 'min-h-[420px]')}>
-      <header className="flex items-center gap-2 border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
-        <img src="icons/icon-32.png" alt="" className="size-5" />
+      <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
+        <LogoTile size={20} />
         <span className="font-semibold">{t.appName}</span>
         <div className="ml-auto flex items-center">{header}</div>
       </header>
@@ -32,7 +32,7 @@ export function App() {
   }, []);
   useEffect(() => void refresh(), [refresh]);
 
-  if (!state) return <Shell>{error ? <Alert>{error}</Alert> : <p className="p-4 text-sm text-zinc-500">{t.loading}</p>}</Shell>;
+  if (!state) return <Shell>{error ? <Alert>{error}</Alert> : <p className="p-4 text-sm text-fg-subtle">{t.loading}</p>}</Shell>;
   switch (state.status) {
     case 'noServer':
       return <ServerScreen onDone={setState} initial={state.serverUrl ?? DEFAULT_SERVER} />;
@@ -88,7 +88,7 @@ function ServerScreen({ onDone, initial }: { onDone: (s: StateInfo) => void; ini
     <Shell>
       <form onSubmit={submit} className="space-y-3">
         <h1 className="text-base font-semibold">{t.serverTitle}</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.serverBody}</p>
+        <p className="text-sm text-fg-muted">{t.serverBody}</p>
         <Field label={t.serverUrl}>{(id) => <Input id={id} autoFocus placeholder="https://onelastkey.com" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />}</Field>
         {error && <Alert>{error}</Alert>}
         <Button type="submit" className="w-full" disabled={busy || !url.trim()}>
@@ -104,8 +104,8 @@ function SignInScreen({ state, onChangeServer }: { state: StateInfo; onChangeSer
   return (
     <Shell>
       <div className="space-y-3">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.signInBody}</p>
-        <p className="truncate text-xs text-zinc-500">{state.serverUrl}</p>
+        <p className="text-sm text-fg-muted">{t.signInBody}</p>
+        <p className="truncate text-xs text-fg-subtle">{state.serverUrl}</p>
         {error && <Alert>{error}</Alert>}
         <Button
           className="w-full"
@@ -120,7 +120,7 @@ function SignInScreen({ state, onChangeServer }: { state: StateInfo; onChangeSer
         >
           {t.signIn}
         </Button>
-        <button className="w-full text-center text-sm text-accent-600 hover:underline" onClick={onChangeServer}>
+        <button className="w-full text-center text-sm text-accent-text hover:underline" onClick={onChangeServer}>
           {t.changeServer}
         </button>
       </div>
@@ -148,7 +148,7 @@ function UnlockScreen({ state, onDone }: { state: StateInfo; onDone: () => void 
     <Shell header={<SignOutButton onDone={() => onDone()} />}>
       <form onSubmit={submit} className="space-y-3">
         <h1 className="text-base font-semibold">{t.unlockTitle}</h1>
-        {state.email && <p className="truncate text-xs text-zinc-500">{state.email}</p>}
+        {state.email && <p className="truncate text-xs text-fg-subtle">{state.email}</p>}
         {state.offline && <Alert tone="warning">{t.offline}</Alert>}
         <Field label={t.masterPassword}>
           {(id) => <PasswordInput id={id} autoFocus autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} showLabel="Hiện" hideLabel="Ẩn" />}
@@ -173,22 +173,17 @@ async function copy(text: string) {
 }
 
 function ItemRow({ item, index = 0, onCopied, onEdit, onFill, onError }: { item: ItemSummary; index?: number; onCopied: (what: string) => void; onEdit: (id: string) => void; onFill?: (id: string) => void; onError: (e: unknown) => void }) {
-  const letter = (item.name || '?').charAt(0).toUpperCase();
-  // A steady color per site, so rows are recognizable at a glance.
-  let hue = 0;
-  for (const ch of registrableDomain(item.url) ?? item.name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
   return (
-    <li className="mp-rise flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/60" style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }} data-testid="popup-item">
-      <div aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white" style={{ background: `oklch(0.6 0.13 ${hue})` }}>
-        {letter}
-      </div>
+    <li className="mp-rise flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-hover" style={{ animationDelay: `${Math.min(index, 12) * 22}ms` }} data-testid="popup-item">
+      {/* A steady colour per site, so rows are recognisable at a glance. */}
+      <ItemAvatar name={item.name || '?'} seed={registrableDomain(item.url) ?? item.name} size={32} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1 truncate text-sm font-medium">
           <span className="truncate">{item.name}</span>
-          {item.favorite && <Star size={11} className="shrink-0 fill-amber-400 text-amber-400" aria-hidden />}
-          {item.insecure && <TriangleAlert size={13} className="shrink-0 text-amber-500" aria-label={t.insecure} />}
+          {item.favorite && <Star size={11} className="shrink-0 fill-accent text-accent" aria-hidden />}
+          {item.insecure && <TriangleAlert size={13} className="shrink-0 text-warning" aria-label={t.insecure} />}
         </div>
-        <div className="truncate text-xs text-zinc-500">{item.username || registrableDomain(item.url) || '—'}</div>
+        <div className="truncate text-xs text-fg-subtle">{item.username || registrableDomain(item.url) || '—'}</div>
       </div>
       {onFill && (
         <IconButton label={`${t.fillPage}: ${item.name}`} onClick={() => onFill(item.id)}>
@@ -245,7 +240,7 @@ function SearchBox({ value, onChange, onOpenChange }: { value: string; onChange:
   useEffect(() => onOpenChange(open), [open, onOpenChange]);
   return (
     <div className={cx('relative h-8 min-w-8 basis-0 transition-[flex-grow] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]', open ? 'grow' : 'grow-0')}>
-      <Search size={14} className={cx('pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 transition-colors', open ? 'text-accent-600' : 'text-zinc-500')} />
+      <Search size={14} className={cx('pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 transition-colors', open ? 'text-accent-text' : 'text-fg-subtle')} />
       <input
         type="search"
         aria-label={t.search}
@@ -264,12 +259,12 @@ function SearchBox({ value, onChange, onOpenChange }: { value: string; onChange:
         className={cx(
           'h-8 w-full rounded-full border text-sm outline-none transition-[background-color,border-color,box-shadow] duration-200 [&::-webkit-search-cancel-button]:hidden',
           open
-            ? 'border-accent-500 bg-white pr-8 pl-8 ring-2 ring-accent-500/20 dark:bg-zinc-950'
-            : 'cursor-pointer border-transparent bg-transparent pl-8 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+            ? 'border-accent bg-surface-raised pr-8 pl-8 ring-2 ring-accent'
+            : 'cursor-pointer border-transparent bg-transparent pl-8 hover:bg-surface-hover',
         )}
       />
       {value !== '' && (
-        <button type="button" aria-label={t.closeSearch} onClick={() => onChange('')} className="mp-fade absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200">
+        <button type="button" aria-label={t.closeSearch} onClick={() => onChange('')} className="mp-fade absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg">
           <X size={12} />
         </button>
       )}
@@ -388,7 +383,7 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
       ))}
     </ul>
   );
-  const empty = (text: string) => <p className="mp-fade px-2 py-6 text-center text-sm text-zinc-500">{text}</p>;
+  const empty = (text: string) => <p className="mp-fade px-2 py-6 text-center text-sm text-fg-subtle">{text}</p>;
 
   const domain = data?.pageUrl ? (registrableDomain(data.pageUrl) ?? '') : '';
   const tabs: [TabId, string, typeof Globe][] = [
@@ -430,7 +425,7 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
           {here.length > 0 && rows(here, tab === 'page')}
           {elsewhere.length > 0 && (
             <>
-              {here.length > 0 && <h3 className="mt-2 px-2 pb-1 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">{t.otherResults}</h3>}
+              {here.length > 0 && <h3 className="mt-2 px-2 pb-1 text-2xs font-semibold tracking-wide text-fg-subtle uppercase">{t.otherResults}</h3>}
               {rows(elsewhere)}
             </>
           )}
@@ -442,13 +437,13 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
         <ul>
           {view.groups.map((g, n) => (
             <li key={g.id ?? ''} className="mp-rise" style={{ animationDelay: `${Math.min(n, 12) * 22}ms` }}>
-              <button type="button" onClick={() => setCategory(g.id)} className="group flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/60" data-testid="popup-category">
-                <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-lg', g.id === null ? 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800' : 'bg-accent-50 text-accent-700 dark:bg-accent-700/25 dark:text-accent-100')}>
+              <button type="button" onClick={() => setCategory(g.id)} className="group flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-surface-hover" data-testid="popup-category">
+                <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-lg', g.id === null ? 'bg-surface-sunken text-fg-subtle' : 'bg-accent-soft text-accent-text')}>
                   <FolderClosed size={15} />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{g.name}</span>
-                <span className="text-xs text-zinc-400 tabular-nums">{g.count}</span>
-                <ChevronRight size={14} className="text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-500 dark:text-zinc-600" />
+                <span className="text-xs text-fg-subtle tabular-nums">{g.count}</span>
+                <ChevronRight size={14} className="text-fg-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-fg-muted" />
               </button>
             </li>
           ))}
@@ -465,12 +460,12 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
         <div className="mb-1.5 flex h-8 items-center">
           <div className={cx('flex min-w-0 basis-0 items-center gap-1.5 overflow-hidden transition-[flex-grow,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]', searching ? 'grow-0 opacity-0' : 'grow opacity-100')}>
             {inGroup && (
-              <button type="button" aria-label={t.back} title={t.back} onClick={() => setCategory(undefined)} className="-ml-1 flex size-7 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+              <button type="button" aria-label={t.back} title={t.back} onClick={() => setCategory(undefined)} className="-ml-1 flex size-7 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg">
                 <ChevronLeft size={16} />
               </button>
             )}
-            <h2 className={cx('truncate text-xs font-semibold tracking-wide whitespace-nowrap text-zinc-500 uppercase', !inGroup && 'pl-2')}>{title}</h2>
-            {!inGroup && scope.length > 0 && <span className="shrink-0 rounded-full bg-zinc-100 px-1.5 text-[11px] font-medium text-zinc-500 tabular-nums dark:bg-zinc-800">{scope.length}</span>}
+            <h2 className={cx('truncate text-xs font-semibold tracking-wide whitespace-nowrap text-fg-subtle uppercase', !inGroup && 'pl-2')}>{title}</h2>
+            {!inGroup && scope.length > 0 && <span className="shrink-0 rounded-full bg-surface-sunken px-1.5 text-2xs font-medium text-fg-subtle tabular-nums">{scope.length}</span>}
           </div>
           <SearchBox value={query} onChange={setQuery} onOpenChange={setSearching} />
         </div>
@@ -502,7 +497,7 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
         </>
       }
       toolbar={
-        <div role="tablist" className="flex gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800/80">
+        <div role="tablist" className="flex gap-1 rounded-xl bg-surface-sunken p-1">
           {tabs.map(([id, label, Icon]) => {
             const active = tab === id;
             return (
@@ -515,8 +510,8 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
                 title={label}
                 onClick={() => pick(id)}
                 className={cx(
-                  'flex h-8 min-w-9 items-center justify-center gap-1.5 overflow-hidden rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-[flex-grow,background-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] active:!scale-100',
-                  active ? 'grow bg-white text-accent-700 shadow-sm dark:bg-zinc-950 dark:text-accent-100' : 'grow-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200',
+                  'flex h-8 min-w-9 items-center justify-center gap-1.5 overflow-hidden rounded-lg px-2 text-ui font-medium whitespace-nowrap transition-[flex-grow,background-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] active:!scale-100',
+                  active ? 'grow bg-surface-raised text-accent-text shadow-raised' : 'grow-0 text-fg-subtle hover:text-fg',
                 )}
               >
                 <Icon size={15} className="shrink-0" />
@@ -533,7 +528,7 @@ function VaultScreen({ state, onLocked }: { state: StateInfo; onLocked: () => vo
         {panel}
       </div>
       {toast && (
-        <div role="status" className="mp-toast fixed inset-x-3 bottom-3 rounded-lg bg-zinc-900 px-3 py-2 text-center text-sm text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+        <div role="status" className="mp-toast fixed inset-x-3 bottom-3 rounded-lg bg-surface-inverse px-3 py-2 text-center text-sm text-fg-inverse shadow-overlay">
           {toast}
         </div>
       )}

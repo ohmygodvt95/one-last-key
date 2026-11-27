@@ -35,20 +35,20 @@ function useScores(items: VaultItem[]) {
 function Group({ title, count, tone, children }: { title: string; count: number; tone: 'bad' | 'warn'; children: ReactNode }) {
   const t = useT();
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="rounded-xl border border-border bg-surface-raised p-4">
       <h2 className="mb-2 flex items-center justify-between text-sm font-semibold">
         {title}
         <span
           data-testid={`health-count-${title}`}
           className={cx(
             'rounded-full px-2 py-0.5 text-xs tabular-nums',
-            count === 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : tone === 'bad' ? 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200',
+            count === 0 ? 'bg-success-soft text-success-text' : tone === 'bad' ? 'bg-danger-soft text-danger-text' : 'bg-warning-soft text-warning-text',
           )}
         >
           {count}
         </span>
       </h2>
-      {count === 0 ? <p className="text-sm text-zinc-500">{t.healthNone}</p> : children}
+      {count === 0 ? <p className="text-sm text-fg-subtle">{t.healthNone}</p> : children}
     </section>
   );
 }
@@ -59,9 +59,9 @@ function ItemLinks({ items, onOpen, extra }: { items: LoginItem[]; onOpen: (id: 
     <ul className="-mx-2">
       {items.map((i) => (
         <li key={i.id}>
-          <button onClick={() => onOpen(i.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800">
+          <button onClick={() => onOpen(i.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-hover">
             <span className="min-w-0 flex-1 truncate font-medium">{i.data.name || t.untitled}</span>
-            <span className="truncate text-xs text-zinc-500">{i.data.username}</span>
+            <span className="truncate text-xs text-fg-subtle">{i.data.username}</span>
             {extra?.(i)}
           </button>
         </li>
@@ -99,18 +99,18 @@ export function HealthView({ items, onOpen }: { items: VaultItem[]; onOpen: (id:
     setPwned({ done: unique.length, total: unique.length, hits });
   }
 
-  if (!report) return <p className="p-10 text-center text-sm text-zinc-500">{t.healthAnalyzing}</p>;
+  if (!report) return <p className="p-10 text-center text-sm text-fg-subtle">{t.healthAnalyzing}</p>;
   const issues = report.weak.length + report.reused.length + report.old.length + report.insecureUrl.length + report.missing.length;
-  const color = report.score >= 80 ? 'text-emerald-600' : report.score >= 50 ? 'text-amber-600' : 'text-red-600';
+  const color = report.score >= 80 ? 'text-success-text' : report.score >= 50 ? 'text-warning-text' : 'text-danger-text';
   const pwnedItems = pwned && pwned.done === pwned.total ? items.filter((i): i is LoginItem => pwned.hits.has(i.id)) : [];
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-5 sm:p-8">
       <div className="flex items-center gap-4">
-        {report.score >= 80 ? <ShieldCheck className="size-10 text-emerald-600" /> : <ShieldAlert className={cx('size-10', color)} />}
+        {report.score >= 80 ? <ShieldCheck className="size-10 text-success-text" /> : <ShieldAlert className={cx('size-10', color)} />}
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{t.health}</h1>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-fg-subtle">
             {t.healthScore}: <span data-testid="health-score" className={cx('text-lg font-semibold tabular-nums', color)}>{report.score}</span>/100
           </p>
         </div>
@@ -123,7 +123,7 @@ export function HealthView({ items, onOpen }: { items: VaultItem[]; onOpen: (id:
         <Group title={t.healthReused} count={report.reused.length} tone="bad">
           {report.reused.map((g, n) => (
             <div key={n} className="mb-2">
-              <p className="text-xs text-zinc-500">{t.healthReusedGroup(g.length)}</p>
+              <p className="text-xs text-fg-subtle">{t.healthReusedGroup(g.length)}</p>
               <ItemLinks items={g} onOpen={onOpen} />
             </div>
           ))}
@@ -140,17 +140,17 @@ export function HealthView({ items, onOpen }: { items: VaultItem[]; onOpen: (id:
           </Group>
         )}
       </div>
-      <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <section className="space-y-3 rounded-xl border border-border bg-surface-raised p-4">
         <h2 className="text-sm font-semibold">{t.pwnedTitle}</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.pwnedBody}</p>
+        <p className="text-sm text-fg-muted">{t.pwnedBody}</p>
         <Button variant="secondary" disabled={!!pwned && pwned.done < pwned.total} onClick={() => void checkBreaches()}>
           {pwned && pwned.done < pwned.total ? t.pwnedChecking(pwned.done, pwned.total) : t.pwnedButton}
         </Button>
         {pwnedError && <Alert>{t.pwnedFailed}</Alert>}
         {pwned && pwned.done === pwned.total && (pwnedItems.length === 0 ? <Alert tone="info">{t.pwnedClean}</Alert> : (
           <div data-testid="pwned-results">
-            <p className="mb-1 text-sm font-medium text-red-700 dark:text-red-400">{t.pwnedFound}</p>
-            <ItemLinks items={pwnedItems} onOpen={onOpen} extra={(i) => <span className="text-xs text-red-600">{t.pwnedTimes(pwned.hits.get(i.id) ?? 0)}</span>} />
+            <p className="mb-1 text-sm font-medium text-danger-text">{t.pwnedFound}</p>
+            <ItemLinks items={pwnedItems} onOpen={onOpen} extra={(i) => <span className="text-xs text-danger-text">{t.pwnedTimes(pwned.hits.get(i.id) ?? 0)}</span>} />
           </div>
         ))}
       </section>

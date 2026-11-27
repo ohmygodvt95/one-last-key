@@ -1,7 +1,7 @@
 import { ApiError, type LoginData, TotpError, type VaultStore, parseTotp, registrableDomain, totpCode, totpRemaining } from '@my-password/core';
 import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, Pencil, Plus, RotateCcw, Star, Trash2, WandSparkles, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Field, IconButton, Input, PasswordInput, cx, inputClass } from '../components/ui';
+import { Alert, Button, Field, IconButton, Input, PasswordInput, cx, inputClass, useConfirm } from '../components/ui';
 import { copySecret } from '../clipboard';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useT } from '../i18n';
@@ -17,8 +17,8 @@ export function CopyRow({ label, value, secret, mono }: { label: string; value: 
   const [copied, setCopied] = useState(false);
   if (!value) return null;
   return (
-    <div className="group rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
-      <div className="text-xs text-zinc-500">{label}</div>
+    <div className="group rounded-lg px-3 py-2 hover:bg-surface-hover">
+      <div className="text-xs text-fg-subtle">{label}</div>
       <div className="flex items-center gap-1">
         <div data-testid={secret ? 'password-value' : undefined} className={cx('min-w-0 flex-1 truncate text-sm', (mono || secret) && 'font-mono')}>
           {secret && !shown ? '•'.repeat(12) : value}
@@ -36,7 +36,7 @@ export function CopyRow({ label, value, secret, mono }: { label: string; value: 
             if (ok) setTimeout(() => setCopied(false), 1500);
           }}
         >
-          <Copy size={15} className={copied ? 'text-emerald-600' : undefined} />
+          <Copy size={15} className={copied ? 'text-success-text' : undefined} />
         </IconButton>
       </div>
     </div>
@@ -75,23 +75,23 @@ export function TotpRow({ secret }: { secret: string }) {
   if (!params) {
     return (
       <div className="rounded-lg px-3 py-2">
-        <div className="text-xs text-zinc-500">{t.totpCode}</div>
-        <div className="text-sm text-red-600 dark:text-red-400">{t.totpInvalid}</div>
+        <div className="text-xs text-fg-subtle">{t.totpCode}</div>
+        <div className="text-sm text-danger-text">{t.totpInvalid}</div>
       </div>
     );
   }
   if (!state || state.secret !== secret) return null;
   return (
-    <div className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+    <div className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-surface-hover">
       <div className="min-w-0 flex-1">
-        <div className="text-xs text-zinc-500">{t.totpCode}</div>
+        <div className="text-xs text-fg-subtle">{t.totpCode}</div>
         <div data-testid="totp-code" className="font-mono text-lg tracking-widest tabular-nums">
           {state.code.replace(/^(\d{3,4})(\d{3,4})$/, '$1 $2')}
         </div>
       </div>
       <svg viewBox="0 0 20 20" className="size-6 -rotate-90" aria-label={`${state.left}s`}>
-        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" className="stroke-zinc-200 dark:stroke-zinc-700" />
-        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" strokeDasharray={`${(state.left / state.period) * 50.3} 50.3`} className={state.left <= 5 ? 'stroke-red-500' : 'stroke-accent-500'} />
+        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" className="stroke-border" />
+        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="3" strokeDasharray={`${(state.left / state.period) * 50.3} 50.3`} className={state.left <= 5 ? 'stroke-danger' : 'stroke-accent'} />
       </svg>
       <IconButton
         label={copied ? t.copied : t.copyTotp}
@@ -100,7 +100,7 @@ export function TotpRow({ secret }: { secret: string }) {
           setTimeout(() => setCopied(false), 1500);
         }}
       >
-        <Copy size={15} className={copied ? 'text-emerald-600' : undefined} />
+        <Copy size={15} className={copied ? 'text-success-text' : undefined} />
       </IconButton>
     </div>
   );
@@ -109,7 +109,7 @@ export function TotpRow({ secret }: { secret: string }) {
 function PasswordHistory({ history }: { history: NonNullable<LoginData['history']> }) {
   const t = useT();
   return (
-    <details className="group rounded-lg border border-zinc-200 dark:border-zinc-800">
+    <details className="group rounded-lg border border-border">
       <summary className="cursor-pointer px-3 py-2 text-sm font-medium select-none">{t.passwordHistory(history.length)}</summary>
       <div className="-mt-1 px-0 pb-1">
         {history.map((h, i) => (
@@ -130,6 +130,7 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
   onToggleFavorite: () => void;
 }) {
   const t = useT();
+  const { confirm, dialog } = useConfirm({ cancelLabel: t.cancel });
   const d = item.data;
   const category = categories.find((c) => c.id === d.categoryId)?.name ?? t.uncategorized;
   const inTrash = !!item.deletedAt;
@@ -139,11 +140,11 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
         <Avatar name={d.name} url={d.urls[0]?.url} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-semibold">{d.name || t.untitled}</h2>
-          <p className="text-sm text-zinc-500">{category}</p>
+          <p className="text-sm text-fg-subtle">{category}</p>
         </div>
         {!inTrash && (
           <IconButton label={t.favorite} onClick={onToggleFavorite}>
-            <Star size={17} className={d.favorite ? 'fill-amber-400 text-amber-400' : undefined} />
+            <Star size={17} className={d.favorite ? 'fill-accent text-accent' : undefined} />
           </IconButton>
         )}
       </div>
@@ -153,15 +154,15 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
         <CopyRow label={t.password} value={d.password} secret />
         {d.totp && <TotpRow key={item.id} secret={d.totp} />}
         {d.urls.map((u, i) => (
-          <div key={i} className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+          <div key={i} className="flex items-center gap-1 rounded-lg px-3 py-2 hover:bg-surface-hover">
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-zinc-500">
+              <div className="text-xs text-fg-subtle">
                 {t.urls} · {u.match === 'host' ? t.matchHost : t.matchDomain}
               </div>
               <div className="truncate text-sm">{u.url}</div>
             </div>
             {/^https?:\/\//i.test(u.url) && (
-              <a href={u.url} target="_blank" rel="noopener noreferrer" title={t.open} aria-label={t.open} className="inline-flex size-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+              <a href={u.url} target="_blank" rel="noopener noreferrer" title={t.open} aria-label={t.open} className="inline-flex size-8 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-hover">
                 <ExternalLink size={15} />
               </a>
             )}
@@ -169,26 +170,27 @@ function ViewItem({ item, categories, onEdit, onTrash, onRestore, onPurge, onTog
         ))}
         {d.notes && (
           <div className="rounded-lg px-3 py-2">
-            <div className="text-xs text-zinc-500">{t.notes}</div>
+            <div className="text-xs text-fg-subtle">{t.notes}</div>
             <p className="text-sm whitespace-pre-wrap">{d.notes}</p>
           </div>
         )}
       </div>
       {!!d.history?.length && <PasswordHistory history={d.history} />}
       {d.passwordUpdatedAt && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-fg-subtle">
           {t.passwordUpdated}: {t.dateTime(d.passwordUpdatedAt)}
         </p>
       )}
-      <div className="flex flex-wrap gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
         {inTrash ? (
           <>
             <Button variant="secondary" onClick={onRestore}>
               <RotateCcw size={15} /> {t.restore}
             </Button>
-            <Button variant="danger" onClick={() => window.confirm(t.deleteForeverConfirm) && onPurge()}>
+            <Button variant="danger" onClick={async () => (await confirm({ title: t.deleteForeverConfirm, confirmLabel: t.deleteForever, tone: 'danger' })) && onPurge()}>
               <Trash2 size={15} /> {t.deleteForever}
             </Button>
+            {dialog}
           </>
         ) : (
           <>
@@ -244,7 +246,7 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
     <form onSubmit={submit} className="space-y-4">
       <Field label={t.name}>{(id) => <Input id={id} autoFocus value={d.name} onChange={(e) => set('name', e.target.value)} />}</Field>
       <div className="space-y-1.5">
-        <span className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t.urls}</span>
+        <span className="block text-sm font-medium text-fg-muted">{t.urls}</span>
         {d.urls.map((u, i) => (
           <div key={i} className="flex gap-2">
             <Input
@@ -346,7 +348,7 @@ export function ItemDetail(props: {
   const { mode } = props;
   return (
     <div className="mx-auto max-w-xl p-5 sm:p-6">
-      <button onClick={props.onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-800 md:hidden dark:hover:text-zinc-200">
+      <button onClick={props.onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-fg-subtle hover:text-fg md:hidden">
         <ArrowLeft size={15} /> {t.back2}
       </button>
       {props.notice && <div className="mb-4">{props.notice}</div>}

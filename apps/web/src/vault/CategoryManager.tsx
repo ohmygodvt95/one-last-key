@@ -1,12 +1,13 @@
 import { type CategoryData, type VaultStore, isLogin } from '@my-password/core';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { Button, Dialog, IconButton, Input } from '../components/ui';
+import { Button, Dialog, IconButton, Input, useConfirm } from '../components/ui';
 import { useT } from '../i18n';
 import { saveErrorText } from '../saveError';
 
 export function CategoryManager({ open, onOpenChange, store, categories }: { open: boolean; onOpenChange: (o: boolean) => void; store: VaultStore; categories: { id: string; name: string }[] }) {
   const t = useT();
+  const { confirm, dialog } = useConfirm({ cancelLabel: t.cancel });
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export function CategoryManager({ open, onOpenChange, store, categories }: { ope
   }
 
   async function remove(id: string) {
-    if (!window.confirm(t.deleteCategoryConfirm)) return;
+    if (!(await confirm({ title: t.deleteCategoryConfirm, confirmLabel: t.delete, tone: 'danger' }))) return;
     await run(async () => {
       for (const it of store.items()) {
         if (isLogin(it.data) && it.data.categoryId === id) await store.save(it.id, { ...it.data, categoryId: null });
@@ -47,8 +48,8 @@ export function CategoryManager({ open, onOpenChange, store, categories }: { ope
           {t.add}
         </Button>
       </form>
-      {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
-      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+      {error && <p className="mb-3 text-sm text-danger-text">{error}</p>}
+      <ul className="divide-y divide-border">
         {categories.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-1.5">
             {editing?.id === c.id ? (
@@ -83,6 +84,7 @@ export function CategoryManager({ open, onOpenChange, store, categories }: { ope
           </li>
         ))}
       </ul>
+      {dialog}
     </Dialog>
   );
 }
