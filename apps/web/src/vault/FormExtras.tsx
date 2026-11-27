@@ -81,7 +81,7 @@ export function FieldsEditor({ value, onChange }: { value: CustomField[]; onChan
     <div className="space-y-3">
       <span className="block text-sm font-medium text-fg">{t.customFields}</span>
       {value.map((f, i) => (
-        <div key={i} data-testid="custom-field" className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto_auto]">
+        <div key={i} data-testid="custom-field" className="grid grid-cols-[1fr_auto] gap-2 max-sm:border-b max-sm:pb-3 max-sm:last-of-type:border-b-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto_auto]">
           <Input aria-label={`${t.fieldLabel} ${i + 1}`} placeholder={t.fieldLabel} value={f.label} onChange={(e) => set(i, { label: e.target.value })} className="max-sm:col-span-2" />
           <div className="min-w-0 max-sm:col-span-2">
             {f.type === 'hidden' ? (
