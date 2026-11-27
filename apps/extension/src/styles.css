@@ -17,3 +17,11 @@ button {
 button:active:not(:disabled) {
   transform: scale(0.96);
 }
+
+/* The in-page menu fills this hairline while its click guard (400 ms fully visible) arms. */
+@keyframes mp-arming {
+  from { transform: scaleX(0); }
+}
+.mp-arming {
+  animation: mp-arming 0.5s linear both;
+}

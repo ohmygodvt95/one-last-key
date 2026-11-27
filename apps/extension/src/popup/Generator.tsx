@@ -1,23 +1,26 @@
-import { DEFAULT_GENERATOR, type GeneratorOptions, LENGTH_MIN, WORDS_MAX, WORDS_MIN, clampGeneratorOptions, estimateEntropyBits, generate, normalizeGenerator } from '@my-password/core';
-import { Button, cx } from '@my-password/ui';
-import { Check, Copy, Plus, RefreshCw } from 'lucide-react';
-import { type CSSProperties, useEffect, useId, useMemo, useState } from 'react';
+import { type GeneratorOptions, LENGTH_MIN, WORDS_MAX, WORDS_MIN, clampGeneratorOptions, estimateEntropyBits, generate } from '@my-password/core';
+import { Button, Skeleton, cx } from '@my-password/ui';
+import { Check, Copy, MousePointerClick, Plus, RefreshCw } from 'lucide-react';
+import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { rpc } from '../shared/messages';
+import { type GeneratorDeps, loadGeneratorOptions, parkGeneratorOptions, saveGeneratorChoice } from './generatorSettings';
 
-// The popup keeps its own tweaks; until the first change it follows the generator settings of the vault.
-const STORAGE_KEY = 'mp.generator';
 // Longer passwords are possible in the web vault; the popup slider stays usable at this range.
 const SLIDER_MAX = 64;
+/** Dragging a slider changes the options many times; the vault is written once it settles. */
+const SAVE_AFTER_MS = 600;
 
-function readSaved(): GeneratorOptions | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? clampGeneratorOptions(normalizeGenerator(JSON.parse(raw))) : null;
-  } catch {
-    return null;
-  }
-}
+// The settings live in the vault's settings item (see generatorSettings.ts).
+const deps: GeneratorDeps = {
+  storage: {
+    getItem: (k) => localStorage.getItem(k),
+    setItem: (k, v) => localStorage.setItem(k, v),
+    removeItem: (k) => localStorage.removeItem(k),
+  },
+  fetchVault: () => rpc<GeneratorOptions>({ type: 'generatorOptions' }),
+  saveVault: async (options) => void (await rpc({ type: 'setGeneratorOptions', options })),
+};
 
 function Chip({ label, title, on, disabled, onChange }: { label: string; title: string; on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -83,27 +86,46 @@ const charClass = (ch: string) => (/[0-9]/.test(ch) ? 'text-accent-text' : /[A-Z
 const LEVEL_BAR = ['bg-danger', 'bg-warning', 'bg-success', 'bg-success'];
 const LEVEL_TEXT = ['text-danger-text', 'text-warning-text', 'text-success-text', 'text-success-text'];
 
-export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Promise<void>; onSave: (password: string) => void }) {
-  const [opts, setOpts] = useState<GeneratorOptions | null>(readSaved);
+export function Generator({
+  canFill,
+  onCopy,
+  onSave,
+  onFilled,
+  onError,
+}: {
+  /** A web page is open behind the popup. */
+  canFill: boolean;
+  onCopy: (password: string) => Promise<void>;
+  onSave: (password: string) => void;
+  onFilled: () => void;
+  onError: (e: unknown) => void;
+}) {
+  const [opts, setOpts] = useState<GeneratorOptions | null>(null);
   const [nonce, setNonce] = useState(0);
   const [copied, setCopied] = useState(false);
+  const saving = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (opts) return;
     let alive = true;
-    rpc<GeneratorOptions>({ type: 'generatorOptions' })
-      .then((o) => clampGeneratorOptions(normalizeGenerator(o)))
-      .catch(() => DEFAULT_GENERATOR)
-      .then((o) => alive && setOpts((cur) => cur ?? o));
+    void loadGeneratorOptions(deps).then((o) => alive && setOpts((cur) => cur ?? o));
     return () => {
       alive = false;
     };
-  }, [opts]);
+  }, []);
 
   const key = JSON.stringify(opts);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const password = useMemo(() => (opts ? generate(clampGeneratorOptions(opts)) : ''), [key, nonce]);
-  if (!opts) return <p className="p-1 text-sm text-fg-subtle">{t.loading}</p>;
+  if (!opts) {
+    return (
+      <div aria-busy="true" aria-label={t.loading} className="space-y-3.5">
+        <Skeleton className="h-[7.25rem] !rounded-card" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-8" />
+        <Skeleton className="h-16" />
+      </div>
+    );
+  }
 
   const bits = estimateEntropyBits(opts);
   const level = bits < 50 ? 0 : bits < 80 ? 1 : bits < 110 ? 2 : 3;
@@ -111,10 +133,17 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
     const o = clampGeneratorOptions(next);
     setCopied(false);
     setOpts(o);
+    // Parked at once (the popup may close any moment), written to the vault when the changes settle.
+    parkGeneratorOptions(deps, o);
+    if (saving.current) clearTimeout(saving.current);
+    saving.current = setTimeout(() => void saveGeneratorChoice(deps, o), SAVE_AFTER_MS);
+  };
+  const fill = async () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(o));
-    } catch {
-      // Not remembered; the options still apply while the popup is open.
+      await rpc({ type: 'fillGenerated', password });
+      onFilled();
+    } catch (e) {
+      onError(e);
     }
   };
   const c = opts.chars;
@@ -130,7 +159,7 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
 
   return (
     <div className="mp-rise space-y-3.5" data-testid="popup-generator">
-      <div className="relative overflow-hidden rounded-xl border border-border bg-surface-sunken">
+      <div className="relative overflow-hidden rounded-card border bg-surface-sunken">
         <div className="flex items-start gap-1 p-3.5 pb-2">
           <div data-testid="generated-password" aria-live="polite" aria-label={password} className="min-h-[3.25rem] min-w-0 flex-1 font-mono text-base leading-relaxed font-medium tracking-wide break-all select-all">
             {[...password].map((ch, i) => (
@@ -158,14 +187,18 @@ export function Generator({ onCopy, onSave }: { onCopy: (password: string) => Pr
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <Button className="flex-1" onClick={copy}>
+      <div className="flex gap-1.5">
+        <Button className="min-w-0 flex-1 px-2.5" onClick={copy}>
           <span key={String(copied)} className="mp-pop inline-flex">
             {copied ? <Check size={15} /> : <Copy size={15} />}
           </span>
-          {copied ? t.copied : t.copy}
+          <span className="truncate">{copied ? t.copied : t.copy}</span>
         </Button>
-        <Button variant="secondary" onClick={() => onSave(password)} title={t.saveAsLogin} aria-label={t.saveAsLogin} className="px-3">
+        <Button variant="secondary" className="shrink-0 px-2.5" disabled={!canFill} title={canFill ? undefined : t.errors.no_page} onClick={() => void fill()}>
+          <MousePointerClick size={15} className="shrink-0" />
+          {t.fillPage}
+        </Button>
+        <Button variant="secondary" onClick={() => onSave(password)} title={t.saveAsLogin} aria-label={t.saveAsLogin} className="shrink-0 px-2.5">
           <Plus size={15} />
         </Button>
       </div>
