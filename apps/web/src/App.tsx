@@ -16,7 +16,7 @@ export function App({ googleLogin = false }: { googleLogin?: boolean }) {
     case 'error':
       return <ErrorScreen />;
     case 'signedOut':
-      return <Landing googleLogin={googleLogin} onLogin={() => void s.login()} />;
+      return <Landing googleLogin={googleLogin} onLogin={(viaGoogle) => void s.login(viaGoogle)} />;
     case 'notAllowed':
       return <NotAllowedScreen />;
     case 'needsSetup':

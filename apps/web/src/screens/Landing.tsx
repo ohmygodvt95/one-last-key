@@ -17,20 +17,21 @@ function GoogleMark() {
   );
 }
 
-function SignInButton({ googleLogin, onLogin, size = 'lg', onAccent = false }: { googleLogin: boolean; onLogin: () => void; size?: 'sm' | 'lg'; onAccent?: boolean }) {
+function SignInButton({ googleLogin, onLogin, size = 'lg', onAccent = false }: { googleLogin: boolean; onLogin: (viaGoogle: boolean) => void; size?: 'sm' | 'lg'; onAccent?: boolean }) {
   const t = useT();
   const base =
     'inline-flex items-center justify-center gap-2.5 rounded-xl font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500';
   if (size === 'sm') {
     return (
-      <button onClick={onLogin} className={`${base} h-9 bg-accent-600 px-3.5 text-sm text-white hover:bg-accent-700`}>
+      // Plain sign-in: Keycloak's form, which also offers Google — accounts made with `mp add-user` need it.
+      <button onClick={() => onLogin(false)} className={`${base} h-9 bg-accent-600 px-3.5 text-sm text-white hover:bg-accent-700`}>
         {t.signIn}
       </button>
     );
   }
   return googleLogin ? (
     <button
-      onClick={onLogin}
+      onClick={() => onLogin(true)}
       className={`${base} h-12 border border-zinc-300 bg-white px-5 text-[15px] text-zinc-800 shadow-sm hover:border-zinc-400 hover:shadow dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-500`}
     >
       <GoogleMark />
@@ -38,7 +39,7 @@ function SignInButton({ googleLogin, onLogin, size = 'lg', onAccent = false }: {
     </button>
   ) : (
     <button
-      onClick={onLogin}
+      onClick={() => onLogin(false)}
       className={`${base} h-12 px-5 text-[15px] shadow-sm ${onAccent ? 'bg-white text-accent-700 hover:bg-accent-50' : 'bg-accent-600 text-white hover:bg-accent-700'}`}
     >
       {t.signIn}
@@ -101,7 +102,7 @@ function VaultPreview() {
   );
 }
 
-export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogin: () => void }) {
+export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogin: (viaGoogle: boolean) => void }) {
   const t = useT();
   const L = t.landing;
   return (
@@ -136,7 +137,7 @@ export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogi
                 <Download size={17} /> {L.getExtension}
               </a>
             </div>
-            <p className="mt-4 text-sm text-zinc-500">{L.free}</p>
+            {googleLogin && <p className="mt-4 text-sm text-zinc-500">{L.free}</p>}
           </div>
           <VaultPreview />
         </section>
@@ -192,7 +193,7 @@ export function Landing({ googleLogin, onLogin }: { googleLogin: boolean; onLogi
         <section className="px-4 pb-20 sm:px-6">
           <div className="mx-auto max-w-4xl rounded-3xl bg-gradient-to-br from-accent-600 to-accent-700 px-6 py-12 text-center text-white shadow-xl shadow-accent-600/20">
             <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{L.ctaTitle}</h2>
-            <p className="mt-2 text-accent-100">{L.free}</p>
+            {googleLogin && <p className="mt-2 text-accent-100">{L.free}</p>}
             <div className="mt-7 flex justify-center">
               <SignInButton googleLogin={googleLogin} onLogin={onLogin} onAccent />
             </div>

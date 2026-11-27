@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { Alert, Button, Field, IconButton, Input, cx, inputClass } from '../components/ui';
 import { useT } from '../i18n';
 import type { NoteItem } from './filters';
+import { saveErrorText } from '../saveError';
 
 type Category = { id: string; name: string };
 
@@ -128,7 +129,7 @@ function EditNote({ initial, categories, onSave, onCancel }: { initial: NoteData
     try {
       await onSave({ ...d, name: d.name.trim() || d.notes.split('\n')[0]!.slice(0, 60) });
     } catch (err) {
-      setError(`${t.saveFailed}: ${err instanceof Error ? err.message : String(err)}`);
+      setError(saveErrorText(t, err));
       setBusy(false);
     }
   }

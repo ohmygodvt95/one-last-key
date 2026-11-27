@@ -50,7 +50,7 @@ async function restoreOnce(): Promise<{ email: string } | null> {
 export const auth: AuthLike = {
   // Single-flight: React StrictMode runs effects twice, and a code callback can only be redeemed once.
   restore: () => (restoring ??= restoreOnce().finally(() => (restoring = null))),
-  login: () => userManager.signinRedirect(signinArgs(googleLogin)),
+  login: (viaGoogle) => userManager.signinRedirect(signinArgs(googleLogin && viaGoogle === true)),
   async logout() {
     await userManager.signoutRedirect().catch(() => userManager.removeUser());
   },

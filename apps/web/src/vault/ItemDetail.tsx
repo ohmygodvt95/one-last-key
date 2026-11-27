@@ -7,6 +7,7 @@ import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useT } from '../i18n';
 import { Avatar } from './ItemList';
 import type { LoginItem } from './filters';
+import { saveErrorText } from '../saveError';
 
 type Category = { id: string; name: string };
 
@@ -234,7 +235,7 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
       // passwordUpdatedAt and history are maintained by withPasswordChange on save.
       await onSave({ ...d, name, urls, totp: totp || undefined });
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'item_too_large' ? t.itemTooLarge : err instanceof ApiError && err.code === 'item_limit' ? t.itemLimit : `${t.saveFailed}: ${err instanceof Error ? err.message : String(err)}`);
+      setError(saveErrorText(t, err));
       setBusy(false);
     }
   }

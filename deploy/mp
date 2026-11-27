@@ -124,7 +124,9 @@ cmd_setup() {
   env_set DOMAIN "$domain"
   env_set ALLOWED_EMAILS "$emails"
   if [ "$(env_get OPEN_SIGNUP)" = true ]; then
-    say "Chế độ mở: ai đăng nhập được (bằng Google nếu bật) đều tạo được kho; mỗi người tối đa ${MAX_ITEMS_PER_USER:-$(env_get MAX_ITEMS_PER_USER | grep . || echo 5000)} mục."
+    local cap; cap=$(env_get MAX_ITEMS_PER_USER); cap=${cap:-5000}
+    if [ "$cap" = 0 ]; then cap="không giới hạn số mục"; else cap="mỗi người tối đa $cap mục"; fi
+    say "Chế độ mở: ai đăng nhập được (bằng Google nếu bật) đều tạo được kho; $cap."
   elif [ -z "$emails" ]; then
     warn "Chưa giới hạn email: bất kỳ ai đăng nhập được (kể cả bằng Google nếu bật) đều tạo được kho. Nếu đó là chủ ý: mp setup --open; nếu không: mp setup --email ban@example.com"
   fi
@@ -181,8 +183,12 @@ backup_now() {
   mkdir -p "$MP_HOME/backups" && chmod 700 "$MP_HOME/backups"
   # Never reuse a name: a backup taken in the same second (e.g. the one `restore` makes first)
   # would otherwise overwrite the file being restored.
-  local stamp n=1; stamp=$(date +%Y%m%d-%H%M%S)
+  # Waiting for the next second keeps names in time order; the suffix is a last resort.
+  local stamp n=1 tries=0; stamp=$(date +%Y%m%d-%H%M%S)
   out="$MP_HOME/backups/my-password-$stamp.sql.gz"
+  while [ -e "$out" ] && [ $tries -lt 3 ]; do
+    sleep 1; tries=$((tries + 1)); stamp=$(date +%Y%m%d-%H%M%S); out="$MP_HOME/backups/my-password-$stamp.sql.gz"
+  done
   while [ -e "$out" ]; do n=$((n + 1)); out="$MP_HOME/backups/my-password-$stamp-$n.sql.gz"; done
   tmp="$out.tmp"
   if ! compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --add-drop-database --databases vault keycloak' | gzip > "$tmp"; then

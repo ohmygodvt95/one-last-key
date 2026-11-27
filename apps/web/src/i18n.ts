@@ -44,7 +44,7 @@ const vi = {
       { title: 'Kiểm tra rò rỉ', body: 'Chỉ khi bạn bấm "Kiểm tra rò rỉ", trình duyệt gửi 5 ký tự đầu của mã băm SHA-1 mỗi mật khẩu tới Have I Been Pwned. Mật khẩu không bao giờ được gửi đi.' },
       { title: 'Không cam kết hoạt động', body: 'Dịch vụ được cung cấp miễn phí, như hiện có, không cam kết thời gian hoạt động. Hãy định kỳ xuất bản sao lưu mã hóa (Cài đặt → Xuất dữ liệu).' },
       { title: 'Giới hạn và sử dụng hợp lý', body: 'Mỗi tài khoản có giới hạn số mục. Tài khoản lạm dụng máy chủ có thể bị khóa.' },
-      { title: 'Xóa tài khoản', body: 'Bạn có thể xóa kho bất cứ lúc nào trong Cài đặt → Xóa tài khoản; dữ liệu bị xóa khỏi máy chủ ngay lập tức (bản sao lưu của máy chủ hết hạn sau tối đa 30 ngày).' },
+      { title: 'Xóa tài khoản', body: 'Cài đặt → Xóa tài khoản xóa ngay toàn bộ kho của bạn khỏi máy chủ (bản sao lưu của máy chủ hết hạn sau tối đa 30 ngày). Email đăng nhập vẫn còn trong hệ thống đăng nhập; muốn xóa hẳn, hãy liên hệ chủ máy chủ.' },
     ],
   },
   signOut: 'Đăng xuất',
@@ -330,7 +330,7 @@ const en: Dict = {
       { title: 'Breach check', body: 'Only when you press "Check for breaches" does your browser send the first 5 characters of each password\'s SHA-1 hash to Have I Been Pwned. Passwords are never sent.' },
       { title: 'No uptime promise', body: 'The service is free and provided as is, with no uptime commitment. Export an encrypted backup regularly (Settings → Export).' },
       { title: 'Limits and fair use', body: 'Each account has an item limit. Accounts that abuse the server may be blocked.' },
-      { title: 'Deleting your account', body: 'You can delete your vault at any time in Settings → Delete account; it is removed from the server immediately (server backups expire within 30 days).' },
+      { title: 'Deleting your account', body: 'Settings → Delete account removes your whole vault from the server at once (server backups expire within 30 days). Your sign-in email stays in the sign-in system; to have it removed too, contact the server owner.' },
     ],
   },
   signOut: 'Sign out',
@@ -570,7 +570,7 @@ const en: Dict = {
 };
 
 export type Lang = 'vi' | 'en';
-const dicts: Record<Lang, Dict> = { vi, en };
+export const dicts: Record<Lang, Dict> = { vi, en };
 
 function readLang(): Lang {
   try {
