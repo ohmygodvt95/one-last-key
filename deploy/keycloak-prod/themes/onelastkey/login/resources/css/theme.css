@@ -1,19 +1,25 @@
 /* One Last Key — restyles Keycloak's PatternFly login to match the web vault. */
 :root {
-  --mp-accent: #4f46e5;
-  --mp-accent-hover: #4338ca;
-  --mp-ring: rgb(79 70 229 / 0.28);
-  --mp-bg: #fafafa;
+  /* Same palette as packages/ui/src/theme.css (this theme has no build step, so the values are copied). */
+  --mp-accent: #7d5612; /* links */
+  --mp-accent-hover: #513815;
+  --mp-focus: #a87a1f;
+  --mp-ring: rgb(168 122 31 / 0.3);
+  --mp-primary: #131821;
+  --mp-primary-hover: #2b3443;
+  --mp-on-primary: #ffffff;
+  --mp-bg: #f4f5f7;
   --mp-card: #ffffff;
-  --mp-border: #e4e4e7;
-  --mp-input-border: #d4d4d8;
-  --mp-text: #18181b;
-  --mp-muted: #71717a;
-  --mp-danger: #dc2626;
+  --mp-border: #dde1e7;
+  --mp-input-border: #aab2bf;
+  --mp-text: #131821;
+  --mp-muted: #5d687a;
+  --mp-danger: #ab2a20;
+  /* No bundled webfont here: the login page uses the system UI font, which covers Vietnamese. */
   --mp-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  --pf-v5-global--primary-color--100: var(--mp-accent);
-  --pf-v5-global--primary-color--200: var(--mp-accent-hover);
+  --pf-v5-global--primary-color--100: var(--mp-primary);
+  --pf-v5-global--primary-color--200: var(--mp-primary-hover);
   --pf-v5-global--link--Color: var(--mp-accent);
   --pf-v5-global--link--Color--hover: var(--mp-accent-hover);
   --pf-v5-global--FontFamily--text: var(--mp-font);
@@ -22,18 +28,20 @@
 }
 
 :root.pf-v5-theme-dark {
-  --mp-accent: #6366f1;
-  --mp-accent-hover: #818cf8;
-  --mp-ring: rgb(129 140 248 / 0.35);
-  --mp-bg: #09090b;
-  --mp-card: #18181b;
-  --mp-border: #27272a;
-  --mp-input-border: #3f3f46;
-  --mp-text: #f4f4f5;
-  --mp-muted: #a1a1aa;
-  --mp-danger: #f87171;
-  --pf-v5-global--link--Color: #a5b4fc;
-  --pf-v5-global--link--Color--hover: #c7d2fe;
+  --mp-accent: #e2c273;
+  --mp-accent-hover: #eedba6;
+  --mp-focus: #d6ad4d;
+  --mp-ring: rgb(214 173 77 / 0.35);
+  --mp-primary: #d6ad4d;
+  --mp-primary-hover: #e2c273;
+  --mp-on-primary: #17120a;
+  --mp-bg: #0d1117;
+  --mp-card: #151a22;
+  --mp-border: #252c38;
+  --mp-input-border: #414c5d;
+  --mp-text: #e9ecf1;
+  --mp-muted: #8d97a7;
+  --mp-danger: #ff938b;
 }
 
 .login-pf body {
@@ -194,7 +202,7 @@
 }
 
 .pf-v5-c-form-control:focus-within {
-  border-color: var(--mp-accent);
+  border-color: var(--mp-focus);
   box-shadow: 0 0 0 3px var(--mp-ring);
 }
 
@@ -243,12 +251,12 @@
 
 .pf-v5-c-button.pf-m-primary {
   min-height: 2.5rem;
-  background: var(--mp-accent);
-  color: #fff;
+  background: var(--mp-primary);
+  color: var(--mp-on-primary);
 }
 
 .pf-v5-c-button.pf-m-primary:hover {
-  background: var(--mp-accent-hover);
+  background: var(--mp-primary-hover);
 }
 
 .pf-v5-c-button:focus-visible,
