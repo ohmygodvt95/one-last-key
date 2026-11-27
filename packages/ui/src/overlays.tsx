@@ -130,7 +130,7 @@ export function Drawer({
   );
 }
 
-/** Hover/focus hint for a control, with an optional shortcut: <Tooltip label="Tìm" shortcut={['Ctrl', 'K']}>. */
+/** Hover/focus hint for a control, with an optional shortcut: <Tooltip label="Tìm" shortcut={['Ctrl', 'K']}>. It never takes clicks, so it cannot cover a neighbouring control. */
 export function Tooltip({
   label,
   shortcut,
@@ -148,11 +148,11 @@ export function Tooltip({
 }) {
   const keys = shortcut === undefined ? [] : typeof shortcut === 'string' ? [shortcut] : shortcut;
   return (
-    <RTooltip.Provider delayDuration={delay}>
+    <RTooltip.Provider delayDuration={delay} disableHoverableContent>
       <RTooltip.Root>
         <RTooltip.Trigger asChild>{children}</RTooltip.Trigger>
         <RTooltip.Portal>
-          <RTooltip.Content side={side} sideOffset={6} className="z-[60] flex animate-overlay-in items-center gap-2 rounded-md bg-surface-inverse px-2 py-1 text-xs font-medium text-fg-inverse shadow-raised">
+          <RTooltip.Content side={side} sideOffset={6} className="pointer-events-none z-[60] flex animate-overlay-in items-center gap-2 rounded-md bg-surface-inverse px-2 py-1 text-xs font-medium text-fg-inverse shadow-raised">
             {label}
             {keys.length > 0 && (
               <span className="flex items-center gap-0.5">

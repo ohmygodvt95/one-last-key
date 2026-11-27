@@ -8,7 +8,7 @@ type SearchProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChan
   onValueChange: (value: string) => void;
   /** Accessible name of the clear button; the button shows only when there is text and this is set. */
   clearLabel?: string;
-  /** Shortcut hint shown while the field is empty, e.g. "/". */
+  /** Shortcut hint shown while the field is empty, e.g. "/" (not on phone-width screens, which have no keyboard). */
   shortcut?: ReactNode;
   size?: 'sm' | 'md';
   /** Classes for the wrapper (width, flex). */
@@ -45,7 +45,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchProps>(function Se
           <X size={14} />
         </button>
       ) : !value && shortcut ? (
-        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 sm:block">
           <Kbd>{shortcut}</Kbd>
         </span>
       ) : null}

@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { BRAND_GOLD, BRAND_INK, MARK_BOW, MARK_SHAFT } from './brand';
 import { cx } from './cx';
 
@@ -92,8 +92,8 @@ export function EmptyState({ icon, title, description, children, className }: { 
 }
 
 /** A pulsing block; size it with classes (`h-4 w-32`). */
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cx('animate-skeleton rounded-control bg-surface-hover', className)} />;
+export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <div aria-hidden="true" style={style} className={cx('animate-skeleton rounded-control bg-surface-hover', className)} />;
 }
 
 /** Placeholder list rows while a list loads. `label` is announced to screen readers. */
