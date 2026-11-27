@@ -1,5 +1,5 @@
 import { registrableDomain } from './domain';
-import { type LoginData, type VaultItem, isLogin } from './items';
+import { type LoginData, type VaultItem, isArchived, isLogin } from './items';
 
 function parse(url: string): URL | null {
   const raw = url.trim();
@@ -31,11 +31,11 @@ export function matchLogin(login: LoginData, pageUrl: string): { matches: boolea
   return { matches, insecure };
 }
 
-/** Live logins for the page, favorites first, then by name. */
+/** Live, unarchived logins for the page, favorites first, then by name. */
 export function matchingLogins(items: VaultItem[], pageUrl: string): { item: VaultItem & { data: LoginData }; insecure: boolean }[] {
   const out: { item: VaultItem & { data: LoginData }; insecure: boolean }[] = [];
   for (const item of items) {
-    if (item.deletedAt || !isLogin(item.data)) continue;
+    if (item.deletedAt || !isLogin(item.data) || isArchived(item.data)) continue;
     const m = matchLogin(item.data, pageUrl);
     if (m.matches) out.push({ item: item as VaultItem & { data: LoginData }, insecure: m.insecure });
   }

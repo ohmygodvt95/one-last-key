@@ -38,4 +38,11 @@ describe('matchingLogins', () => {
     const items: VaultItem[] = [mk('1', 'Bravo'), mk('2', 'Alpha'), mk('3', 'Zulu', true), mk('4', 'Gone', false, '2026-01-01'), { id: 'c', revision: 1, deletedAt: null, data: { kind: 'category', name: 'example.com' } }];
     expect(matchingLogins(items, 'https://www.example.com').map((m) => m.item.id)).toEqual(['3', '2', '1']);
   });
+  it('archived logins are never offered', () => {
+    const items: VaultItem[] = [
+      { id: '1', revision: 1, deletedAt: null, data: login([['https://example.com', 'domain']], { name: 'Live' }) },
+      { id: '2', revision: 1, deletedAt: null, data: login([['https://example.com', 'domain']], { name: 'Archived', archived: true }) },
+    ];
+    expect(matchingLogins(items, 'https://example.com').map((m) => m.item.id)).toEqual(['1']);
+  });
 });
