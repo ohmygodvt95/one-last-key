@@ -15,6 +15,7 @@ export type ItemSummary = {
   name: string;
   username: string;
   url: string;
+  categoryId: string | null;
   favorite: boolean;
   insecure: boolean;
   hasTotp: boolean;
@@ -33,6 +34,7 @@ export type PopupRequest =
   | { type: 'getLogin'; id: string }
   | { type: 'saveLogin'; login: LoginForm }
   | { type: 'generate' }
+  | { type: 'generatorOptions' }
   | { type: 'totp'; id: string }
   | { type: 'fillTab'; id: string }
   | { type: 'authCallback'; url: string };
@@ -40,7 +42,14 @@ export type PopupRequest =
 /** The fields the popup can add or edit. */
 export type LoginForm = { id: string | null; name: string; url: string; username: string; password: string };
 
-export type ListResult = { pageUrl: string | null; current: ItemSummary[]; all: ItemSummary[] };
+export type ListResult = {
+  pageUrl: string | null;
+  current: ItemSummary[];
+  all: ItemSummary[];
+  categories: { id: string; name: string }[];
+  /** Ids of the logins used last on this device, newest first. */
+  recent: string[];
+};
 
 export type Response<T = unknown> = { ok: true; data: T } | { ok: false; code: string; message: string };
 

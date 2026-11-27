@@ -1,4 +1,4 @@
-import { ApiClient, type LoginData, createVault } from '@my-password/core';
+import { ApiClient, DEFAULT_GENERATOR, type LoginData, createVault } from '@my-password/core';
 import { FakeServer } from '@my-password/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from '../test/fakeChrome';
@@ -30,6 +30,33 @@ beforeEach(async () => {
 });
 
 describe('background vault', () => {
+  it('lists categories and the logins used last, newest first', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const store = await v.getStore();
+    const cat = await store.save(null, { kind: 'category', name: 'Work' });
+    const a = await store.save(null, { ...login('A'), categoryId: cat.id });
+    const b = await store.save(null, login('B'));
+    await v.reveal(a.id);
+    await v.reveal(b.id);
+    await v.reveal(a.id);
+    const res = await v.list(null);
+    expect(res.categories).toEqual([{ id: cat.id, name: 'Work' }]);
+    expect(res.all.find((i) => i.id === a.id)?.categoryId).toBe(cat.id);
+    expect(res.recent).toEqual([a.id, b.id]);
+    await store.remove(a.id);
+    expect((await v.list(null)).recent).toEqual([b.id]);
+  });
+
+  it('gives the popup the vault generator settings, and the defaults while locked', async () => {
+    const v = await freshModule();
+    expect(await v.generatorOptions()).toEqual(DEFAULT_GENERATOR);
+    await v.unlock(PASSWORD);
+    const generator = { ...DEFAULT_GENERATOR, mode: 'words' as const };
+    await (await v.getStore()).save(null, { kind: 'settings', neverSave: [], generator, autoLockMinutes: 15 });
+    expect(await v.generatorOptions()).toEqual(generator);
+  });
+
   it('rebuilds the store from storage after a service worker restart', async () => {
     const v1 = await freshModule();
     await v1.unlock(PASSWORD);

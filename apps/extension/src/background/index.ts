@@ -4,7 +4,7 @@ import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './
 import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
 import { handleContextMenu } from './contextMenu';
-import { checkAutoLock, fillTab, generatePassword, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
+import { checkAutoLock, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
 import { allowedFromSender } from './router';
 
@@ -16,7 +16,7 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       const serverUrl = normalizeServer(msg.url);
       const config = await loadConfig(serverUrl);
       await signOut();
-      await removeLocal('account', 'snapshot');
+      await removeLocal('account', 'snapshot', 'recent');
       await setLocal({ serverUrl, config });
       return getState();
     }
@@ -62,6 +62,8 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
     }
     case 'generate':
       return { password: await generatePassword() };
+    case 'generatorOptions':
+      return generatorOptions();
   }
 }
 
