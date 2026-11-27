@@ -59,6 +59,9 @@ test('delete account requires the master password and typed email', async ({ pag
   await signIn(page);
   await createVault(page);
   await openSettings(page);
+  // The danger zone is collapsed until asked for.
+  await expect(page.getByRole('button', { name: 'Xóa vĩnh viễn tài khoản' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Xóa tài khoản', exact: true }).click();
   const del = page.getByRole('button', { name: 'Xóa vĩnh viễn tài khoản' });
   await page.getByLabel('Master password', { exact: true }).last().fill(MASTER);
   await expect(del).toBeDisabled();

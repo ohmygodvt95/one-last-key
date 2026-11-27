@@ -25,7 +25,8 @@ test('password generator: options, copy, use in form, remembered', async ({ page
   await signIn(page);
   await createVault(page);
 
-  await page.getByRole('banner').getByRole('button', { name: 'Tạo mật khẩu' }).click();
+  // The header holds only search and Add; the generator is in the sidebar.
+  await nav(page).getByRole('button', { name: 'Tạo mật khẩu' }).click();
   const dialog = page.getByRole('dialog');
   await expect(generated(page)).toHaveText(/^.{20}$/);
   // Typed key by key, like a person would
@@ -73,7 +74,7 @@ test('password generator: options, copy, use in form, remembered', async ({ page
   // Options survive a reload (stored encrypted in the settings item)
   await page.reload();
   await unlock(page);
-  await page.getByRole('banner').getByRole('button', { name: 'Tạo mật khẩu' }).click();
+  await nav(page).getByRole('button', { name: 'Tạo mật khẩu' }).click();
   await expect(page.getByRole('dialog').getByRole('radio', { name: 'Cụm từ' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('dialog').getByRole('spinbutton', { name: 'Số từ' })).toHaveValue('6');
   await expect(generated(page)).toHaveText(/^[a-z-]+(\.[a-z-]+){5}$/);
@@ -96,6 +97,9 @@ test('import LastPass and Chrome CSV with duplicates', async ({ page }) => {
   // Items, category, favorite and multi-line notes
   await nav(page).getByRole('button', { name: /Tất cả/ }).click();
   for (const n of ['GitHub', 'Vietcombank', 'Shopee Việt Nam', 'Gmail']) await expect(listItem(page, new RegExp(n))).toBeVisible();
+  await expect(listItem(page, /Wifi nhà/)).toBeVisible(); // "All" lists every kind, notes included
+  await nav(page).getByRole('button', { name: /Đăng nhập/ }).click();
+  await expect(listItem(page, /GitHub/)).toBeVisible();
   await expect(listItem(page, /Wifi nhà/)).toHaveCount(0); // a note, not a login
   await nav(page).getByRole('button', { name: /Ghi chú bảo mật/ }).click();
   await page.getByRole('button', { name: /Wifi nhà/ }).click();
@@ -127,7 +131,7 @@ test('import LastPass and Chrome CSV with duplicates', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Nhập', exact: true })).toBeDisabled();
 
   await nav(page).getByRole('button', { name: /Tất cả/ }).click();
-  await expect(page.getByRole('region', { name: 'Tất cả' }).getByRole('button')).toHaveCount(5);
+  await expect(page.getByRole('region', { name: 'Tất cả' }).getByRole('button')).toHaveCount(6); // 5 logins + the secure note
 
   // A bad file shows a clear error
   await openSettings(page);
@@ -215,7 +219,8 @@ test('screenshots for visual review', async ({ browser }) => {
     await page.screenshot({ path: `${dir}/${label}-import.png`, fullPage: true });
     await page.getByRole('button', { name: 'Nhập', exact: true }).click();
     await expect(page.getByTestId('import-result')).toBeVisible();
-    await page.getByRole('banner').getByRole('button', { name: 'Tạo mật khẩu' }).click();
+    if (viewport.width < 768) await page.getByRole('button', { name: 'Danh mục' }).first().click();
+    await nav(page).getByRole('button', { name: 'Tạo mật khẩu' }).click();
     await expect(generated(page)).toBeVisible();
     await page.screenshot({ path: `${dir}/${label}-generator.png` });
     await page.keyboard.press('Escape');
