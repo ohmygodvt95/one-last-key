@@ -1,6 +1,12 @@
 import {
   type Account,
+  type CardData,
   type CategoryData,
+  CARD_BRAND_NAMES,
+  cardBrand,
+  expiryText,
+  isArchived,
+  isCard,
   ApiClient,
   ApiError,
   type LoginData,
@@ -243,8 +249,23 @@ export async function checkAutoLock(now = Date.now()): Promise<void> {
 }
 
 const summary = (id: string, d: LoginData, insecure = false): ItemSummary => ({
-  id, name: d.name, username: d.username, url: d.urls[0]?.url ?? '', categoryId: d.categoryId, favorite: d.favorite, insecure, hasTotp: !!d.totp,
+  id, kind: 'login', name: d.name, username: d.username, url: d.urls[0]?.url ?? '', categoryId: d.categoryId, favorite: d.favorite, insecure, hasTotp: !!d.totp,
 });
+
+/** "Visa" for a known number prefix, otherwise "". */
+export const brandName = (number: string) => {
+  const b = cardBrand(number);
+  return b ? CARD_BRAND_NAMES[b] : '';
+};
+
+/** A card as a list row: its name, brand, last four digits, holder and expiry. Never the number or the security code. */
+const cardSummary = (id: string, d: CardData): ItemSummary => ({
+  id, kind: 'card', name: d.name, username: '', url: '', categoryId: d.categoryId, favorite: d.favorite === true, insecure: false, hasTotp: false,
+  card: { brand: brandName(d.number), last4: String(d.number ?? '').slice(-4), cardholder: String(d.cardholder ?? ''), expiry: expiryText(d), hasCvv: !!d.cvv },
+});
+
+/** A live item the extension may show or fill: not in the trash, not archived. */
+const usable = <T extends { deletedAt: string | null; data: Parameters<typeof isArchived>[0] }>(it: T | undefined): it is T => !!it && !it.deletedAt && !isArchived(it.data);
 
 const RECENT_MAX = 20;
 
@@ -254,14 +275,14 @@ export async function markUsed(id: string): Promise<void> {
   await setLocal({ recent: [id, ...recent.filter((x) => x !== id)].slice(0, RECENT_MAX) });
 }
 
-/** Current 2FA code of a login. */
-export async function totpFor(id: string): Promise<{ code: string; remaining: number }> {
+/** Current 2FA code of a login, and how long it stays valid. `peek`: shown, not used — "Recent" is left alone. */
+export async function totpFor(id: string, opts: { peek?: boolean } = {}): Promise<{ code: string; remaining: number; period: number }> {
   const it = (await getStore()).get(id);
-  if (!it || it.deletedAt || !isLogin(it.data) || !it.data.totp) throw new RpcError('not_found');
+  if (!usable(it) || !isLogin(it.data) || !it.data.totp) throw new RpcError('not_found');
   const p = parseTotp(it.data.totp);
   const now = Date.now();
-  await markUsed(id);
-  return { code: await totpCode(p, now), remaining: totpRemaining(p, now) };
+  if (!opts.peek) await markUsed(id);
+  return { code: await totpCode(p, now), remaining: totpRemaining(p, now), period: p.period };
 }
 
 export async function list(pageUrl: string | null): Promise<ListResult> {
@@ -273,9 +294,10 @@ export async function list(pageUrl: string | null): Promise<ListResult> {
         .map((m) => summary(m.item.id, m.item.data, m.insecure))
         .sort((a, b) => Number(a.insecure) - Number(b.insecure))
     : [];
+  // Archived items are kept in the vault but never shown or offered here.
   const all = items
-    .filter((i) => !i.deletedAt && isLogin(i.data))
-    .map((i) => summary(i.id, i.data as LoginData))
+    .filter((i) => usable(i) && (isLogin(i.data) || isCard(i.data)))
+    .map((i) => (isCard(i.data) ? cardSummary(i.id, i.data) : summary(i.id, i.data as LoginData)))
     .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   const categories = items
     .filter((i) => !i.deletedAt && isCategory(i.data))
@@ -313,7 +335,7 @@ export async function saveLogin(f: LoginForm): Promise<void> {
 export async function fillTab(id: string, tab: { id: number; url: string } | undefined): Promise<void> {
   if (!tab) throw new RpcError('no_page');
   const it = (await getStore()).get(id);
-  if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
+  if (!usable(it) || !isLogin(it.data)) throw new RpcError('not_found');
   // The cached tab may have navigated since: match the page it shows now.
   const live = await chrome.tabs.get(tab.id).catch(() => null);
   if (!live?.url) throw new RpcError('no_page');
@@ -352,7 +374,15 @@ export async function generatePassword(): Promise<string> {
 
 export async function reveal(id: string): Promise<{ username: string; password: string }> {
   const it = (await getStore()).get(id);
-  if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
+  if (!usable(it) || !isLogin(it.data)) throw new RpcError('not_found');
   await markUsed(id);
   return { username: it.data.username, password: it.data.password };
+}
+
+/** The secrets of a card, for the popup to copy or show on request. */
+export async function revealCard(id: string): Promise<{ number: string; cvv: string }> {
+  const it = (await getStore()).get(id);
+  if (!usable(it) || !isCard(it.data)) throw new RpcError('not_found');
+  await markUsed(id);
+  return { number: String(it.data.number ?? ''), cvv: String(it.data.cvv ?? '') };
 }

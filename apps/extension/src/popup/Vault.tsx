@@ -1,6 +1,6 @@
 import { registrableDomain } from '@my-password/core';
 import { Badge, Button, EmptyState, IconButton, ItemAvatar, Kbd, SearchInput, SkeletonRows, Tooltip, cx, useToast } from '@my-password/ui';
-import { ChevronLeft, ChevronRight, FolderClosed, Globe, History, KeyRound, LayoutGrid, Lock, Pencil, Plus, SearchX, Star, Timer, TriangleAlert, User, WandSparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CreditCard, FolderClosed, Globe, History, KeyRound, LayoutGrid, Lock, Pencil, ShieldEllipsis, Plus, SearchX, Star, Timer, TriangleAlert, User, WandSparkles } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorText, t } from '../i18n';
 import { type ItemSummary, type ListResult, type LoginForm, type StateInfo, rpc } from '../shared/messages';
@@ -9,9 +9,9 @@ import { Shell } from './App';
 import { copyText } from './clipboard';
 import { EditLogin } from './EditLogin';
 import { Generator } from './Generator';
-import { ItemDetail } from './ItemDetail';
+import { CardDetail, ItemDetail } from './ItemDetail';
 import { Notice } from './Notice';
-import { type Entry, type ListTab, type TabId, buildView, defaultTab, entriesOf, fillableIds, moveIndex, primaryAction } from './rows';
+import { type Entry, type ListTab, type TabId, buildView, cardLine, defaultTab, entriesOf, fillableIds, moveIndex, primaryAction } from './rows';
 
 const TABS: [TabId, string, typeof Globe][] = [
   ['page', t.thisPage, Globe],
@@ -37,6 +37,48 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
     <IconButton label={label} className="size-7" onClick={onClick}>
       {children}
     </IconButton>
+  );
+}
+
+/** A payment card in the list: the row copies the number; the holder, expiry and code are in its detail. */
+function CardRow({ item, id, active, onActive, onPrimary, onCopyCvv, onDetail }: { item: ItemSummary; id: string; active: boolean; onActive: () => void; onPrimary: () => void; onCopyCvv: () => void; onDetail: () => void }) {
+  return (
+    <li data-testid="popup-item" data-kind="card" className="relative" onMouseMove={() => !active && onActive()} onFocus={() => !active && onActive()}>
+      <button
+        type="button"
+        id={id}
+        data-active={active}
+        aria-label={`${t.copyCardNumber}: ${item.name}`}
+        onClick={onPrimary}
+        className="flex h-row w-full scroll-my-9 items-center gap-3 rounded-control px-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[active=true]:bg-accent-soft"
+      >
+        <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-fg-muted ring-1 ring-border ring-inset">
+          <CreditCard size={16} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 text-sm leading-5 font-medium">
+            <span className="truncate">{item.name || t.card}</span>
+            {item.favorite && <Star size={12} className="shrink-0 fill-accent text-accent" aria-hidden />}
+          </span>
+          <span className="block truncate text-xs leading-4 text-fg-subtle">{(item.card && cardLine(item.card)) || t.card}</span>
+        </span>
+      </button>
+      <div
+        className={cx(
+          'absolute inset-y-1 right-1 flex items-center rounded-control bg-linear-to-r from-transparent via-accent-soft via-25% to-accent-soft pl-7 transition-opacity duration-100',
+          active ? 'opacity-100' : 'opacity-0',
+        )}
+      >
+        {item.card?.hasCvv && (
+          <RowAction label={`${t.copyCvv}: ${item.name}`} onClick={onCopyCvv}>
+            <ShieldEllipsis size={15} />
+          </RowAction>
+        )}
+        <RowAction label={`${t.details}: ${item.name}`} onClick={onDetail}>
+          <ChevronRight size={16} />
+        </RowAction>
+      </div>
+    </li>
   );
 }
 
@@ -188,6 +230,15 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
       fail(e); // e.g. a stored 2FA key that is not valid
     }
   };
+  const copyCard = async (item: ItemSummary, what: 'number' | 'cvv') => {
+    try {
+      const card = await rpc<{ number: string; cvv: string }>({ type: 'revealCard', id: item.id });
+      await copy(what === 'number' ? t.cardNumber : t.cardCvv, card[what], true);
+      void load();
+    } catch (e) {
+      fail(e);
+    }
+  };
   const fill = async (item: ItemSummary) => {
     try {
       await rpc({ type: 'fillTab', id: item.id });
@@ -196,7 +247,10 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
       fail(e);
     }
   };
-  const primary = (item: ItemSummary) => (primaryAction(item, fillable) === 'fill' ? fill(item) : copyPassword(item));
+  const primary = (item: ItemSummary) => {
+    const action = primaryAction(item, fillable);
+    return action === 'copyCardNumber' ? copyCard(item, 'number') : action === 'fill' ? fill(item) : copyPassword(item);
+  };
   const openEdit = async (id: string) => {
     try {
       setEditing(await rpc<LoginForm>({ type: 'getLogin', id }));
@@ -264,6 +318,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
     );
   }
   const detail = detailId ? (data?.all.find((i) => i.id === detailId) ?? null) : null;
+  if (detail?.kind === 'card') return <CardDetail item={detail} copy={copy} onBack={() => setDetailId(null)} onUsed={() => void load()} onError={fail} />;
   if (detail) {
     const here = data?.current.find((i) => i.id === detail.id);
     return (
@@ -319,6 +374,8 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
             })}
             {s.items.map((i) => {
               const n = rowNo++;
+              if (i.kind === 'card')
+                return <CardRow key={i.id} id={`${listId}-${n}`} item={i} active={n === at} onActive={() => setIndex(n)} onPrimary={() => void primary(i)} onCopyCvv={() => void copyCard(i, 'cvv')} onDetail={() => setDetailId(i.id)} />;
               return (
                 <ItemRow
                   key={i.id}
@@ -345,7 +402,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
     </div>
   );
 
-  const enterHint = !current ? null : current.type === 'category' ? t.hintOpen : primaryAction(current.item, fillable) === 'fill' ? t.hintFill : t.hintCopyPassword;
+  const enterHint = !current ? null : current.type === 'category' ? t.hintOpen : { fill: t.hintFill, copyPassword: t.hintCopyPassword, copyCardNumber: t.hintCopyCardNumber }[primaryAction(current.item, fillable)];
   return (
     <div onKeyDown={onKeyDown}>
       <Shell

@@ -13,10 +13,14 @@ export function fillableIds(data: Pick<ListResult, 'current'> | null): ReadonlyS
   return new Set((data?.current ?? []).filter((i) => !i.insecure).map((i) => i.id));
 }
 
-/** What clicking a row (or Enter on it) does: fill when the login belongs to the page, otherwise copy its password. */
-export function primaryAction(item: Pick<ItemSummary, 'id'>, fillable: ReadonlySet<string>): 'fill' | 'copyPassword' {
+/** What clicking a row (or Enter on it) does: fill when the login belongs to the page, otherwise copy its password. A card copies its number. */
+export function primaryAction(item: Pick<ItemSummary, 'id' | 'kind'>, fillable: ReadonlySet<string>): 'fill' | 'copyPassword' | 'copyCardNumber' {
+  if (item.kind === 'card') return 'copyCardNumber';
   return fillable.has(item.id) ? 'fill' : 'copyPassword';
 }
+
+/** The second line of a card row: "Visa •••• 1111", or the holder when there is no number. */
+export const cardLine = (c: NonNullable<ItemSummary['card']>) => [c.brand, c.last4 && `•••• ${c.last4}`].filter(Boolean).join(' ') || c.cardholder;
 
 /** Until a tab is picked: the current page when it has logins, otherwise everything. */
 export const defaultTab = (data: Pick<ListResult, 'current'> | null): ListTab => (data?.current.length ? 'page' : 'all');
@@ -62,7 +66,8 @@ export function buildView(data: ListResult, at: { tab: ListTab; category: string
 
   const q = fold(at.query.trim());
   if (q) {
-    const matches = (i: ItemSummary) => [i.name, i.username, i.url].some((f) => fold(f).includes(q));
+    // A card is found by what its row shows: name, brand, last four digits, holder. Never by the full number.
+    const matches = (i: ItemSummary) => [i.name, i.username, i.url, i.card?.brand ?? '', i.card?.last4 ?? '', i.card?.cardholder ?? ''].some((f) => fold(f).includes(q));
     const here = scope.filter(matches);
     const seen = new Set(here.map((i) => i.id));
     const elsewhere = data.all.filter((i) => !seen.has(i.id) && matches(i));

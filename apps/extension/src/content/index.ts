@@ -1,4 +1,5 @@
 import { CaptureWatcher } from './capture';
+import { type CardForm, type CardValues, cardCandidates, detectCardForms, pickOption } from './cardDetect';
 import { type LoginForm, detectLoginForms } from './detect';
 import { setFieldValue, setSelectValue } from './fill';
 import { hasOwnPopup, keyIntent } from './keys';
@@ -24,6 +25,8 @@ let disabled = true;
 let forms: LoginForm[] = [];
 let profileForms: ProfileForm[] = [];
 let otpFields: HTMLInputElement[] = [];
+let cardForms: CardForm[] = [];
+const cardFormOf = (el: HTMLInputElement) => cardForms.find((f) => f.fields.has(el));
 const profileFormOf = (el: HTMLInputElement) => profileForms.find((f) => f.fields.has(el));
 const icons = new Map<HTMLInputElement, FieldIcon>();
 let menu: MenuFrame | null = null;
@@ -60,7 +63,9 @@ function closeMenu() {
 }
 
 /** Which menu a field gets, or null when it is not one of ours. */
-function menuMode(input: HTMLInputElement): 'fill' | 'signup' | 'profile' | 'otp' | null {
+function menuMode(input: HTMLInputElement): 'fill' | 'signup' | 'profile' | 'otp' | 'card' | null {
+  // A card field is never a login, one-time-code or address field, whatever its type or label suggests.
+  if (cardFormOf(input)) return 'card';
   const form = formOf(input);
   if (form) return form.kind === 'signup' && (form.newPasswords.includes(input) || !form.password || form.newPasswords.includes(form.password)) ? 'signup' : 'fill';
   if (otpFields.includes(input)) return 'otp';
@@ -100,9 +105,13 @@ async function offerPending(form: LoginForm) {
 }
 
 function scan() {
-  forms = detectLoginForms(document);
+  cardForms = detectCardForms(document);
+  const cardFields = new Set<Element>(cardForms.flatMap((f) => [...f.fields.keys()]));
+  // A masked security code is a password-type field: such a "form" is a checkout, not a login to fill or save.
+  forms = detectLoginForms(document).filter((f) => ![f.username, f.password, ...f.newPasswords].some((el) => el && cardFields.has(el)));
   watcher.rescan();
   const wanted = new Set<HTMLInputElement>();
+  for (const el of cardFields) if (el instanceof HTMLInputElement) wanted.add(el);
   for (const f of forms) {
     for (const el of [f.username, f.password, ...f.newPasswords]) if (el) wanted.add(el);
     void offerPending(f);
@@ -110,6 +119,7 @@ function scan() {
   otpFields = detectOtpFields(document).filter((el) => !wanted.has(el));
   for (const el of otpFields) wanted.add(el);
   profileForms = detectProfileForms(document);
+  for (const pf of profileForms) for (const el of [...pf.fields.keys()]) if (cardFields.has(el)) pf.fields.delete(el);
   for (const pf of profileForms) for (const el of pf.fields.keys()) if (el instanceof HTMLInputElement && !wanted.has(el)) wanted.add(el);
   for (const [el, icon] of icons) {
     if (!wanted.has(el) || !el.isConnected) {
@@ -170,6 +180,24 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
         if (el instanceof HTMLSelectElement) setSelectValue(el, v);
         else setFieldValue(el, v);
       }
+    }
+  } else if (msg.type === 'fillCard') {
+    // Only into the card form whose field opened the menu (or the page's only card form).
+    const anchor = menu?.anchor;
+    const cf = (anchor && cardFormOf(anchor)) ?? (cardForms.length === 1 ? cardForms[0] : undefined);
+    closeMenu();
+    if (cf) {
+      const card = (msg as unknown as { card: CardValues }).card;
+      for (const [el, kind] of cf.fields) {
+        const candidates = cardCandidates(kind, card, el).filter(Boolean);
+        if (!candidates.length) continue;
+        if (el instanceof HTMLSelectElement) {
+          const value = pickOption(el, candidates);
+          if (value !== null) setSelectValue(el, value);
+        } else setFieldValue(el, candidates[0]!);
+      }
+      // Leave the focus where the person was, not on the last field written.
+      if (anchor?.isConnected) anchor.focus();
     }
   } else if (msg.type === 'closeMenu') {
     closeMenu();

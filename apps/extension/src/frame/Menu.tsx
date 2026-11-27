@@ -1,5 +1,5 @@
 import { ItemAvatar, Kbd, LogoTile, PasswordText, Spinner, cx } from '@my-password/ui';
-import { IdCard, Lock, LogIn, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
+import { CreditCard, IdCard, Lock, LogIn, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FrameList } from '../background/content';
 import { errorText, t } from '../i18n';
@@ -12,7 +12,7 @@ import { useVisibleGuard } from './useVisibleGuard';
 const BLOCKED_AFTER_MS = 1500;
 
 function ModeIcon({ mode }: { mode: FrameList['mode'] }) {
-  const Icon = mode === 'otp' ? Timer : IdCard;
+  const Icon = mode === 'otp' ? Timer : mode === 'card' ? CreditCard : IdCard;
   return (
     <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-text">
       <Icon size={16} />
@@ -71,7 +71,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
       if (o.kind === 'generate') await generate();
       else if (o.kind === 'use') await rpc({ type: 'frame:useGenerated', frameId, token, password: generated });
       else if (o.kind === 'unlock') await rpc({ type: 'frame:openUnlock', frameId, token });
-      else await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : data?.mode === 'otp' ? 'frame:fillOtp' : 'frame:fill', frameId, token, id: o.id });
+      else await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : data?.mode === 'otp' ? 'frame:fillOtp' : data?.mode === 'card' ? 'frame:fillCard' : 'frame:fill', frameId, token, id: o.id });
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -216,11 +216,11 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
 
       {unlocked && (data.items.length > 0 || data.mode !== 'signup') && (
         <ul className={cx('max-h-64 space-y-px overflow-y-auto p-1.5 transition-opacity duration-150', !armed && 'opacity-60')}>
-          {data.items.length === 0 && <li className="px-2 py-3 text-ui text-fg-muted">{data.mode === 'profile' ? t.noProfiles : data.mode === 'otp' ? t.noTotp : t.noMatches}</li>}
+          {data.items.length === 0 && <li className="px-2 py-3 text-ui text-fg-muted">{data.mode === 'profile' ? t.noProfiles : data.mode === 'otp' ? t.noTotp : data.mode === 'card' ? t.noCards : t.noMatches}</li>}
           {data.items.map((i) => (
             <li key={i.id}>
               <button type="button" {...option(i.id)} className="flex h-row w-full scroll-my-1.5 items-center gap-3 rounded-control px-2 text-left disabled:pointer-events-none data-[active=true]:bg-accent-soft">
-                {data.mode === 'otp' || data.mode === 'profile' ? <ModeIcon mode={data.mode} /> : <ItemAvatar name={i.name || '?'} seed={i.seed || i.name} size={32} />}
+                {data.mode === 'otp' || data.mode === 'profile' || data.mode === 'card' ? <ModeIcon mode={data.mode} /> : <ItemAvatar name={i.name || '?'} seed={i.seed || i.name} size={32} />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate leading-5 font-medium">{i.name}</span>
                   <span className="block truncate text-xs leading-4 text-fg-subtle">{i.username || '—'}</span>
@@ -229,7 +229,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
               </button>
               {state.confirmId === i.id && (
                 <p role="alert" className="mx-2 mt-1 mb-1.5 rounded-control border border-warning-border bg-warning-soft px-2.5 py-1.5 text-xs text-warning-text">
-                  {t.insecureConfirm}
+                  {data.mode === 'card' ? t.insecureCardConfirm : t.insecureConfirm}
                 </p>
               )}
             </li>

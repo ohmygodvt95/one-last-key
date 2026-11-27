@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemSummary, ListResult } from '../shared/messages';
-import { buildView, defaultTab, entriesOf, fillableIds, fold, moveIndex, primaryAction } from './rows';
+import { buildView, cardLine, defaultTab, entriesOf, fillableIds, fold, moveIndex, primaryAction } from './rows';
 
-const item = (id: string, p: Partial<ItemSummary> = {}): ItemSummary => ({ id, name: id, username: `${id}@mail`, url: `https://${id}.example`, categoryId: null, favorite: false, insecure: false, hasTotp: false, ...p });
+const item = (id: string, p: Partial<ItemSummary> = {}): ItemSummary => ({ id, kind: 'login', name: id, username: `${id}@mail`, url: `https://${id}.example`, categoryId: null, favorite: false, insecure: false, hasTotp: false, ...p });
 const labels = { thisPage: 'Trang này', favorites: 'Yêu thích', recent: 'Gần đây', allItems: 'Tất cả', uncategorized: 'Chưa phân loại', otherResults: 'Kết quả khác' };
 
 function data(p: Partial<ListResult> = {}): ListResult {
@@ -113,5 +113,35 @@ describe('moveIndex', () => {
     expect(moveIndex(0, 0, 'ArrowDown')).toBe(0);
     expect(moveIndex(1, 3, 'Enter')).toBe(1);
     expect(moveIndex(9, 3, 'ArrowDown')).toBe(0);
+  });
+});
+
+describe('payment cards in the list', () => {
+  const visa = item('visa', { kind: 'card', name: 'Thẻ Visa', username: '', url: '', card: { brand: 'Visa', last4: '1111', cardholder: 'NGUYEN VAN AN', expiry: '03/31', hasCvv: true } });
+  const withCard = () => data({ all: [...data().all, visa], recent: ['visa', 'chat'] });
+
+  it('a card row copies its number, even if its id were among the fillable ones', () => {
+    expect(primaryAction(visa, new Set())).toBe('copyCardNumber');
+    expect(primaryAction(visa, new Set(['visa']))).toBe('copyCardNumber');
+    expect(primaryAction(item('site'), new Set(['site']))).toBe('fill');
+  });
+
+  it('cards sit in "All" and "Recent" with the logins, never under "This page"', () => {
+    const d = withCard();
+    expect(buildView(d, { tab: 'all', category: undefined, query: '' }, labels).sections[0]!.items.map((i) => i.id)).toContain('visa');
+    expect(buildView(d, { tab: 'recent', category: undefined, query: '' }, labels).sections[0]!.items.map((i) => i.id)).toEqual(['visa', 'chat']);
+    expect(buildView(d, { tab: 'page', category: undefined, query: '' }, labels).sections[0]!.items.map((i) => i.id)).toEqual(['site']);
+  });
+
+  it('search finds a card by name, brand, holder and last four digits', () => {
+    const found = (query: string) => buildView(withCard(), { tab: 'all', category: undefined, query }, labels).sections.flatMap((s) => s.items.map((i) => i.id));
+    for (const q of ['the visa', 'VISA', 'nguyen van', '1111']) expect(found(q)).toEqual(['visa']);
+    expect(found('4111')).toEqual([]);
+  });
+
+  it('the second line shows brand and last four digits, or the holder without a number', () => {
+    expect(cardLine(visa.card!)).toBe('Visa •••• 1111');
+    expect(cardLine({ ...visa.card!, brand: '' })).toBe('•••• 1111');
+    expect(cardLine({ ...visa.card!, brand: '', last4: '' })).toBe('NGUYEN VAN AN');
   });
 });

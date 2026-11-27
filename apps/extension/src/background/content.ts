@@ -1,8 +1,8 @@
-import { type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isCategory, isLogin, isProfile, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
+import { type CardData, type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isArchived, isCard, isCategory, isLogin, isProfile, maskCard, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
 import { MENU_KEYS, type MenuKey } from '../content/keys';
 import { RpcError } from '../shared/messages';
 import { getLocal, getSession, setSession } from './storage';
-import { flushPersist, getState, getStore, list, localStatus, markUsed, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
+import { brandName, flushPersist, getState, getStore, list, localStatus, markUsed, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
 
 export const PENDING_FILL_MS = 3 * 60_000;
 export const PENDING_SAVE_MS = 5 * 60_000;
@@ -14,7 +14,7 @@ const key = (tabId: number, frameId: number) => `${tabId}:${frameId}`;
 type Sender = chrome.runtime.MessageSender;
 type ContentMsg =
   | { type: 'cs:hello' }
-  | { type: 'cs:openMenu'; mode: 'fill' | 'signup' | 'profile' | 'otp' }
+  | { type: 'cs:openMenu'; mode: 'fill' | 'signup' | 'profile' | 'otp' | 'card' }
   | { type: 'cs:menuKey'; key: MenuKey }
   | { type: 'cs:pending' }
   | { type: 'cs:capture'; username: string; password: string }
@@ -25,6 +25,7 @@ export type FrameMsg =
   | ({ type: 'frame:fill'; id: string } & Slot)
   | ({ type: 'frame:fillProfile'; id: string } & Slot)
   | ({ type: 'frame:fillOtp'; id: string } & Slot)
+  | ({ type: 'frame:fillCard'; id: string } & Slot)
   | ({ type: 'frame:close' } & Slot)
   | ({ type: 'frame:generate' } & Slot)
   | ({ type: 'frame:useGenerated'; password: string } & Slot)
@@ -53,7 +54,11 @@ type Decision = { kind: 'save' } | { kind: 'update'; id: string } | { kind: 'non
 
 /** `seed` picks the avatar colour, the same way the popup and the web vault do (the login's site). */
 export type FrameItem = { id: string; name: string; username: string; insecure: boolean; seed: string };
-export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp'; items: FrameItem[] };
+export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp' | 'card'; items: FrameItem[] };
+/** What the content script gets to fill a card form: sent only to the document that opened the menu. */
+export type CardFill = { cardholder: string; number: string; expMonth: string; expYear: string; cvv: string };
+
+const MENU_MODES = ['signup', 'profile', 'otp', 'card'] as const;
 
 const avatarSeed = (i: { url: string; name: string }) => registrableDomain(i.url) ?? i.name;
 
@@ -84,7 +89,7 @@ export async function handleContent(msg: ContentMsg, sender: Sender): Promise<un
     case 'cs:openMenu': {
       await update('frames', (f) => (f[key(tabId, frameId)] = url));
       const token = b64urlEncode(randomBytes(16));
-      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, documentId: sender.documentId, mode: msg.mode === 'signup' || msg.mode === 'profile' || msg.mode === 'otp' ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
+      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, documentId: sender.documentId, mode: (MENU_MODES as readonly string[]).includes(msg.mode) ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
       return { token };
     }
     case 'cs:menuKey': {
@@ -114,7 +119,7 @@ export async function handleContent(msg: ContentMsg, sender: Sender): Promise<un
       if (!p || p.until < Date.now() || p.domain !== registrableDomain(url)) return null;
       await update('pendingFill', (m) => delete m[String(tabId)]);
       const it = (await getStore().catch(() => null))?.get(p.id);
-      if (!it || it.deletedAt || !isLogin(it.data)) return null;
+      if (!it || it.deletedAt || !isLogin(it.data) || isArchived(it.data)) return null;
       const m = matchLogin(it.data, url);
       // Never auto-fill an https login into an http page (the menu asks first; this path cannot).
       if (!m.matches || m.insecure) return null;
@@ -230,10 +235,24 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
         const store = await getStore();
         const items = store
           .items()
-          .filter((i) => !i.deletedAt && isProfile(i.data))
+          .filter((i) => !i.deletedAt && isProfile(i.data) && !isArchived(i.data))
           .map((i) => {
             const d = i.data as ProfileData;
             return { id: i.id, name: d.name || d.fullName, username: [d.fullName, d.email].filter(Boolean).join(' · '), insecure: false, seed: '' };
+          })
+          .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        return { status, host, mode: menu.mode, items } satisfies FrameList;
+      }
+      if (menu.mode === 'card') {
+        // The frame only learns the name, the brand and the last four digits.
+        // Sending a card over plain http takes a second, confirming activation (`insecure`).
+        const insecure = new URL(url).protocol !== 'https:';
+        const items = (await getStore())
+          .items()
+          .filter((i) => !i.deletedAt && isCard(i.data) && !isArchived(i.data))
+          .map((i) => {
+            const d = i.data as CardData;
+            return { id: i.id, name: d.name || d.cardholder, username: [brandName(d.number), maskCard(d.number)].filter(Boolean).join(' ') || d.cardholder, insecure, seed: '' };
           })
           .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
         return { status, host, mode: menu.mode, items } satisfies FrameList;
@@ -249,7 +268,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       await touch();
       const it = (await getStore()).get(msg.id);
       // Only a login saved for this frame's site can be sent to it.
-      if (!it || it.deletedAt || !isLogin(it.data) || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
+      if (!it || it.deletedAt || !isLogin(it.data) || isArchived(it.data) || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
       const res = (await chrome.tabs.sendMessage(tabId, { type: 'fill', username: it.data.username, password: it.data.password }, target(menu))) as { filledPassword?: boolean } | undefined;
       await update('menus', (m) => delete m[slotKey]);
       await markUsed(it.id);
@@ -264,16 +283,28 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
     case 'frame:fillProfile': {
       await touch();
       const it = (await getStore()).get(msg.id);
-      if (menu.mode !== 'profile' || !it || it.deletedAt || !isProfile(it.data)) throw new RpcError('not_found');
+      if (menu.mode !== 'profile' || !it || it.deletedAt || !isProfile(it.data) || isArchived(it.data)) throw new RpcError('not_found');
       await chrome.tabs.sendMessage(tabId, { type: 'fillProfile', profile: it.data }, target(menu));
       await update('menus', (m) => delete m[slotKey]);
+      return { ok: true };
+    }
+    case 'frame:fillCard': {
+      await touch();
+      const it = (await getStore()).get(msg.id);
+      // Only from a menu the content script opened on a card field (`mode` is fixed when the menu is opened).
+      if (menu.mode !== 'card' || !it || it.deletedAt || !isCard(it.data) || isArchived(it.data)) throw new RpcError('not_found');
+      const d = it.data;
+      const card: CardFill = { cardholder: String(d.cardholder ?? ''), number: String(d.number ?? ''), expMonth: String(d.expMonth ?? ''), expYear: String(d.expYear ?? ''), cvv: String(d.cvv ?? '') };
+      await chrome.tabs.sendMessage(tabId, { type: 'fillCard', card }, target(menu));
+      await update('menus', (m) => delete m[slotKey]);
+      await markUsed(it.id);
       return { ok: true };
     }
     case 'frame:fillOtp': {
       await touch();
       const it = (await getStore()).get(msg.id);
       // Same rule as passwords: only a login saved for this frame's site.
-      if (menu.mode !== 'otp' || !it || it.deletedAt || !isLogin(it.data) || !it.data.totp || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
+      if (menu.mode !== 'otp' || !it || it.deletedAt || !isLogin(it.data) || isArchived(it.data) || !it.data.totp || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
       const { code } = await totpFor(it.id);
       await chrome.tabs.sendMessage(tabId, { type: 'fillOtp', code }, target(menu));
       await update('menus', (m) => delete m[slotKey]);

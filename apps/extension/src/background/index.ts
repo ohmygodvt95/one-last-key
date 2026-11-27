@@ -7,7 +7,7 @@ import { initBadge, refreshBadge, refreshBadges } from './badge';
 import { CLIPBOARD_ALARM, cancelClipboardClear, clearClipboardNow, closeClipboardHelper, scheduleClipboardClear } from './clipboard';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
 import { handleContextMenu } from './contextMenu';
-import { checkAutoLock, fillGenerated, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, onVaultChange, reveal, saveLogin, setGeneratorOptions, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
+import { checkAutoLock, fillGenerated, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, onVaultChange, reveal, revealCard, saveLogin, setGeneratorOptions, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
 import { allowedFromSender } from './router';
 
@@ -55,6 +55,9 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
     case 'reveal':
       await touch();
       return reveal(msg.id);
+    case 'revealCard':
+      await touch();
+      return revealCard(msg.id);
     case 'getLogin':
       await touch();
       return getLogin(msg.id);
@@ -63,7 +66,7 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       return saveLogin(msg.login);
     case 'totp':
       await touch();
-      return totpFor(msg.id);
+      return totpFor(msg.id, { peek: msg.peek === true });
     case 'fillTab': {
       await touch();
       const { lastWebTab } = await getSession('lastWebTab');

@@ -10,8 +10,14 @@ export type StateInfo = {
   offline: boolean;
 };
 
+/** What a list row needs of a payment card. The number and the security code are fetched on demand (`revealCard`). */
+export type CardSummary = { brand: string; last4: string; cardholder: string; expiry: string; hasCvv: boolean };
+
+/** A row of the popup list: a login, or a payment card (then `card` is set and the login fields are empty). */
 export type ItemSummary = {
   id: string;
+  kind: 'login' | 'card';
+  card?: CardSummary;
   name: string;
   username: string;
   url: string;
@@ -35,7 +41,9 @@ export type PopupRequest =
   | { type: 'saveLogin'; login: LoginForm }
   | { type: 'generate' }
   | { type: 'generatorOptions' }
-  | { type: 'totp'; id: string }
+  | { type: 'revealCard'; id: string }
+  /** `peek`: only showing the code (countdown), which does not count as using the login. */
+  | { type: 'totp'; id: string; peek?: boolean }
   | { type: 'fillTab'; id: string }
   | { type: 'setGeneratorOptions'; options: unknown }
   | { type: 'fillGenerated'; password: string }
@@ -53,7 +61,7 @@ export type ListResult = {
   current: ItemSummary[];
   all: ItemSummary[];
   categories: { id: string; name: string }[];
-  /** Ids of the logins used last on this device, newest first. */
+  /** Ids of the items used last on this device, newest first. */
   recent: string[];
 };
 
