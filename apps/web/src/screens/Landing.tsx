@@ -2,9 +2,8 @@ import { ArrowRight, Download, FileUp, Gauge, KeyRound, Lock, MousePointerClick,
 import { Preferences } from '../components/Preferences';
 import { ItemAvatar, Logo, LogoMark, LogoTile } from '../components/ui';
 import { useT } from '../i18n';
+import { EXTENSION_URL, SOURCE_URL } from '../links';
 
-const EXTENSION_URL = 'https://github.com/ohmygodvt95/my-password/releases/latest';
-const SOURCE_URL = 'https://github.com/ohmygodvt95/my-password';
 const FEATURE_ICONS = [MousePointerClick, PlusCircle, KeyRound, Timer, Gauge, FileUp];
 
 function GoogleMark() {

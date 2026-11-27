@@ -6,6 +6,7 @@ export type Filter =
   | { type: 'category'; id: string | null }
   | { type: 'site'; domain: string }
   | { type: 'trash' }
+  | { type: 'logins' }
   | { type: 'profiles' }
   | { type: 'notes' };
 
