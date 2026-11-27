@@ -8,7 +8,9 @@ export type SidebarProps = {
   filter: Filter;
   onFilter: (f: Filter) => void;
   categories: { id: string; name: string }[];
-  sites: { domain: string; count: number }[];
+  siteCount: number;
+  sitesActive: boolean;
+  onOpenSites: () => void;
   counts: { all: number; favorites: number; trash: number; uncategorized: number; profiles: number; notes: number; byCategory: Map<string, number> };
   onManageCategories: () => void;
   settingsActive: boolean;
@@ -50,7 +52,7 @@ function Heading({ children, action }: { children: ReactNode; action?: ReactNode
 export function Sidebar(p: SidebarProps) {
   const t = useT();
   const row = (f: Filter, icon: ReactNode, label: string, count?: number) => (
-    <Row key={JSON.stringify(f)} active={!p.settingsActive && !p.healthActive && same(p.filter, f)} icon={icon} label={label} count={count} onClick={() => p.onFilter(f)} />
+    <Row key={JSON.stringify(f)} active={!p.settingsActive && !p.healthActive && !p.sitesActive && same(p.filter, f)} icon={icon} label={label} count={count} onClick={() => p.onFilter(f)} />
   );
   return (
     <nav className="space-y-0.5 p-3">
@@ -58,6 +60,8 @@ export function Sidebar(p: SidebarProps) {
       {row({ type: 'favorites' }, <Star size={16} />, t.favorites, p.counts.favorites)}
       {row({ type: 'notes' }, <NotebookPen size={16} />, t.notesSection, p.counts.notes)}
       {row({ type: 'profiles' }, <IdCard size={16} />, t.profiles, p.counts.profiles)}
+      {/* One row for all sites: the list itself has its own screen, however long it gets. */}
+      <Row active={p.sitesActive} icon={<Globe size={16} />} label={t.sites} count={p.siteCount} onClick={p.onOpenSites} />
       <Heading
         action={
           <button onClick={p.onManageCategories} className="rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200" aria-label={t.manageCategories} title={t.manageCategories}>
@@ -69,8 +73,6 @@ export function Sidebar(p: SidebarProps) {
       </Heading>
       {p.categories.map((c) => row({ type: 'category', id: c.id }, <FolderClosed size={16} />, c.name, p.counts.byCategory.get(c.id)))}
       {row({ type: 'category', id: null }, <FolderClosed size={16} className="opacity-50" />, t.uncategorized, p.counts.uncategorized)}
-      {p.sites.length > 0 && <Heading>{t.sites}</Heading>}
-      {p.sites.map((s) => row({ type: 'site', domain: s.domain }, <Globe size={16} />, s.domain, s.count))}
       <div className="space-y-0.5 pt-4">
         {row({ type: 'trash' }, <Trash2 size={16} />, t.trash, p.counts.trash)}
         <Row active={p.healthActive} icon={<ShieldCheck size={16} />} label={t.health} onClick={p.onOpenHealth} />

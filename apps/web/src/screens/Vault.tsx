@@ -1,6 +1,6 @@
 import { ApiError, type LoginData, type NoteData, type ProfileData, emptyLogin, emptyNote, emptyProfile, isLogin, withPasswordChange } from '@my-password/core';
 import { DropdownMenu } from 'radix-ui';
-import { EllipsisVertical, Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
+import { ChevronLeft, EllipsisVertical, Lock, LogOut, Menu, Plus, RefreshCw, Search, WandSparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Preferences } from '../components/Preferences';
 import { Alert, Button, IconButton, cx } from '../components/ui';
@@ -14,6 +14,7 @@ import { CategoryManager } from '../vault/CategoryManager';
 import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
 import { ItemList } from '../vault/ItemList';
 import { Sidebar } from '../vault/Sidebar';
+import { SitesView } from '../vault/SitesView';
 import { type Filter, type LoginItem, applyFilter, categories as listCategories, noteItems, profileItems, siteGroups } from '../vault/filters';
 import { NoteDetail, NoteList } from '../vault/Notes';
 import { ProfileDetail, ProfileList } from '../vault/Profiles';
@@ -39,7 +40,7 @@ function Vault() {
   const [navOpen, setNavOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<'vault' | 'settings' | 'health'>('vault');
+  const [view, setView] = useState<'vault' | 'settings' | 'health' | 'sites'>('vault');
   const [profileEdit, setProfileEdit] = useState<{ id: string | null; draft: ProfileData } | null>(null);
   const [noteEdit, setNoteEdit] = useState<{ id: string | null; draft: NoteData } | null>(null);
 
@@ -192,7 +193,12 @@ function Vault() {
       filter={filter}
       onFilter={pickFilter}
       categories={cats}
-      sites={sites}
+      siteCount={sites.length}
+      sitesActive={view === 'sites' || (view === 'vault' && filter.type === 'site')}
+      onOpenSites={() => {
+        setView('sites');
+        setNavOpen(false);
+      }}
       counts={counts}
       onManageCategories={() => setManageOpen(true)}
       settingsActive={view === 'settings'}
@@ -308,6 +314,10 @@ function Vault() {
           <main className="min-w-0 flex-1 overflow-y-auto">
             <SettingsView store={store} onBack={() => setView('vault')} />
           </main>
+        ) : view === 'sites' ? (
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <SitesView sites={sites} onOpen={(domain) => pickFilter({ type: 'site', domain })} />
+          </main>
         ) : view === 'health' ? (
           <main className="min-w-0 flex-1 overflow-y-auto">
             <HealthView
@@ -327,6 +337,15 @@ function Vault() {
           aria-label={t.all}
           className={cx('min-w-0 flex-1 overflow-y-auto border-r border-zinc-200 bg-white md:max-w-sm dark:border-zinc-800 dark:bg-zinc-900', showDetail && 'hidden md:block')}
         >
+          {filter.type === 'site' && (
+            <div className="flex items-center gap-1 border-b border-zinc-100 px-2 py-1.5 text-sm dark:border-zinc-800/80">
+              <button onClick={() => setView('sites')} className="flex items-center gap-1 rounded-md px-2 py-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+                <ChevronLeft size={15} />
+                {t.sites}
+              </button>
+              <span className="min-w-0 truncate font-medium">{filter.domain}</span>
+            </div>
+          )}
           {filter.type !== 'profiles' && filter.type !== 'notes' && (
             <ItemList
               items={visible}

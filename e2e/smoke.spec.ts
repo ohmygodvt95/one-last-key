@@ -60,7 +60,8 @@ test('web vault: sign in, set up, add, lock, unlock, trash, restore', async ({ p
   const nav = page.getByRole('navigation');
   await nav.getByRole('button', { name: /Công việc/ }).click();
   await expect(page.getByRole('button', { name: /GitHub/ })).toBeVisible();
-  await nav.getByRole('button', { name: /github\.com/ }).click();
+  await nav.getByRole('button', { name: /Trang web/ }).click();
+  await page.getByRole('main').getByRole('button', { name: /github\.com/ }).click();
   await page.getByRole('button', { name: /GitHub/ }).click();
 
   // Password decrypts correctly
