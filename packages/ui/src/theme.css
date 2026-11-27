@@ -1,0 +1,363 @@
+/*
+ * One Last Key design foundation, shared by the web vault and the extension.
+ * Import it right after Tailwind:
+ *
+ *   @import 'tailwindcss';
+ *   @import '@my-password/ui/theme.css';
+ *
+ * Semantic colours live in --olk-* custom properties (light on :root, dark on
+ * .dark) and are exposed to Tailwind below, so one class serves both themes:
+ * write `bg-surface-raised text-fg`, never `bg-white dark:bg-zinc-900`.
+ * Colours are plain hex so theme.test.ts can check WCAG contrast.
+ */
+@import './fonts.css';
+@source '.';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces: cool neutrals. */
+  --olk-surface: #f4f5f7;
+  --olk-surface-raised: #ffffff;
+  --olk-surface-sunken: #eceef2;
+  --olk-surface-hover: #e4e7ec;
+  --olk-surface-inverse: #131821;
+  --olk-border: #dde1e7;
+  --olk-border-strong: #aab2bf;
+  --olk-overlay: rgb(13 17 23 / 0.5);
+
+  /* Text. */
+  --olk-text: #131821;
+  --olk-text-muted: #4a5466;
+  --olk-text-subtle: #5d687a;
+  --olk-text-inverse: #f4f5f7;
+
+  /* Primary action: ink in light, brass in dark. */
+  --olk-primary: #131821;
+  --olk-primary-hover: #2b3443;
+  --olk-on-primary: #ffffff;
+
+  /* The single accent: brass. */
+  --olk-accent: #c9982f;
+  --olk-accent-hover: #b78626;
+  --olk-on-accent: #1a1305;
+  --olk-accent-text: #7d5612;
+  --olk-accent-soft: #f7edd2;
+  --olk-accent-border: #e3c77f;
+  --olk-ring: #a87a1f;
+
+  /* Severity only. */
+  --olk-danger: #c0352b;
+  --olk-danger-hover: #a52b22;
+  --olk-on-danger: #ffffff;
+  --olk-danger-text: #ab2a20;
+  --olk-danger-soft: #fdeceb;
+  --olk-danger-border: #f2c4c0;
+  --olk-warning: #e3a11a;
+  --olk-on-warning: #1f1500;
+  --olk-warning-text: #7f4a00;
+  --olk-warning-soft: #fcf2da;
+  --olk-warning-border: #efd491;
+  --olk-success: #1a7d44;
+  --olk-on-success: #ffffff;
+  --olk-success-text: #166437;
+  --olk-success-soft: #e5f4eb;
+  --olk-success-border: #b3dcc3;
+
+  --olk-shadow-raised: 0 1px 2px rgb(19 24 33 / 0.06), 0 1px 3px rgb(19 24 33 / 0.08);
+  --olk-shadow-overlay: 0 4px 10px rgb(19 24 33 / 0.08), 0 16px 40px rgb(19 24 33 / 0.16);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --olk-surface: #0d1117;
+  --olk-surface-raised: #151a22;
+  --olk-surface-sunken: #090c11;
+  --olk-surface-hover: #212833;
+  --olk-surface-inverse: #e9ecf1;
+  --olk-border: #252c38;
+  --olk-border-strong: #414c5d;
+  --olk-overlay: rgb(0 0 0 / 0.62);
+
+  --olk-text: #e9ecf1;
+  --olk-text-muted: #aab3c0;
+  --olk-text-subtle: #8d97a7;
+  --olk-text-inverse: #131821;
+
+  --olk-primary: #d6ad4d;
+  --olk-primary-hover: #e2c273;
+  --olk-on-primary: #17120a;
+
+  --olk-accent: #d6ad4d;
+  --olk-accent-hover: #e2c273;
+  --olk-on-accent: #17120a;
+  --olk-accent-text: #e2c273;
+  --olk-accent-soft: #2b2515;
+  --olk-accent-border: #5e4a1c;
+  --olk-ring: #d6ad4d;
+
+  --olk-danger: #e9645c;
+  --olk-danger-hover: #f08079;
+  --olk-on-danger: #1c0705;
+  --olk-danger-text: #ff938b;
+  --olk-danger-soft: #2c1513;
+  --olk-danger-border: #63251f;
+  --olk-warning: #e8a922;
+  --olk-on-warning: #1f1500;
+  --olk-warning-text: #f2c466;
+  --olk-warning-soft: #2b2110;
+  --olk-warning-border: #5c4414;
+  --olk-success: #43b875;
+  --olk-on-success: #05170c;
+  --olk-success-text: #72d49b;
+  --olk-success-soft: #10261a;
+  --olk-success-border: #1f4f34;
+
+  --olk-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+  --olk-shadow-overlay: 0 4px 10px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --color-surface: var(--olk-surface);
+  --color-surface-raised: var(--olk-surface-raised);
+  --color-surface-sunken: var(--olk-surface-sunken);
+  --color-surface-hover: var(--olk-surface-hover);
+  --color-surface-inverse: var(--olk-surface-inverse);
+  --color-border: var(--olk-border);
+  --color-border-strong: var(--olk-border-strong);
+  --color-overlay: var(--olk-overlay);
+
+  --color-fg: var(--olk-text);
+  --color-fg-muted: var(--olk-text-muted);
+  --color-fg-subtle: var(--olk-text-subtle);
+  --color-fg-inverse: var(--olk-text-inverse);
+
+  --color-primary: var(--olk-primary);
+  --color-primary-hover: var(--olk-primary-hover);
+  --color-on-primary: var(--olk-on-primary);
+
+  --color-accent: var(--olk-accent);
+  --color-accent-hover: var(--olk-accent-hover);
+  --color-on-accent: var(--olk-on-accent);
+  --color-accent-text: var(--olk-accent-text);
+  --color-accent-soft: var(--olk-accent-soft);
+  --color-accent-border: var(--olk-accent-border);
+  --color-ring: var(--olk-ring);
+
+  --color-danger: var(--olk-danger);
+  --color-danger-hover: var(--olk-danger-hover);
+  --color-on-danger: var(--olk-on-danger);
+  --color-danger-text: var(--olk-danger-text);
+  --color-danger-soft: var(--olk-danger-soft);
+  --color-danger-border: var(--olk-danger-border);
+  --color-warning: var(--olk-warning);
+  --color-on-warning: var(--olk-on-warning);
+  --color-warning-text: var(--olk-warning-text);
+  --color-warning-soft: var(--olk-warning-soft);
+  --color-warning-border: var(--olk-warning-border);
+  --color-success: var(--olk-success);
+  --color-on-success: var(--olk-on-success);
+  --color-success-text: var(--olk-success-text);
+  --color-success-soft: var(--olk-success-soft);
+  --color-success-border: var(--olk-success-border);
+
+  --shadow-raised: var(--olk-shadow-raised);
+  --shadow-overlay: var(--olk-shadow-overlay);
+}
+
+@theme {
+  /* The full brass scale (theme-independent). Prefer the semantic tokens above. */
+  --color-accent-50: #fbf7ec;
+  --color-accent-100: #f7edd2;
+  --color-accent-200: #eedba6;
+  --color-accent-300: #e2c273;
+  --color-accent-400: #d6ad4d;
+  --color-accent-500: #c9982f;
+  --color-accent-600: #a87a1f;
+  --color-accent-700: #7d5612;
+  --color-accent-800: #644413;
+  --color-accent-900: #513815;
+  --color-accent-950: #2b1d09;
+
+  /* Brand constants for the mark and its tile; the same in both themes. */
+  --color-brand-ink: #131821;
+  --color-brand-gold: #d6ad4d;
+
+  /* Radius: controls 8px, cards 12px, dialogs 16px. */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-dialog: 1rem;
+
+  /* Type scale additions (Tailwind's xs 12 / sm 14 / base 16 / lg 18 … stay). */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.375rem;
+
+  /* Density: list rows are 52px, 40px in compact mode (h-row / h-row-compact). */
+  --spacing-row: 3.25rem;
+  --spacing-row-compact: 2.5rem;
+
+  /* Motion: 120–200ms, ease-out. */
+  --ease-out-quick: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-overlay-in: olk-fade 150ms ease-out both;
+  --animate-dialog-in: olk-dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-menu-in: olk-menu-in 120ms ease-out both;
+  --animate-drawer-left: olk-drawer-left 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-drawer-right: olk-drawer-right 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-toast-in: olk-toast-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shake: olk-shake 320ms ease-in-out both;
+  --animate-skeleton: olk-skeleton 1.4s ease-in-out infinite;
+
+  @keyframes olk-fade {
+    from { opacity: 0; }
+  }
+  @keyframes olk-dialog-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  }
+  @keyframes olk-menu-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  }
+  @keyframes olk-drawer-left {
+    from { transform: translateX(-100%); }
+  }
+  @keyframes olk-drawer-right {
+    from { transform: translateX(100%); }
+  }
+  @keyframes olk-toast-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  }
+  @keyframes olk-shake {
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  @keyframes olk-skeleton {
+    50% { opacity: 0.45; }
+  }
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--olk-border);
+  }
+  body {
+    background-color: var(--olk-surface);
+    color: var(--olk-text);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss03';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection {
+    background-color: color-mix(in srgb, var(--olk-accent) 35%, transparent);
+  }
+  ::placeholder {
+    color: var(--olk-text-subtle);
+  }
+}
+
+/* A consistent keyboard focus ring: `focus-ring` on any interactive element. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--olk-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Motion utilities first written for the extension (class names are in use there). */
+@keyframes mp-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes mp-fade {
+  from { opacity: 0; }
+}
+@keyframes mp-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { transform: scale(1.12); }
+}
+@keyframes mp-char {
+  from { opacity: 0; transform: translateY(-0.35em); filter: blur(2px); }
+}
+@keyframes mp-toast {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+@keyframes mp-spin-once {
+  to { transform: rotate(360deg); }
+}
+
+@utility mp-rise {
+  animation: mp-rise 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-fade {
+  animation: mp-fade 0.2s ease-out both;
+}
+@utility mp-pop {
+  animation: mp-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-char {
+  display: inline-block;
+  animation: mp-char 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-toast {
+  animation: mp-toast 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-spin-once {
+  animation: mp-spin-once 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+/* Slider with a filled track; --p is the filled share (0–100%). */
+.mp-range {
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.mp-range::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--olk-accent) var(--p, 0%), var(--olk-border-strong) var(--p, 0%));
+}
+.mp-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.375rem;
+  border-radius: 999px;
+  background: var(--olk-surface-raised);
+  border: 2px solid var(--olk-accent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  transition: transform 0.12s ease-out, box-shadow 0.15s;
+}
+.mp-range:hover::-webkit-slider-thumb,
+.mp-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--olk-accent) 25%, transparent);
+}
+.mp-range:focus-visible {
+  outline: none;
+}
+
+/* Switched off for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
