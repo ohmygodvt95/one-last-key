@@ -34,7 +34,7 @@ async function passwordInPopup(context: BrowserContext, search: string) {
 test('offers to save a new login after submit and saves it', async ({ context }) => {
   const page = await submitLogin(context, 'newuser', 'new-pass-1');
   await expect(bar(page).getByText(`Lưu tài khoản cho ${SITE_A_HOST}?`)).toBeVisible();
-  await expect(bar(page).getByText('newuser')).toBeVisible();
+  await expect(bar(page).getByLabel('Username')).toHaveValue('newuser'); // editable since the extension redesign
   await bar(page).getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
   expect(await passwordInPopup(context, 'newuser')).toBe('new-pass-1');

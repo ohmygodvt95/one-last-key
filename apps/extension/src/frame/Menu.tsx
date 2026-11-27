@@ -1,36 +1,59 @@
-import { LogoTile } from '@my-password/ui';
-import { IdCard, KeyRound, Lock, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ItemAvatar, Kbd, LogoTile, PasswordText, Spinner, cx } from '@my-password/ui';
+import { IdCard, Lock, LogIn, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FrameList } from '../background/content';
 import { errorText, t } from '../i18n';
 import { rpc } from '../shared/messages';
+import { type MenuAction, type Option, initialMenuState, menuStep } from './menuState';
+import { useBackgroundMessages, usePoll, useReportHeight } from './useFrame';
 import { useVisibleGuard } from './useVisibleGuard';
 
-/** Tells the content script how tall the menu is. */
-export function useReportHeight(ref: React.RefObject<HTMLDivElement | null>) {
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const send = () => window.parent.postMessage({ type: 'mp-resize', height: Math.ceil(el.getBoundingClientRect().height) }, '*');
-    send();
-    const ro = new ResizeObserver(send);
-    ro.observe(el);
-    return () => ro.disconnect();
-  });
+/** How long the menu may stay unarmed before it says that something covers it. */
+const BLOCKED_AFTER_MS = 1500;
+
+function ModeIcon({ mode }: { mode: FrameList['mode'] }) {
+  const Icon = mode === 'otp' ? Timer : IdCard;
+  return (
+    <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-text">
+      <Icon size={16} />
+    </span>
+  );
+}
+
+function Hint({ keys, children }: { keys: string[]; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1">
+      {keys.map((k) => (
+        <Kbd key={k}>{k}</Kbd>
+      ))}
+      <span>{children}</span>
+    </span>
+  );
 }
 
 export function Menu({ frameId, token }: { frameId: number; token: string }) {
   const [data, setData] = useState<FrameList | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [generated, setGenerated] = useState<string | null>(null);
+  const [state, setState] = useState(initialMenuState);
+  const [nudged, setNudged] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useReportHeight(ref);
   const armed = useVisibleGuard();
 
-  useEffect(() => {
-    rpc<FrameList>({ type: 'frame:list', frameId, token }).then(setData, (e) => setError(errorText(e)));
-  }, [frameId, token]);
+  const load = useCallback(() => rpc<FrameList>({ type: 'frame:list', frameId, token }).then(setData, (e) => setError(errorText(e))), [frameId, token]);
+  useEffect(() => void load(), [load]);
+  const unlocked = data?.status === 'unlocked';
+  // Unlocking happens in the extension's own popup; this menu then fills in by itself.
+  usePoll(!!data && !unlocked, 2000, () => void load());
+
+  const options = useMemo<Option[]>(() => {
+    if (!data) return [];
+    if (!unlocked) return [{ id: 'unlock', kind: 'unlock' }];
+    const first: Option[] = data.mode === 'signup' ? [generated === null ? { id: 'generate', kind: 'generate' } : { id: 'use', kind: 'use' }] : [];
+    return [...first, ...data.items.map((i): Option => ({ id: i.id, kind: 'item', insecure: i.insecure }))];
+  }, [data, unlocked, generated]);
 
   const generate = async () => {
     try {
@@ -39,85 +62,203 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
       setError(errorText(e));
     }
   };
-  const close = () => void rpc({ type: 'frame:close', frameId, token }).catch(() => {});
-  const fill = async (id: string, insecure: boolean) => {
-    if (!armed) return;
-    if (insecure && confirmId !== id) return setConfirmId(id);
+  const busy = useRef(false);
+  const run = async (o: Option) => {
+    if (busy.current) return; // a second Enter while the first is on its way
+    busy.current = true;
+    setError(null);
     try {
-      await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : data?.mode === 'otp' ? 'frame:fillOtp' : 'frame:fill', frameId, token, id });
+      if (o.kind === 'generate') await generate();
+      else if (o.kind === 'use') await rpc({ type: 'frame:useGenerated', frameId, token, password: generated });
+      else if (o.kind === 'unlock') await rpc({ type: 'frame:openUnlock', frameId, token });
+      else await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : data?.mode === 'otp' ? 'frame:fillOtp' : 'frame:fill', frameId, token, id: o.id });
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      busy.current = false;
     }
   };
 
+  // One set of rules for the mouse and for keys forwarded from the page (see menuState.ts).
+  const live = useRef({ state, options, armed, run });
+  live.current = { state, options, armed, run };
+  const act = useCallback((action: MenuAction) => {
+    const cur = live.current;
+    const next = menuStep(cur.state, action, cur.options, cur.armed);
+    live.current = { ...cur, state: next.state };
+    setState(next.state);
+    if (next.run) void cur.run(next.run);
+  }, []);
+  useEffect(() => act({ type: 'options' }), [options, act]);
+  useBackgroundMessages(token, { key: (key) => act({ type: 'key', key }), vaultChanged: () => void load() });
+
+  useEffect(() => {
+    if (armed) {
+      setNudged(false);
+      setBlocked(false);
+      return;
+    }
+    const timer = setTimeout(() => setBlocked(true), BLOCKED_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  useEffect(() => {
+    ref.current?.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [state.index]);
+
+  const close = () => void rpc({ type: 'frame:close', frameId, token }).catch(() => {});
+  const indexOf = (id: string) => options.findIndex((o) => o.id === id);
+  const active = (id: string) => options[state.index]?.id === id;
+  /** Props shared by every option button: highlighted like a selected row, inert until armed. */
+  const option = (id: string) => ({
+    'data-active': active(id),
+    disabled: !armed,
+    onClick: () => act({ type: 'activate', index: indexOf(id) }),
+    onMouseMove: () => !active(id) && act({ type: 'hover', index: indexOf(id) }),
+  });
+  const enterLabel = !unlocked ? t.hintOpen : options[state.index]?.kind === 'generate' ? t.hintGenerate : options[state.index]?.kind === 'use' ? t.hintUse : t.hintFill;
+
   return (
-    <div ref={ref} className="overflow-hidden rounded-xl bg-surface-raised text-sm">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <LogoTile size={16} />
-        <span className="min-w-0 flex-1 truncate font-medium">{data?.host ?? t.appName}</span>
-        <button aria-label="Đóng" className="rounded p-0.5 text-fg-subtle hover:text-fg" onClick={close}>
-          <X size={14} />
+    <div
+      ref={ref}
+      className="relative overflow-hidden rounded-xl border bg-surface-raised text-sm text-fg"
+      // A press that came too early is not lost silently: the footer says to try again.
+      onPointerDownCapture={() => !armed && setNudged(true)}
+    >
+      {!armed && <div aria-hidden className={cx('mp-arming absolute inset-x-0 top-0 h-0.5 origin-left', blocked ? 'bg-warning' : 'bg-accent')} />}
+      <div className="flex h-10 items-center gap-2 border-b pr-1.5 pl-3">
+        <LogoTile size={18} />
+        <span className="min-w-0 flex-1 truncate text-ui font-medium text-fg-muted">{data?.host ?? t.appName}</span>
+        <button type="button" aria-label={t.close} title={t.close} className="focus-ring flex size-7 items-center justify-center rounded-control text-fg-subtle hover:bg-surface-hover hover:text-fg" onClick={close}>
+          <X size={15} />
         </button>
       </div>
-      {error && <p className="px-3 py-2 text-danger-text">{error}</p>}
-      {data?.mode === 'signup' && (
-        <div className="border-b border-border px-3 py-2">
+
+      {error && <p className="border-b bg-danger-soft px-3 py-2 text-ui text-danger-text">{error}</p>}
+      {!data && !error && (
+        <div aria-hidden className="space-y-px p-1.5">
+          {[0, 1].map((i) => (
+            <div key={i} className="flex h-row items-center gap-3 px-2">
+              <div className="size-8 animate-skeleton rounded-control bg-surface-hover" />
+              <div className="flex-1 space-y-1.5">
+                <div className="h-3 w-2/5 animate-skeleton rounded-control bg-surface-hover" />
+                <div className="h-2.5 w-3/5 animate-skeleton rounded-control bg-surface-hover" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {data && !unlocked && (
+        <div className="p-3">
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-sunken text-fg-subtle">
+              <Lock size={17} />
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold">{data.status === 'locked' ? t.menuLocked : t.menuSignedOut}</p>
+              <p className="mt-0.5 text-ui text-fg-muted">{data.status === 'locked' ? t.menuLockedBody : t.menuSignedOutBody}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            {...option('unlock')}
+            className={cx(
+              'mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-control bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60',
+              active('unlock') && armed && 'ring-2 ring-ring ring-offset-2 ring-offset-surface-raised',
+            )}
+          >
+            {data.status === 'locked' ? <Lock size={15} /> : <LogIn size={15} />}
+            {data.status === 'locked' ? t.unlock : t.openExtension}
+          </button>
+        </div>
+      )}
+
+      {unlocked && data.mode === 'signup' && (
+        <div className="border-b p-1.5">
           {generated === null ? (
-            <button disabled={!armed} className="flex w-full items-center gap-2 py-1 text-left font-medium text-accent-text hover:underline" onClick={() => void generate()}>
-              <WandSparkles size={15} /> {t.generateStrong}
+            <button
+              type="button"
+              {...option('generate')}
+              className="flex h-row w-full items-center gap-3 rounded-control px-2 text-left disabled:pointer-events-none disabled:opacity-60 data-[active=true]:bg-accent-soft"
+            >
+              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-text">
+                <WandSparkles size={16} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{t.generateStrong}</span>
+                <span aria-hidden className="block truncate text-xs text-fg-subtle">{t.generateStrongHint}</span>
+              </span>
             </button>
           ) : (
-            <div className="space-y-2">
-              <div data-testid="inpage-generated" className="rounded-md bg-surface-sunken px-2 py-1.5 font-mono text-ui break-all">
-                {generated}
+            <div className="space-y-2 p-1.5">
+              <div data-testid="inpage-generated" className="rounded-control border bg-surface-sunken px-2.5 py-2 text-ui leading-5">
+                <PasswordText value={generated} />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
-                  disabled={!armed}
-                  className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-on-primary hover:bg-primary-hover"
-                  onClick={() => void rpc({ type: 'frame:useGenerated', frameId, token, password: generated }).catch((e) => setError(errorText(e)))}
+                  type="button"
+                  {...option('use')}
+                  className={cx(
+                    'flex h-8 flex-1 items-center justify-center gap-2 rounded-control bg-primary px-3 text-ui font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60',
+                    active('use') && armed && 'ring-2 ring-ring ring-offset-2 ring-offset-surface-raised',
+                  )}
                 >
                   {t.useThis}
                 </button>
-                <button aria-label={t.regenerate} title={t.regenerate} className="rounded p-1 text-fg-subtle hover:bg-surface-hover" onClick={() => void generate()}>
-                  <RefreshCw size={13} />
+                <button type="button" aria-label={t.regenerate} title={t.regenerate} className="focus-ring flex size-8 items-center justify-center rounded-control border border-border-strong text-fg-muted hover:bg-surface-hover hover:text-fg" onClick={() => void generate()}>
+                  <RefreshCw size={14} />
                 </button>
               </div>
             </div>
           )}
         </div>
       )}
-      {data && data.status !== 'unlocked' && (
-        <div className="flex items-start gap-2 px-3 py-3 text-fg-muted">
-          <Lock size={15} className="mt-0.5 shrink-0" />
-          <span>{data.status === 'locked' ? t.menuLocked : t.menuSignedOut}</span>
-        </div>
-      )}
-      {data?.status === 'unlocked' && (
-        <ul className="max-h-72 overflow-y-auto py-1">
-          {data.items.length === 0 && <li className="px-3 py-2 text-fg-subtle">{data.mode === 'profile' ? t.noProfiles : data.mode === 'otp' ? t.noTotp : t.noMatches}</li>}
+
+      {unlocked && (data.items.length > 0 || data.mode !== 'signup') && (
+        <ul className={cx('max-h-64 space-y-px overflow-y-auto p-1.5 transition-opacity duration-150', !armed && 'opacity-60')}>
+          {data.items.length === 0 && <li className="px-2 py-3 text-ui text-fg-muted">{data.mode === 'profile' ? t.noProfiles : data.mode === 'otp' ? t.noTotp : t.noMatches}</li>}
           {data.items.map((i) => (
             <li key={i.id}>
-              <button
-                disabled={!armed}
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-left disabled:cursor-default hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
-                onClick={() => void fill(i.id, i.insecure)}
-              >
-                {data.mode === 'otp' ? <Timer size={15} className="shrink-0 text-accent-text" /> : data.mode === 'profile' ? <IdCard size={15} className="shrink-0 text-accent-text" /> : <KeyRound size={15} className="shrink-0 text-accent-text" />}
+              <button type="button" {...option(i.id)} className="flex h-row w-full scroll-my-1.5 items-center gap-3 rounded-control px-2 text-left disabled:pointer-events-none data-[active=true]:bg-accent-soft">
+                {data.mode === 'otp' || data.mode === 'profile' ? <ModeIcon mode={data.mode} /> : <ItemAvatar name={i.name || '?'} seed={i.seed || i.name} size={32} />}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{i.name}</span>
-                  <span className="block truncate text-xs text-fg-subtle">{i.username || '—'}</span>
+                  <span className="block truncate leading-5 font-medium">{i.name}</span>
+                  <span className="block truncate text-xs leading-4 text-fg-subtle">{i.username || '—'}</span>
                 </span>
-                {i.insecure && <TriangleAlert size={14} className="shrink-0 text-warning" aria-label={t.insecure} />}
+                {i.insecure && <TriangleAlert size={15} className="shrink-0 text-warning" aria-label={t.insecure} />}
               </button>
-              {confirmId === i.id && (
-                <p role="alert" className="mx-3 mb-2 rounded-md bg-warning-soft px-2 py-1.5 text-xs text-warning-text">
+              {state.confirmId === i.id && (
+                <p role="alert" className="mx-2 mt-1 mb-1.5 rounded-control border border-warning-border bg-warning-soft px-2.5 py-1.5 text-xs text-warning-text">
                   {t.insecureConfirm}
                 </p>
               )}
             </li>
           ))}
         </ul>
+      )}
+
+      {data && (
+        <div aria-live="polite" className="flex min-h-8 items-center gap-3 border-t bg-surface px-3 py-1.5 text-2xs text-fg-subtle">
+          {armed ? (
+            <>
+              {options.length > 1 && <Hint keys={['↑', '↓']}>{t.hintMove}</Hint>}
+              {options.length > 0 && <Hint keys={['↵']}>{enterLabel}</Hint>}
+              <span className="ml-auto">
+                <Hint keys={['Esc']}>{t.hintClose}</Hint>
+              </span>
+            </>
+          ) : blocked ? (
+            <span className="flex items-start gap-1.5 text-warning-text">
+              <TriangleAlert size={13} className="mt-px shrink-0" />
+              {t.armingBlocked}
+            </span>
+          ) : (
+            <span className={cx('flex items-center gap-1.5', nudged && 'font-medium text-accent-text')}>
+              <Spinner size={12} />
+              {nudged ? t.armingNudge : t.arming}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

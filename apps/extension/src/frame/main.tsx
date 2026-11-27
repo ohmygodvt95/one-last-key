@@ -1,10 +1,10 @@
 import '../styles.css';
 import { createRoot } from 'react-dom/client';
+import { followSystemTheme } from '../theme';
 import { Menu } from './Menu';
 import { SaveBar } from './SaveBar';
 
-const dark = window.matchMedia('(prefers-color-scheme: dark)');
-document.documentElement.classList.toggle('dark', dark.matches);
+followSystemTheme();
 const params = new URLSearchParams(location.search);
 createRoot(document.getElementById('root')!).render(
   params.get('mode') === 'save' ? (

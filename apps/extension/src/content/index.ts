@@ -1,6 +1,7 @@
 import { CaptureWatcher } from './capture';
 import { type LoginForm, detectLoginForms } from './detect';
 import { setFieldValue, setSelectValue } from './fill';
+import { hasOwnPopup, keyIntent } from './keys';
 import { detectOtpFields } from './otpDetect';
 import { type ProfileForm, detectProfileForms, profileValues } from './profileDetect';
 import type { ProfileData } from '@my-password/core';
@@ -16,18 +17,23 @@ const send = async <T,>(msg: object): Promise<T | null> => {
   }
 };
 
+const APP_NAME = 'One Last Key';
 let frameId = 0;
+/** True on the web vault itself, where the extension stays out of the way entirely. */
+let disabled = true;
 let forms: LoginForm[] = [];
 let profileForms: ProfileForm[] = [];
 let otpFields: HTMLInputElement[] = [];
 const profileFormOf = (el: HTMLInputElement) => profileForms.find((f) => f.fields.has(el));
 const icons = new Map<HTMLInputElement, FieldIcon>();
 let menu: MenuFrame | null = null;
+/** Between asking the service worker for a menu and showing it. */
+let opening = false;
 let bar: SaveBarFrame | null = null;
 
 function showBar(token: string) {
   bar?.remove();
-  bar = new SaveBarFrame(chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(token)}&mode=save`));
+  bar = new SaveBarFrame(chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(token)}&mode=save`), APP_NAME);
 }
 
 const watcher = new CaptureWatcher(
@@ -53,31 +59,35 @@ function closeMenu() {
   menu = null;
 }
 
-async function openMenu(input: HTMLInputElement) {
+/** Which menu a field gets, or null when it is not one of ours. */
+function menuMode(input: HTMLInputElement): 'fill' | 'signup' | 'profile' | 'otp' | null {
   const form = formOf(input);
-  if (!form && otpFields.includes(input)) {
-    closeMenu();
-    const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode: 'otp' });
-    if (opened) menu = new MenuFrame(input, chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=otp`));
-    return;
-  }
-  if (!form) {
-    if (!profileFormOf(input)) return;
-    closeMenu();
-    const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode: 'profile' });
-    if (opened) menu = new MenuFrame(input, chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=profile`));
-    return;
-  }
-  closeMenu();
-  const mode = form.kind === 'signup' && (form.newPasswords.includes(input) || !form.password || form.newPasswords.includes(form.password)) ? 'signup' : 'fill';
-  const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode });
-  if (!opened) return;
-  const src = chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=${mode}`);
-  menu = new MenuFrame(input, src);
+  if (form) return form.kind === 'signup' && (form.newPasswords.includes(input) || !form.password || form.newPasswords.includes(form.password)) ? 'signup' : 'fill';
+  if (otpFields.includes(input)) return 'otp';
+  return profileFormOf(input) ? 'profile' : null;
 }
 
-function placeAll() {
-  icons.forEach((i) => i.place());
+async function openMenu(input: HTMLInputElement) {
+  const mode = menuMode(input);
+  if (!mode || opening) return;
+  closeMenu();
+  opening = true;
+  try {
+    const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode });
+    if (opened) menu = new MenuFrame(input, chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=${mode}`), APP_NAME);
+  } finally {
+    opening = false;
+  }
+}
+
+/** The field the keyboard would open the menu for: the focused one, if we recognised it. */
+function focusedField(): HTMLInputElement | null {
+  const active = deepActiveElement();
+  return active instanceof HTMLInputElement && icons.has(active) ? active : null;
+}
+
+function placeAll(measure = false) {
+  icons.forEach((i) => i.place(measure));
   menu?.place();
 }
 
@@ -107,8 +117,8 @@ function scan() {
       icons.delete(el);
     }
   }
-  for (const el of wanted) if (!icons.has(el)) icons.set(el, new FieldIcon(el, (i) => void openMenu(i)));
-  placeAll();
+  for (const el of wanted) if (!icons.has(el)) icons.set(el, new FieldIcon(el, APP_NAME, (i) => void openMenu(i)));
+  placeAll(true);
 }
 
 let scanTimer: ReturnType<typeof setTimeout> | null = null;
@@ -117,7 +127,9 @@ const scheduleScan = () => {
   scanTimer = setTimeout(scan, 250);
 };
 
-chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; password?: string; target?: 'login' | 'signup' }, _sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; password?: string; target?: 'login' | 'signup' }, sender, reply) => {
+  // Only the service worker talks to content scripts, and never on the web vault itself.
+  if (disabled || sender.id !== chrome.runtime.id || sender.tab) return false;
   if (msg.type === 'fill') {
     const anchor = menu?.anchor;
     const form = (anchor && formOf(anchor)) ?? forms[0];
@@ -132,12 +144,16 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
     if (pw && msg.password !== undefined) setFieldValue(pw, msg.password);
     reply({ filledPassword: !!pw });
   } else if (msg.type === 'fillGenerated') {
-    // Right-click "generate & fill": the field the user clicked, or every new-password field of its form.
+    // "Generate & fill" (right-click, or the popup generator): the focused field's form, or the field itself.
+    // From the popup (`anyForm`) nothing may be focused, so the page's sign-up form is the fallback.
     const active = deepActiveElement();
-    const pw = (msg as unknown as { password: string }).password;
-    const form = active instanceof HTMLInputElement ? formOf(active) : undefined;
+    const { password: pw, anyForm } = msg as unknown as { password: string; anyForm?: boolean };
+    const form = (active instanceof HTMLInputElement ? formOf(active) : undefined) ?? (anyForm ? forms.find((f) => f.newPasswords.length) : undefined);
+    let filled = true;
     if (form?.newPasswords.length) for (const p of form.newPasswords) setFieldValue(p, pw);
     else if (active instanceof HTMLInputElement && active.type === 'password') setFieldValue(active, pw);
+    else filled = false;
+    reply({ filled });
   } else if (msg.type === 'fillOtp') {
     const anchor = menu?.anchor ?? otpFields[0];
     closeMenu();
@@ -161,8 +177,7 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
     bar?.remove();
     bar = null;
   } else if (msg.type === 'openMenu') {
-    const active = document.activeElement;
-    const target = active instanceof HTMLInputElement && formOf(active) ? active : (forms[0]?.username ?? forms[0]?.password ?? null);
+    const target = focusedField() ?? forms[0]?.username ?? forms[0]?.password ?? null;
     if (target) void openMenu(target);
   }
   return false;
@@ -171,11 +186,23 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
 document.addEventListener('mousedown', (e) => {
   if (menu && e.target !== menu.frame) closeMenu();
 }, true);
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeMenu();
+// Keys never move focus into the menu: the field keeps it, and the keys that drive the menu go to
+// the menu frame through the service worker. Events made by page scripts are not trusted and are ignored.
+window.addEventListener('keydown', (e) => {
+  if (disabled) return;
+  const field = focusedField();
+  const intent = keyIntent(e, { menuOpen: !!menu || opening, onField: !!field, ownPopup: !!field && hasOwnPopup(field) });
+  if (intent.do === 'pass') return;
+  if (intent.do !== 'close' || intent.consume) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  if (intent.do === 'open') void openMenu(field!);
+  else if (intent.do === 'close') closeMenu();
+  else if (menu) void send({ type: 'cs:menuKey', key: intent.key });
 }, true);
-window.addEventListener('scroll', placeAll, { passive: true, capture: true });
-window.addEventListener('resize', placeAll, { passive: true });
+window.addEventListener('scroll', () => placeAll(), { passive: true, capture: true });
+window.addEventListener('resize', () => placeAll(true), { passive: true });
 
 void (async () => {
   const hello = await send<{ frameId: number; disabled?: boolean }>({ type: 'cs:hello' });
@@ -184,6 +211,7 @@ void (async () => {
     return;
   }
   frameId = hello.frameId;
+  disabled = false;
   scan();
   if (window === window.top) {
     const pending = await send<{ token: string | null }>({ type: 'cs:pendingSave' });
