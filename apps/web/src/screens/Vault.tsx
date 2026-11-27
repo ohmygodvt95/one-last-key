@@ -1,22 +1,32 @@
-import { ApiError, type LoginData, type NoteData, type ProfileData, emptyLogin, emptyNote, emptyProfile, isLogin, withPasswordChange } from '@my-password/core';
-import { ChevronLeft, EllipsisVertical, Lock, LogOut, Menu as MenuIcon, Plus, RefreshCw, WandSparkles } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Preferences } from '../components/Preferences';
-import { Alert, Button, Drawer, IconButton, Logo, Menu, MenuItem, MenuSeparator, SearchInput, cx } from '../components/ui';
-import { getLang, setLang, useT } from '../i18n';
-import { setTheme } from '../theme';
+import { ApiError, isLogin, withPasswordChange } from '@my-password/core';
+import { ChevronDown, ChevronLeft, CircleUserRound, Menu as MenuIcon, Plus, WandSparkles } from 'lucide-react';
+import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Drawer, IconButton, Menu, MenuItem, MenuSeparator, SearchInput, Tooltip, cx, useConfirm, useToast } from '../components/ui';
+import { useCopy } from '../copy';
+import { friendlyError } from '../errors';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
+import { useT } from '../i18n';
+import { touchRecent, usePref } from '../prefs';
 import { useSession } from '../session';
 import { SettingsView } from '../settings/SettingsView';
-import { HealthView } from '../vault/HealthView';
+import { AccountMenu } from '../vault/AccountMenu';
 import { CategoryManager } from '../vault/CategoryManager';
-import { type DetailMode, ItemDetail } from '../vault/ItemDetail';
-import { ItemList } from '../vault/ItemList';
+import { EmptyList, FirstRun, NoSelection } from '../vault/EmptyStates';
+import { HealthView } from '../vault/HealthView';
+import { ItemForm } from '../vault/ItemForm';
+import { ItemView } from '../vault/ItemView';
+import { ListPane } from '../vault/ListPane';
+import { QuickFind } from '../vault/QuickFind';
+import { ShortcutsDialog } from '../vault/ShortcutsDialog';
 import { Sidebar } from '../vault/Sidebar';
 import { SitesView } from '../vault/SitesView';
-import { type Filter, type LoginItem, applyFilter, categories as listCategories, noteItems, profileItems, siteGroups } from '../vault/filters';
-import { NoteDetail, NoteList } from '../vault/Notes';
-import { ProfileDetail, ProfileList } from '../vault/Profiles';
+import { type Filter, categories as listCategories, siteGroups } from '../vault/filters';
+import { KINDS, KIND_ORDER, type KindId, type ListData, type ListItem, isListItem, kindOfFilter } from '../vault/kinds';
+import { HOME, type Route, routePath } from '../vault/route';
+import { type ShortcutAction, keyContext, resolveShortcut, shortcutKeys } from '../vault/shortcuts';
+import { trashWithUndo } from '../vault/trash';
+import { listEntries, vaultCounts } from '../vault/unified';
+import { useRoute } from '../vault/useRoute';
 import { useVault } from '../vault/useVault';
 
 export function VaultScreen() {
@@ -24,404 +34,469 @@ export function VaultScreen() {
   return s.store ? <Vault key={s.account?.id} /> : null;
 }
 
+/** A form that is open. It belongs to the route it was opened on: navigating anywhere else closes it. */
+type Editing = { at: string; id: string | null; kind: KindId; draft: ListData; baseRevision: number; /** A fresh form each time one is opened. */ nonce: number };
+
+const ALL: Filter = { type: 'all' };
+
+/**
+ * The unlocked vault: sidebar, search + add, list, detail. This component only wires things
+ * together — the route (useRoute), the list (listEntries), keys (resolveShortcut) — and owns
+ * the open form and the dialogs.
+ */
 function Vault() {
   const t = useT();
   const s = useSession();
   const store = s.store!;
-  const { items, errors, sync, syncing, syncError } = useVault(store, s.expire);
-  const [filter, setFilter] = useState<Filter>({ type: 'all' });
+  const toast = useToast();
+  const copy = useCopy();
+  const { items, errors, sync, syncError } = useVault(store, s.expire);
+  const sort = usePref('sort');
+  const density = usePref('density');
+  const { confirm, dialog: confirmDialog } = useConfirm({ cancelLabel: t.cancel });
+
   const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ id: string | null; draft: LoginData; baseRevision: number } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<'vault' | 'settings' | 'health' | 'sites'>('vault');
-  const [profileEdit, setProfileEdit] = useState<{ id: string | null; draft: ProfileData } | null>(null);
-  const [noteEdit, setNoteEdit] = useState<{ id: string | null; draft: NoteData } | null>(null);
+  const focusRow = useRef<string | null>(null);
+  const formCount = useRef(0);
 
+  // --- Unsaved changes -----------------------------------------------------
+  const dirty = useRef(false);
+  /** True when it is fine to leave the open form (nothing changed, or the person agreed to lose it). */
+  const mayLeave = useCallback((): boolean | Promise<boolean> => {
+    if (!dirty.current) return true;
+    return confirm({ title: t.discardTitle, description: t.discardBody, confirmLabel: t.discard, cancelLabel: t.keepEditing, tone: 'danger' }).then((ok) => {
+      if (ok) dirty.current = false;
+      return ok;
+    });
+  }, [confirm, t]);
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
+  // --- Route ---------------------------------------------------------------
+  const { route, navigate } = useRoute(mayLeave); // the guard covers Back/Forward
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  /** In-app navigation: asks before dropping an unsaved form, then moves. */
+  const go = useCallback(
+    async (target: Route, opts: { replace?: boolean } = {}) => {
+      if (!(await mayLeave())) return false;
+      navigate(target, { ...opts, force: true });
+      return true;
+    },
+    [mayLeave, navigate],
+  );
+  const path = routePath(route);
+  const activeEditing = editing && editing.at === path ? editing : null;
+  useEffect(() => {
+    if (editing && editing.at !== path) setEditing(null);
+  }, [editing, path]);
+
+  const filter = route.view === 'list' ? route.filter : ALL;
+  const itemId = route.view === 'list' ? route.itemId : null;
+
+  // --- Data ----------------------------------------------------------------
   const cats = useMemo(() => listCategories(items), [items]);
   const sites = useMemo(() => siteGroups(items), [items]);
-  const visible = useMemo(() => applyFilter(items, filter, query), [items, filter, query]);
-  const counts = useMemo(() => {
-    const live = applyFilter(items, { type: 'all' }, '');
-    const byCategory = new Map<string, number>();
-    for (const i of live) if (i.data.categoryId) byCategory.set(i.data.categoryId, (byCategory.get(i.data.categoryId) ?? 0) + 1);
-    return {
-      all: live.length,
-      favorites: live.filter((i) => i.data.favorite).length,
-      trash: applyFilter(items, { type: 'trash' }, '').length + profileItems(items, true).length + noteItems(items, '', true).length,
-      profiles: profileItems(items).length,
-      notes: noteItems(items, '').length,
-      uncategorized: applyFilter(items, { type: 'category', id: null }, '').length,
-      byCategory,
-    };
-  }, [items]);
+  const counts = useMemo(() => vaultCounts(items), [items]);
+  const entries = useMemo(() => (route.view === 'list' ? listEntries(items, filter, query, sort) : []), [items, route.view, filter, query, sort]);
+  const selected = useMemo(() => (itemId ? (items.find((i): i is ListItem => i.id === itemId && isListItem(i)) ?? null) : null), [items, itemId]);
 
-  // If the filter's category disappears (deleted elsewhere), fall back to All.
+  // An item or category that is gone (deleted elsewhere, a stale link) drops out of the address.
   useEffect(() => {
-    if (filter.type === 'category' && filter.id && !cats.some((c) => c.id === filter.id)) setFilter({ type: 'all' });
-  }, [cats, filter]);
+    if (route.view !== 'list') return;
+    const found = route.itemId ? store.get(route.itemId) : undefined;
+    if (route.itemId && !(found && isListItem(found))) navigate({ ...route, itemId: null }, { replace: true, force: true });
+    else if (route.filter.type === 'category' && route.filter.id && !cats.some((c) => c.id === (route.filter as { id: string }).id)) navigate(HOME, { replace: true, force: true });
+  }, [route, items, cats, store, navigate]);
 
-  const selected = items.find((i): i is LoginItem => i.id === selectedId && isLogin(i.data)) ?? null;
-  const mode: DetailMode | null = editing
-    ? { kind: 'edit', item: editing.id ? selected : null, draft: editing.draft }
-    : selected
-      ? { kind: 'view', item: selected }
-      : null;
+  useEffect(() => {
+    if (selected && !selected.deletedAt) touchRecent(selected.id);
+  }, [selected?.id, selected?.deletedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const act = async (fn: () => Promise<unknown>) => {
-    setActionError(null);
-    try {
-      await fn();
-    } catch (e) {
+  // After keyboard navigation the selected row takes focus, so the next arrow key continues from it.
+  useEffect(() => {
+    if (!focusRow.current || focusRow.current !== itemId) return;
+    document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(itemId)}"]`)?.focus({ preventScroll: true });
+    focusRow.current = null;
+  }, [itemId]);
+
+  // --- Feedback ------------------------------------------------------------
+  const fail = useCallback(
+    (e: unknown) => {
       if (e instanceof ApiError && e.status === 401) return s.expire();
-      setActionError(e instanceof ApiError ? `${e.code}` : e instanceof Error ? e.message : String(e));
-    }
+      toast.show({ id: 'error', message: friendlyError(t, e), tone: 'danger', duration: 7000 });
+    },
+    [s, t, toast],
+  );
+  const syncNow = useCallback(() => void sync().then((ok) => ok && toast.show({ id: 'sync', message: t.synced, tone: 'success' })), [sync, t, toast]);
+  useEffect(() => {
+    if (!syncError) return;
+    toast.show({ id: 'sync', message: `${t.syncFailed}. ${friendlyError(t, syncError.error)}`, tone: 'danger', duration: 8000, action: { label: t.retry, onClick: () => void sync() } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncError]);
+
+  // Toasts belong to the unlocked vault: none (and no Undo) outlives a lock or sign-out.
+  useEffect(() => () => toast.dismiss(), [toast]);
+
+  // --- Actions -------------------------------------------------------------
+  const deselect = (id: string) => {
+    const r = routeRef.current;
+    if (r.view === 'list' && r.itemId === id) navigate({ ...r, itemId: null }, { replace: true, force: true });
   };
 
-  const profileMode = filter.type === 'profiles' || filter.type === 'trash';
-  const profiles = useMemo(() => (filter.type === 'profiles' ? profileItems(items) : filter.type === 'trash' ? profileItems(items, true) : []), [items, filter]);
-  const selectedProfile = profiles.find((p) => p.id === selectedId) ?? null;
-  const noteMode = filter.type === 'notes' || filter.type === 'trash';
-  const notes = useMemo(() => (filter.type === 'notes' ? noteItems(items, query) : filter.type === 'trash' ? noteItems(items, query, true) : []), [items, filter, query]);
-  const selectedNote = notes.find((n) => n.id === selectedId) ?? null;
+  const select = (id: string, opts: { focus?: boolean } = {}) => {
+    if (id === itemId) return; // already open (or being edited)
+    if (opts.focus) focusRow.current = id;
+    // The first item opened from a list is a history step (Back returns to the list); moving between items is not.
+    void go({ view: 'list', filter, itemId: id }, { replace: itemId !== null });
+  };
 
-  async function saveNote(id: string | null, d: NoteData, baseRevision?: number) {
-    let saved;
-    try {
-      saved = await store.save(id, d, baseRevision);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return s.expire();
-      throw e;
-    }
-    setNotice(id && saved.id !== id ? t.conflictSaved : null);
-    setSelectedId(saved.id);
-    setNoteEdit(null);
+  async function startNew(wanted?: KindId) {
+    const base: Filter = route.view === 'list' && route.filter.type !== 'trash' ? route.filter : ALL;
+    const kind = wanted ?? kindOfFilter(base) ?? 'login';
+    // A list of one kind (or of one site's logins) cannot show another kind: add it under All.
+    const fits = (kindOfFilter(base) ?? kind) === kind && (base.type !== 'site' || kind === 'login');
+    const target: Route = { view: 'list', filter: fits ? base : ALL, itemId: null };
+    const draft = KINDS[kind].empty();
+    if (target.filter.type === 'category' && target.filter.id) draft.categoryId = target.filter.id;
+    if (target.filter.type === 'favorites' && 'favorite' in draft) draft.favorite = true;
+    if (target.filter.type === 'site' && draft.kind === 'login') draft.urls = [{ url: `https://${target.filter.domain}`, match: 'domain' }];
+    if (await go(target)) setEditing({ at: routePath(target), id: null, kind, draft, baseRevision: 0, nonce: ++formCount.current });
   }
 
-  async function saveProfile(id: string | null, d: ProfileData, baseRevision?: number) {
-    let saved;
-    try {
-      saved = await store.save(id, d, baseRevision);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return s.expire();
-      throw e;
-    }
-    setNotice(id && saved.id !== id ? t.conflictSaved : null);
-    setSelectedId(saved.id);
-    setProfileEdit(null);
+  async function startEdit(id: string) {
+    const item = store.get(id);
+    if (!item || !isListItem(item) || item.deletedAt) return;
+    const target: Route = { view: 'list', filter: route.view === 'list' ? route.filter : ALL, itemId: id };
+    if (await go(target, { replace: itemId !== null })) setEditing({ at: routePath(target), id, kind: item.data.kind, draft: item.data, baseRevision: item.revision, nonce: ++formCount.current });
   }
 
-  function startNew() {
-    setView('vault');
-    setNotice(null);
-    if (filter.type === 'profiles') {
-      setSelectedId(null);
-      setEditing(null);
-      setProfileEdit({ id: null, draft: emptyProfile() });
-      return;
-    }
-    if (filter.type === 'notes') {
-      setSelectedId(null);
-      setEditing(null);
-      setNoteEdit({ id: null, draft: emptyNote() });
-      return;
-    }
-    const draft = emptyLogin();
-    if (filter.type === 'category' && filter.id) draft.categoryId = filter.id;
-    if (filter.type === 'favorites') draft.favorite = true;
-    setNotice(null);
-    setSelectedId(null);
-    setEditing({ id: null, draft, baseRevision: 0 });
-  }
-
-  const startNewRef = useRef(startNew);
-  startNewRef.current = startNew;
-
-  async function save(id: string | null, d: LoginData, baseRevision?: number) {
-    let saved;
-    const prev = id ? store.get(id)?.data : undefined;
+  async function save(data: ListData) {
+    const e = activeEditing!;
+    const prev = e.id ? store.get(e.id)?.data : undefined;
     // Keep the replaced password in the item's history.
-    const data = withPasswordChange(prev && isLogin(prev) ? prev : undefined, d);
+    const next = isLogin(data) ? withPasswordChange(prev && isLogin(prev) ? prev : undefined, data) : data;
+    let saved;
     try {
-      saved = await store.save(id, data, baseRevision);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return s.expire();
-      throw e;
+      saved = await store.save(e.id, next, e.id ? e.baseRevision : undefined);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return s.expire();
+      throw err; // the form shows it
     }
-    if (id && saved.id !== id) setNotice(t.conflictSaved);
-    else setNotice(null);
-    setSelectedId(saved.id);
+    dirty.current = false;
     setEditing(null);
+    navigate({ view: 'list', filter, itemId: saved.id }, { replace: true, force: true });
+    if (e.id && saved.id !== e.id) toast.show({ id: 'save', message: t.conflictSaved, duration: 12000 });
+    else toast.show({ id: 'save', message: t.saved, tone: 'success' });
   }
 
-  // Keyboard shortcuts: "/" search, "n" new item (not while typing).
+  const cancelEdit = async () => {
+    if (await mayLeave()) setEditing(null);
+  };
+
+  const toggleFavorite = (item: ListItem) => {
+    if (!('favorite' in item.data)) return;
+    store.save(item.id, { ...item.data, favorite: !item.data.favorite }, item.revision).catch(fail);
+  };
+  const trash = (id: string) => void trashWithUndo({ store, id, toast, t, onError: fail }).then((ok) => ok && deselect(id));
+  const restore = (id: string) =>
+    store.restore(id).then(() => {
+      deselect(id);
+      toast.show({ id: 'trash', message: t.restored, tone: 'success' });
+    }, fail);
+  const purge = (id: string) =>
+    store.purge(id).then(() => {
+      deselect(id);
+      toast.show({ id: 'trash', message: t.deletedForever });
+    }, fail);
+
+  /** Moves the selection through the visible list (arrow keys, Home/End). */
+  function move(where: 'next' | 'prev' | 'first' | 'last') {
+    if (route.view !== 'list' || activeEditing || entries.length === 0) return false;
+    const at = entries.findIndex((e) => e.item.id === itemId);
+    const last = entries.length - 1;
+    const to = where === 'first' ? 0 : where === 'last' ? last : where === 'next' ? Math.min(at + 1, last) : at < 0 ? last : Math.max(at - 1, 0);
+    const id = entries[to]!.item.id;
+    if (to !== at) select(id, { focus: true });
+    else document.querySelector<HTMLElement>(`[data-entry-id="${CSS.escape(id)}"]`)?.focus(); // already there: just take focus
+    return true;
+  }
+
+  // --- Keyboard ------------------------------------------------------------
+  const onShortcut = (action: ShortcutAction): boolean => {
+    switch (action) {
+      case 'quickFind':
+        setQuickOpen(true);
+        return true;
+      case 'search':
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return true;
+      case 'new':
+        void startNew();
+        return true;
+      case 'help':
+        setHelpOpen(true);
+        return true;
+      case 'edit':
+        if (!selected || selected.deletedAt || activeEditing) return false;
+        void startEdit(selected.id);
+        return true;
+      case 'copyPassword':
+      case 'copyUsername': {
+        if (!selected || !isLogin(selected.data)) return false;
+        const value = action === 'copyPassword' ? selected.data.password : selected.data.username;
+        if (value) void copy(value, { secret: action === 'copyPassword' });
+        return true;
+      }
+      default:
+        return move(action);
+    }
+  };
+  const shortcutRef = useRef(onShortcut);
+  shortcutRef.current = onShortcut;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"]'))) return;
-      if (e.key === '/') {
-        e.preventDefault();
-        searchRef.current?.focus();
-      } else if (e.key === 'n') {
-        e.preventDefault();
-        startNewRef.current();
-      }
+      if (e.defaultPrevented) return;
+      const action = resolveShortcut(e, keyContext(e));
+      if (action && shortcutRef.current(action)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const pickFilter = (f: Filter) => {
-    setView('vault');
-    setProfileEdit(null);
-    setNoteEdit(null);
-    setFilter(f);
-    setSelectedId(null);
-    setEditing(null);
-    setNavOpen(false);
+  function onSearchKey(e: ReactKeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      if (move(itemId && entries.some((x) => x.item.id === itemId) ? 'next' : 'first')) e.preventDefault();
+    } else if (e.key === 'Enter') {
+      if (entries[0] && route.view === 'list') select(entries[0].item.id);
+    } else if (e.key === 'Escape') {
+      if (query) setQuery('');
+      else e.currentTarget.blur();
+    }
+  }
+
+  const onSearch = (value: string) => {
+    setQuery(value);
+    // Searching from Settings, Health or Sites shows results in the list.
+    if (value && route.view !== 'list') void go(HOME);
   };
 
+  // --- Layout --------------------------------------------------------------
+  const openRoute = (r: Route) => {
+    setNavOpen(false);
+    void go(r);
+  };
   const sidebar = (
     <Sidebar
-      filter={filter}
-      onFilter={pickFilter}
+      route={route}
+      onNavigate={openRoute}
       categories={cats}
       siteCount={sites.length}
-      sitesActive={view === 'sites' || (view === 'vault' && filter.type === 'site')}
-      onOpenSites={() => {
-        setView('sites');
-        setNavOpen(false);
-      }}
       counts={counts}
       onManageCategories={() => setManageOpen(true)}
-      settingsActive={view === 'settings'}
-      healthActive={view === 'health'}
-      onOpenHealth={() => {
-        setView('health');
+      onGenerator={() => {
         setNavOpen(false);
+        setGenOpen(true);
       }}
-      onOpenSettings={() => {
-        setView('settings');
+      onSync={syncNow}
+      onShortcuts={() => {
         setNavOpen(false);
+        setHelpOpen(true);
       }}
     />
   );
-  const profileShown = profileMode && (profileEdit !== null || !!selectedProfile);
-  const noteShown = noteMode && (noteEdit !== null || !!selectedNote);
-  const showDetail = mode !== null || profileShown || noteShown;
+
+  const title =
+    filter.type === 'all'
+      ? t.all
+      : filter.type === 'favorites'
+        ? t.favorites
+        : filter.type === 'trash'
+          ? t.trash
+          : filter.type === 'site'
+            ? filter.domain
+            : filter.type === 'category'
+              ? (cats.find((c) => c.id === filter.id)?.name ?? t.uncategorized)
+              : KINDS[kindOfFilter(filter)!].label(t);
+  const vaultEmpty = counts.all === 0 && filter.type === 'all' && !query.trim();
+  const showDetail = activeEditing !== null || selected !== null;
+  const firstRun = <FirstRun onAdd={() => void startNew('login')} onImport={() => void go({ view: 'settings', section: 'import' })} />;
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface-raised px-3 sm:px-4">
-        <IconButton label={t.categories} className="md:hidden" onClick={() => setNavOpen(true)}>
-          <MenuIcon size={18} />
-        </IconButton>
-        <div className="hidden w-52 shrink-0 md:block">
-          <Logo size={24} name={t.appName} />
-        </div>
-        <SearchInput ref={searchRef} value={query} onValueChange={setQuery} placeholder={t.search} aria-label={t.search} className="max-w-xl min-w-0 flex-1" />
-        <Button size="sm" onClick={startNew} className="shrink-0">
-          <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
-        </Button>
-        <div className="ml-auto flex items-center sm:hidden">
-          <Menu
-            trigger={
-              <IconButton label={t.moreActions}>
-                <EllipsisVertical size={17} />
-              </IconButton>
-            }
-          >
-            <MenuItem onSelect={() => setGenOpen(true)}>{t.generator}</MenuItem>
-            <MenuItem onSelect={() => void sync()}>{syncing ? t.syncing : t.sync}</MenuItem>
-            <MenuItem onSelect={() => setLang(getLang() === 'vi' ? 'en' : 'vi')}>{getLang() === 'vi' ? 'English' : 'Tiếng Việt'}</MenuItem>
-            <MenuItem onSelect={() => setTheme('light')}>{t.themeLight}</MenuItem>
-            <MenuItem onSelect={() => setTheme('dark')}>{t.themeDark}</MenuItem>
-            <MenuSeparator />
-            <MenuItem onSelect={() => s.lock()}>{t.lock}</MenuItem>
-            <MenuItem onSelect={() => void s.signOut()}>{t.signOut}</MenuItem>
-          </Menu>
-        </div>
-        <div className="ml-auto hidden items-center sm:flex">
-          <IconButton label={t.generator} onClick={() => setGenOpen(true)}>
-            <WandSparkles size={16} />
-          </IconButton>
-          <IconButton label={syncing ? t.syncing : t.sync} onClick={() => void sync()} disabled={syncing}>
-            <RefreshCw size={16} className={cx(syncing && 'animate-spin')} />
-          </IconButton>
-          <Preferences />
-          <IconButton label={t.lock} onClick={s.lock}>
-            <Lock size={16} />
-          </IconButton>
-          <IconButton label={`${t.signOut} (${s.account?.email ?? ''})`} onClick={() => void s.signOut()}>
-            <LogOut size={16} />
-          </IconButton>
-        </div>
-      </header>
+    <div className="flex h-full">
+      <aside className="hidden w-60 shrink-0 border-r bg-surface-sunken md:block">{sidebar}</aside>
+      <Drawer open={navOpen} onOpenChange={setNavOpen} title={t.categories} closeLabel={t.close} className="bg-surface-sunken">
+        {sidebar}
+      </Drawer>
 
-      {(syncError || actionError || errors.length > 0) && (
-        <div className="space-y-1 border-b border-border px-4 py-2">
-          {syncError && <Alert>{`${t.syncFailed}: ${syncError}`}</Alert>}
-          {actionError && <Alert>{actionError}</Alert>}
-          {errors.length > 0 && <Alert tone="warning">{`${errors.length} ${t.corruptItems}`}</Alert>}
-        </div>
-      )}
-
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-border bg-surface-raised md:block">{sidebar}</aside>
-        <Drawer open={navOpen} onOpenChange={setNavOpen} title={t.categories} closeLabel={t.close}>
-          {sidebar}
-        </Drawer>
-        {view === 'settings' ? (
-          <main className="min-w-0 flex-1 overflow-y-auto">
-            <SettingsView store={store} onBack={() => setView('vault')} />
-          </main>
-        ) : view === 'sites' ? (
-          <main className="min-w-0 flex-1 overflow-y-auto">
-            <SitesView sites={sites} onOpen={(domain) => pickFilter({ type: 'site', domain })} />
-          </main>
-        ) : view === 'health' ? (
-          <main className="min-w-0 flex-1 overflow-y-auto">
-            <HealthView
-              items={items}
-              onOpen={(id) => {
-                setView('vault');
-                setFilter({ type: 'all' });
-                setProfileEdit(null);
-                setEditing(null);
-                setSelectedId(id);
-              }}
-            />
-          </main>
-        ) : (
-          <>
-        <section
-          aria-label={t.all}
-          className={cx('min-w-0 flex-1 overflow-y-auto border-r border-border bg-surface-raised md:max-w-sm', showDetail && 'hidden md:block')}
-        >
-          {filter.type === 'site' && (
-            <div className="flex items-center gap-1 border-b border-border px-2 py-1.5 text-sm">
-              <button onClick={() => setView('sites')} className="flex items-center gap-1 rounded-md px-2 py-1 text-fg-subtle hover:bg-surface-hover hover:text-fg">
-                <ChevronLeft size={15} />
-                {t.sites}
-              </button>
-              <span className="min-w-0 truncate font-medium">{filter.domain}</span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-surface-raised px-3 sm:px-4">
+          <IconButton label={t.categories} className="md:hidden" onClick={() => setNavOpen(true)}>
+            <MenuIcon size={18} />
+          </IconButton>
+          <SearchInput ref={searchRef} value={query} onValueChange={onSearch} onKeyDown={onSearchKey} placeholder={t.search} aria-label={t.search} shortcut="/" clearLabel={t.clearSearch} className="max-w-xl min-w-0 flex-1" />
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <div className="flex">
+              <Tooltip label={t.shortcutNew} shortcut={shortcutKeys('new')}>
+                <Button size="sm" aria-label={t.newItem} onClick={() => void startNew()} className="rounded-r-none pr-2.5">
+                  <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
+                </Button>
+              </Tooltip>
+              <Menu
+                trigger={
+                  <Button size="sm" aria-label={t.newItemKind} title={t.newItemKind} className="rounded-l-none border-l border-on-primary/25 px-1.5">
+                    <ChevronDown size={15} />
+                  </Button>
+                }
+              >
+                {KIND_ORDER.map((k) => {
+                  const Icon = KINDS[k].icon;
+                  return (
+                    <MenuItem key={k} icon={<Icon size={15} />} onSelect={() => void startNew(k)}>
+                      {KINDS[k].newLabel(t)}
+                    </MenuItem>
+                  );
+                })}
+                <MenuSeparator />
+                <MenuItem icon={<WandSparkles size={15} />} onSelect={() => setGenOpen(true)}>
+                  {t.generator}
+                </MenuItem>
+              </Menu>
             </div>
-          )}
-          {filter.type !== 'profiles' && filter.type !== 'notes' && (
-            <ItemList
-              items={visible}
-              selectedId={selectedId}
-              onSelect={(id) => {
-                setSelectedId(id);
-                setEditing(null);
-                setProfileEdit(null);
-                setNotice(null);
-              }}
-              emptyText={query ? t.noResults : filter.type === 'trash' && (profiles.length || notes.length) ? '' : t.empty}
+            <AccountMenu
+              align="end"
+              onSync={syncNow}
+              onShortcuts={() => setHelpOpen(true)}
+              onSettings={() => void go({ view: 'settings', section: null })}
+              trigger={
+                <IconButton label={t.moreActions} className="md:hidden">
+                  <CircleUserRound size={19} />
+                </IconButton>
+              }
             />
-          )}
-          {noteMode && (filter.type === 'notes' || notes.length > 0) && (
-            <NoteList
-              items={notes}
-              selectedId={selectedId}
-              onSelect={(id) => {
-                setSelectedId(id);
-                setEditing(null);
-                setProfileEdit(null);
-                setNoteEdit(null);
-                setNotice(null);
-              }}
-              emptyText={query ? t.noResults : t.noNotes}
-            />
-          )}
-          {profileMode && (filter.type === 'profiles' || profiles.length > 0) && (
-            <ProfileList
-              items={profiles}
-              selectedId={selectedId}
-              onSelect={(id) => {
-                setSelectedId(id);
-                setEditing(null);
-                setProfileEdit(null);
-                setNotice(null);
-              }}
-              emptyText={t.noProfiles}
-            />
-          )}
-        </section>
-        <section className={cx('min-w-0 flex-1 overflow-y-auto', !showDetail && 'hidden md:block')}>
-          {noteShown ? (
-            <NoteDetail
-              item={noteEdit ? (noteEdit.id ? selectedNote : null) : selectedNote}
-              draft={noteEdit?.draft ?? null}
-              categories={cats}
-              onEdit={() => selectedNote && setNoteEdit({ id: selectedNote.id, draft: selectedNote.data })}
-              onCancel={() => setNoteEdit(null)}
-              onBack={() => {
-                setSelectedId(null);
-                setNoteEdit(null);
-              }}
-              onSave={saveNote}
-              onTrash={(id) => void act(() => store.remove(id))}
-              onRestore={(id) => void act(() => store.restore(id))}
-              onPurge={(id) => void act(async () => {
-                await store.purge(id);
-                setSelectedId(null);
-              })}
-            />
-          ) : profileShown ? (
-            <ProfileDetail
-              item={profileEdit ? (profileEdit.id ? selectedProfile : null) : selectedProfile}
-              draft={profileEdit?.draft ?? null}
-              categories={cats}
-              onEdit={() => selectedProfile && setProfileEdit({ id: selectedProfile.id, draft: selectedProfile.data })}
-              onCancel={() => setProfileEdit(null)}
-              onBack={() => {
-                setSelectedId(null);
-                setProfileEdit(null);
-              }}
-              onSave={saveProfile}
-              onTrash={(id) => void act(() => store.remove(id))}
-              onRestore={(id) => void act(() => store.restore(id))}
-              onPurge={(id) => void act(async () => {
-                await store.purge(id);
-                setSelectedId(null);
-              })}
-            />
-          ) : mode ? (
-            <ItemDetail
-              mode={mode}
-              categories={cats}
-              store={store}
-              notice={notice && <Alert tone="info">{notice}</Alert>}
-              onBack={() => {
-                setSelectedId(null);
-                setEditing(null);
-              }}
-              onEdit={() => selected && setEditing({ id: selected.id, draft: selected.data, baseRevision: selected.revision })}
-              onCancel={() => setEditing(null)}
-              onSave={(id, d, base) => save(id, d, base ?? (editing && editing.id === id ? editing.baseRevision : undefined))}
-              onTrash={(id) => void act(() => store.remove(id))}
-              onRestore={(id) => void act(() => store.restore(id))}
-              onPurge={(id) => void act(async () => {
-                await store.purge(id);
-                setSelectedId(null);
-              })}
-            />
-          ) : (
-            <p className="hidden p-10 text-center text-sm text-fg-subtle md:block">{t.selectItem}</p>
-          )}
-        </section>
-          </>
+          </div>
+        </header>
+
+        {errors.length > 0 && (
+          <div className="border-b px-4 py-2">
+            <Alert tone="warning">{`${errors.length} ${t.corruptItems}`}</Alert>
+          </div>
         )}
+
+        <div className="flex min-h-0 flex-1">
+          {route.view === 'settings' ? (
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <SettingsView store={store} section={route.section} onSection={(section) => navigate({ view: 'settings', section }, { replace: true, force: true })} onBack={() => void go(HOME)} />
+            </main>
+          ) : route.view === 'sites' ? (
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <SitesView sites={sites} onOpen={(domain) => void go({ view: 'list', filter: { type: 'site', domain }, itemId: null })} />
+            </main>
+          ) : route.view === 'health' ? (
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <HealthView items={items} onOpen={(id) => void go({ view: 'list', filter: ALL, itemId: id })} />
+            </main>
+          ) : (
+            <>
+              <ListPane
+                className={cx('w-full md:w-80 md:shrink-0 md:border-r lg:w-88', showDetail && 'hidden md:flex')}
+                regionLabel={t.all}
+                title={title}
+                lead={
+                  filter.type === 'site' ? (
+                    <IconButton label={t.sites} className="-ml-2" onClick={() => void go({ view: 'sites' })}>
+                      <ChevronLeft size={17} />
+                    </IconButton>
+                  ) : undefined
+                }
+                entries={entries}
+                query={query}
+                selectedId={itemId}
+                sort={sort}
+                density={density}
+                onSelect={(id) => select(id)}
+                empty={
+                  vaultEmpty ? (
+                    <>
+                      <div className="h-full md:hidden">{firstRun}</div>
+                      <div className="hidden md:block">
+                        <EmptyList filter={filter} query={query} onClearSearch={() => setQuery('')} />
+                      </div>
+                    </>
+                  ) : (
+                    <EmptyList filter={filter} query={query} onAdd={() => void startNew()} onClearSearch={() => setQuery('')} />
+                  )
+                }
+              />
+              <main className={cx('min-w-0 flex-1 bg-surface', !showDetail && 'hidden md:block')}>
+                {activeEditing ? (
+                  <ItemForm
+                    key={activeEditing.nonce}
+                    kind={activeEditing.kind}
+                    isNew={activeEditing.id === null}
+                    initial={activeEditing.draft}
+                    categories={cats}
+                    store={store}
+                    onSave={save}
+                    onCancel={() => void cancelEdit()}
+                    onDirtyChange={(d) => {
+                      dirty.current = d;
+                    }}
+                  />
+                ) : selected ? (
+                  <ItemView
+                    key={selected.id}
+                    item={selected}
+                    categories={cats}
+                    onBack={() => deselect(selected.id)}
+                    onEdit={() => void startEdit(selected.id)}
+                    onTrash={trash}
+                    onRestore={(id) => void restore(id)}
+                    onPurge={(id) => void purge(id)}
+                    onToggleFavorite={() => toggleFavorite(selected)}
+                  />
+                ) : vaultEmpty ? (
+                  firstRun
+                ) : (
+                  <NoSelection />
+                )}
+              </main>
+            </>
+          )}
+        </div>
       </div>
+
       <GeneratorDialog open={genOpen} onOpenChange={setGenOpen} store={store} />
       <CategoryManager open={manageOpen} onOpenChange={setManageOpen} store={store} categories={cats} />
+      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <QuickFind
+        open={quickOpen}
+        onOpenChange={setQuickOpen}
+        items={items}
+        onOpenItem={(id) => void go({ view: 'list', filter: ALL, itemId: id })}
+        onEditItem={(id) => void startEdit(id)}
+        onNew={(k) => void startNew(k)}
+        onGenerator={() => setGenOpen(true)}
+        onSync={syncNow}
+        onHealth={() => void go({ view: 'health' })}
+        onSettings={() => void go({ view: 'settings', section: null })}
+        onShortcuts={() => setHelpOpen(true)}
+        onLock={s.lock}
+      />
+      {confirmDialog}
     </div>
   );
 }

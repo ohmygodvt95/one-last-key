@@ -7,23 +7,28 @@ export const SYNC_INTERVAL_MS = 5 * 60_000;
 export function useVault(store: VaultStore, onExpired: () => void) {
   const [version, setVersion] = useState(0);
   const [syncing, setSyncing] = useState(false);
-  const [syncError, setSyncError] = useState<string | null>(null);
+  /** The last sync failure (cleared by the next success); `at` makes repeats distinguishable. */
+  const [syncError, setSyncError] = useState<{ error: unknown; at: number } | null>(null);
 
   useEffect(() => store.subscribe(() => setVersion((v) => v + 1)), [store]);
 
   const sync = useMemo(
-    () => async () => {
-      setSyncing(true);
-      try {
-        await store.sync();
-        setSyncError(null);
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return onExpired();
-        setSyncError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setSyncing(false);
-      }
-    },
+    () =>
+      /** Resolves true when the vault is up to date. */
+      async (): Promise<boolean> => {
+        setSyncing(true);
+        try {
+          await store.sync();
+          setSyncError(null);
+          return true;
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 401) onExpired();
+          else setSyncError({ error: e, at: Date.now() });
+          return false;
+        } finally {
+          setSyncing(false);
+        }
+      },
     [store, onExpired],
   );
 

@@ -30,6 +30,12 @@ export function useRoute(guard?: RouteGuard) {
     else if (verdict !== false) void verdict.then((ok) => ok && go());
   }, []);
 
+  // An address this app does not produce (a typo, an old link) is rewritten to the route it resolved to.
+  useEffect(() => {
+    const path = routePath(current.current);
+    if (path !== window.location.pathname) window.history.replaceState(null, '', path);
+  }, []);
+
   useEffect(() => {
     const onPop = async () => {
       const next = parseRoute(window.location.pathname);

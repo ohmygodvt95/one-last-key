@@ -29,7 +29,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchProps>(function Se
         value={value}
         onChange={(e) => onValueChange(e.target.value)}
         className={cx(
-          'w-full rounded-control border bg-surface-sunken pr-9 pl-9 text-sm text-fg placeholder:text-fg-subtle focus:border-ring focus:bg-surface-raised focus:ring-2 focus:ring-ring/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden',
+          'w-full rounded-control border bg-surface-sunken pr-9 pl-9 text-sm text-ellipsis text-fg placeholder:text-fg-subtle focus:border-ring focus:bg-surface-raised focus:ring-2 focus:ring-ring/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden',
           size === 'sm' ? 'h-8' : 'h-9',
         )}
         {...rest}

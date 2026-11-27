@@ -1,6 +1,9 @@
 import { WrongPasswordError, getSettings } from '@my-password/core';
 import { type FormEvent, useState } from 'react';
-import { Alert, Button, Checkbox, Field, PasswordInput, inputClass } from '../components/ui';
+import { Copy, Printer } from 'lucide-react';
+import { Alert, Button, Checkbox, Field, PasswordInput, Select } from '../components/ui';
+import { useCopy } from '../copy';
+import { friendlyError } from '../errors';
 import { useT } from '../i18n';
 import { MIN_MASTER_LENGTH, StrengthMeter } from '../screens/Setup';
 import { useSession } from '../session';
@@ -10,6 +13,7 @@ const LOCK_CHOICES = [1, 5, 15, 30, 60, 240];
 export function SecuritySection() {
   const t = useT();
   const s = useSession();
+  const copy = useCopy();
   const current = s.store ? getSettings(s.store.items()).data.autoLockMinutes : 15;
   const [lock, setLock] = useState(current);
   const [lockSaved, setLockSaved] = useState(false);
@@ -39,7 +43,7 @@ export function SecuritySection() {
       setConfirm('');
       setTouched(false);
     } catch (err) {
-      setError(err instanceof WrongPasswordError ? t.wrongCurrentPassword : err instanceof Error ? err.message : String(err));
+      setError(err instanceof WrongPasswordError ? t.wrongCurrentPassword : friendlyError(t, err));
     } finally {
       setBusy(false);
     }
@@ -52,9 +56,9 @@ export function SecuritySection() {
         <label htmlFor="autolock" className="text-sm text-fg-muted">
           {t.autoLock}
         </label>
-        <select
+        <Select
           id="autolock"
-          className={`${inputClass} w-auto`}
+          className="w-36"
           value={lock}
           onChange={async (e) => {
             const v = Number(e.target.value);
@@ -69,7 +73,7 @@ export function SecuritySection() {
               {t.minutes(m)}
             </option>
           ))}
-        </select>
+        </Select>
         {lockSaved && <span className="text-sm text-success-text">{t.autoLockSaved}</span>}
       </div>
 
@@ -92,11 +96,23 @@ export function SecuritySection() {
           <Alert tone="info">
             <p>{t.passwordChanged}</p>
             {done.recoveryKey && (
-              <div className="mt-2">
+              <div className="mt-3">
                 <p>{t.newRecoveryKey}</p>
-                <p data-testid="new-recovery-key" className="mt-1 font-mono break-words select-all">
+                <p
+                  data-testid="new-recovery-key"
+                  data-print-title={`${t.appName} · ${t.recoveryKey} · ${s.account?.email ?? ''}`}
+                  className="print-area mt-2 rounded-control border border-accent-border bg-surface-raised p-3 text-center font-mono text-sm leading-relaxed tracking-wide break-words text-fg select-all"
+                >
                   {done.recoveryKey}
                 </p>
+                <div className="mt-2 flex gap-2">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => void copy(done.recoveryKey!)}>
+                    <Copy size={14} /> {t.copy}
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => window.print()}>
+                    <Printer size={14} /> {t.print}
+                  </Button>
+                </div>
               </div>
             )}
           </Alert>

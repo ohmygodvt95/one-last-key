@@ -95,7 +95,8 @@ export function RecoveryKeyScreen({ recoveryKey }: { recoveryKey: string }) {
         <p className="text-sm text-fg-muted">{t.recoveryBody}</p>
         <div
           data-testid="recovery-key"
-          className="rounded-lg border border-border bg-surface-sunken p-4 text-center font-mono text-md leading-relaxed tracking-wide break-words select-all"
+          data-print-title={`${t.appName} · ${t.recoveryKey} · ${s.account?.email ?? ''}`}
+          className="print-area rounded-lg border border-border bg-surface-sunken p-4 text-center font-mono text-md leading-relaxed tracking-wide break-words select-all"
         >
           {recoveryKey}
         </div>

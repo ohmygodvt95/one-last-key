@@ -80,6 +80,13 @@ describe('useRoute', () => {
     expect(window.history.length).toBe(before + 1);
   });
 
+  it('rewrites an address it does not know to the route it resolved to', () => {
+    window.history.replaceState(null, '', '/no/such/place');
+    const { result } = renderHook(() => useRoute());
+    expect(result.current.route).toEqual(list({ type: 'all' }));
+    expect(window.location.pathname).toBe('/');
+  });
+
   it('follows Back/Forward', () => {
     const { result } = renderHook(() => useRoute());
     act(() => result.current.navigate(list({ type: 'notes' })));

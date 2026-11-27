@@ -6,3 +6,28 @@ body,
 #root {
   height: 100%;
 }
+
+/* Printing a recovery key prints the key and nothing else (mark the block with .print-area). */
+@media print {
+  body:has(.print-area) * {
+    visibility: hidden !important;
+  }
+  body:has(.print-area) .print-area {
+    visibility: visible !important;
+    position: fixed;
+    inset: 3rem 2rem auto;
+    border: 1px solid #000;
+    background: #fff;
+    color: #000;
+    font-size: 14pt;
+    padding: 1.5rem;
+  }
+  .print-area::before {
+    content: attr(data-print-title);
+    display: block;
+    margin-bottom: 1rem;
+    font-family: var(--font-sans);
+    font-size: 10pt;
+    letter-spacing: 0;
+  }
+}

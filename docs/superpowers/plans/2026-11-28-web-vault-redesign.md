@@ -27,7 +27,7 @@
 
 1. URL: mọi `Route` đi một vòng `routePath` → `parseRoute` không đổi; đường dẫn lạ về "Tất cả"; `/callback`, `/silent`, `/privacy` không bị coi là màn hình của kho.
 2. Tìm kiếm bỏ dấu tiếng Việt và phần tô đậm chỉ đúng đoạn khớp trong chuỗi gốc (kể cả khi chuỗi có dấu tổ hợp).
-3. Phím tắt không bắn khi đang gõ trong ô nhập hoặc khi hộp thoại đang mở (trừ Ctrl/Cmd+K).
+3. Phím đơn không bắn khi đang gõ trong ô nhập; không phím nào bắn khi hộp thoại hay menu đang mở (tổ hợp Ctrl/Cmd vẫn chạy khi đang ở ô tìm).
 4. Hoàn tác thùng rác gọi `restore` đúng mục; lỗi mạng hiện câu dễ hiểu, không có mã thô.
 5. Form đang sửa dở: đổi bộ lọc, chọn mục khác, Back, tải lại đều hỏi trước.
 6. Nhìn: thứ bậc, khoảng cách, căn hàng nhất quán ở sáng/tối, 1280 px và 390 px.
@@ -61,7 +61,7 @@
 
 **Interfaces:** Produces `resolveShortcut(event, { typing, modal }): ShortcutAction | null`, `SHORTCUTS` (danh sách cho bảng phím tắt và tooltip), `friendlyError(t, err): string`, `trashWithUndo({ store, id, toast, t, onError })`.
 
-- [ ] Test `resolveShortcut`: `/`, `n`, `e`, `?`, mũi tên, Home/End, Ctrl/Cmd+K (cả khi đang gõ), Ctrl/Cmd+Shift+C/U; không gì khác bắn khi đang gõ hoặc có hộp thoại; Alt bị bỏ qua.
+- [ ] Test `resolveShortcut`: `/`, `n`, `e`, `?`, mũi tên, Home/End, Ctrl/Cmd+K và Ctrl/Cmd+Shift+C/U (cả khi đang gõ); phím đơn không bắn khi đang gõ; không gì bắn khi có hộp thoại; Alt bị bỏ qua.
 - [ ] Test `friendlyError`: mất mạng, 429, 5xx, `item_limit`, `item_too_large`, `not_found`, lỗi lạ → không chứa mã thô. `saveError.test.ts` giữ nguyên.
 - [ ] Test `trashWithUndo`: gọi `remove`, hiện toast có nút Hoàn tác, bấm → `restore` cùng id; lỗi → `onError`.
 

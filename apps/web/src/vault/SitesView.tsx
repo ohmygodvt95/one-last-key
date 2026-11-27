@@ -1,7 +1,7 @@
-import { ChevronRight, Search } from 'lucide-react';
+import { ChevronRight, Globe } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { EmptyState, ItemAvatar, SearchInput } from '../components/ui';
 import { useT } from '../i18n';
-import { Avatar } from './ItemList';
 import { fold } from './filters';
 
 /** Every site with saved logins, on its own screen so the sidebar stays short. */
@@ -13,34 +13,24 @@ export function SitesView({ sites, onOpen }: { sites: { domain: string; count: n
     return q ? sites.filter((s) => fold(s.domain).includes(q)) : sites;
   }, [sites, query]);
   return (
-    <div className="mx-auto max-w-5xl p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold tracking-tight">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">
           {t.sites} <span className="ml-1 text-sm font-normal text-fg-subtle tabular-nums">{sites.length}</span>
         </h1>
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.searchSites}
-            aria-label={t.searchSites}
-            className="h-9 w-full rounded-lg border border-border bg-surface-raised pr-3 pl-9 text-sm focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
-          />
-        </div>
+        <SearchInput value={query} onValueChange={setQuery} placeholder={t.searchSites} aria-label={t.searchSites} clearLabel={t.clearSearch} className="ml-auto w-full sm:w-64" />
       </div>
       {shown.length === 0 ? (
-        <p className="p-10 text-center text-sm text-fg-subtle">{sites.length ? t.noResults : t.noSites}</p>
+        <EmptyState icon={<Globe size={22} />} title={sites.length ? t.noResults : t.noSites} />
       ) : (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((s) => (
             <li key={s.domain}>
               <button
                 onClick={() => onOpen(s.domain)}
-                className="group flex w-full items-center gap-3 rounded-xl border border-border bg-surface-raised px-3 py-2.5 text-left transition-colors hover:border-accent hover:bg-accent-soft"
+                className="group focus-ring flex w-full items-center gap-3 rounded-card border bg-surface-raised px-3 py-2.5 text-left shadow-raised transition-colors hover:border-accent-border hover:bg-accent-soft"
               >
-                <Avatar name={s.domain} url={`https://${s.domain}`} />
+                <ItemAvatar name={s.domain} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{s.domain}</span>
                   <span className="block text-xs text-fg-subtle">{t.loginCount(s.count)}</span>
