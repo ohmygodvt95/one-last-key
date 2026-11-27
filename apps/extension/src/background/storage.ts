@@ -12,6 +12,8 @@ export type LocalState = {
   snapshot?: { revision: number; rows: RemoteItem[] };
   /** SHA-256(accountId:domain) of never-save sites, so they stay quiet while the vault is locked. */
   neverSaveHashes?: string[];
+  /** Ids of the logins used last on this device, newest first (ids only, no vault content). */
+  recent?: string[];
 };
 
 /** In memory, cleared when the browser closes; content scripts cannot read it. */

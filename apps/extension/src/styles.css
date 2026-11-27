@@ -16,3 +16,96 @@
 body {
   @apply bg-white text-zinc-900 antialiased dark:bg-zinc-900 dark:text-zinc-100;
 }
+
+/* Motion: short, eased, and switched off for people who ask for less of it. */
+@keyframes mp-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes mp-fade {
+  from { opacity: 0; }
+}
+@keyframes mp-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { transform: scale(1.12); }
+}
+@keyframes mp-char {
+  from { opacity: 0; transform: translateY(-0.35em); filter: blur(2px); }
+}
+@keyframes mp-toast {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+@keyframes mp-spin-once {
+  to { transform: rotate(360deg); }
+}
+
+@utility mp-rise {
+  animation: mp-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-fade {
+  animation: mp-fade 0.2s ease-out both;
+}
+@utility mp-pop {
+  animation: mp-pop 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-char {
+  display: inline-block;
+  animation: mp-char 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-toast {
+  animation: mp-toast 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@utility mp-spin-once {
+  animation: mp-spin-once 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+button {
+  transition: transform 0.12s ease-out, background-color 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Slider with a filled track; --p is the filled share (0–100%). */
+.mp-range {
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.mp-range::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-accent-600) var(--p, 0%), var(--mp-track, #e4e4e7) var(--p, 0%));
+}
+.mp-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.375rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--color-accent-600);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+  transition: transform 0.12s ease-out, box-shadow 0.15s;
+}
+.mp-range:hover::-webkit-slider-thumb,
+.mp-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-accent-500) 25%, transparent);
+}
+.mp-range:focus-visible {
+  outline: none;
+}
+.dark .mp-range {
+  --mp-track: #3f3f46;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}

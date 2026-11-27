@@ -2,9 +2,11 @@
 {$DOMAIN} {
 	encode zstd gzip
 
-	# Keycloak's admin console and master realm are only reachable from ADMIN_ALLOW_CIDR.
+	# Of Keycloak, the public only gets this app's realm and the static theme files. Everything
+	# else (admin console, master realm, any other realm, health, metrics) is reachable only
+	# from ADMIN_ALLOW_CIDR.
 	@admin {
-		path /auth/admin* /auth/realms/master*
+		not path /auth/realms/my-password/* /auth/resources/*
 		not remote_ip {$ADMIN_ALLOW_CIDR:127.0.0.1/32}
 	}
 

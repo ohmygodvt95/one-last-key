@@ -1,5 +1,6 @@
 import {
   type Account,
+  type CategoryData,
   ApiClient,
   ApiError,
   type LoginData,
@@ -8,6 +9,7 @@ import {
   b64urlDecode,
   DEFAULT_AUTO_LOCK_MINUTES,
   DEFAULT_GENERATOR,
+  type GeneratorOptions,
   generate,
   parseTotp,
   withPasswordChange,
@@ -15,6 +17,7 @@ import {
   totpRemaining,
   b64urlEncode,
   getSettings,
+  isCategory,
   isLogin,
   matchLogin,
   matchingLogins,
@@ -224,8 +227,16 @@ export async function checkAutoLock(now = Date.now()): Promise<void> {
 }
 
 const summary = (id: string, d: LoginData, insecure = false): ItemSummary => ({
-  id, name: d.name, username: d.username, url: d.urls[0]?.url ?? '', favorite: d.favorite, insecure, hasTotp: !!d.totp,
+  id, name: d.name, username: d.username, url: d.urls[0]?.url ?? '', categoryId: d.categoryId, favorite: d.favorite, insecure, hasTotp: !!d.totp,
 });
+
+const RECENT_MAX = 20;
+
+/** Remembers that a login was just used (copied or filled), for the popup's "Recent" tab. */
+export async function markUsed(id: string): Promise<void> {
+  const { recent = [] } = await getLocal('recent');
+  await setLocal({ recent: [id, ...recent.filter((x) => x !== id)].slice(0, RECENT_MAX) });
+}
 
 /** Current 2FA code of a login. */
 export async function totpFor(id: string): Promise<{ code: string; remaining: number }> {
@@ -233,6 +244,7 @@ export async function totpFor(id: string): Promise<{ code: string; remaining: nu
   if (!it || it.deletedAt || !isLogin(it.data) || !it.data.totp) throw new RpcError('not_found');
   const p = parseTotp(it.data.totp);
   const now = Date.now();
+  await markUsed(id);
   return { code: await totpCode(p, now), remaining: totpRemaining(p, now) };
 }
 
@@ -244,7 +256,13 @@ export async function list(pageUrl: string | null): Promise<ListResult> {
     .filter((i) => !i.deletedAt && isLogin(i.data))
     .map((i) => summary(i.id, i.data as LoginData))
     .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  return { pageUrl, current, all };
+  const categories = items
+    .filter((i) => !i.deletedAt && isCategory(i.data))
+    .map((i) => ({ id: i.id, name: (i.data as CategoryData).name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  const live = new Set(all.map((i) => i.id));
+  const { recent = [] } = await getLocal('recent');
+  return { pageUrl, current, all, categories, recent: recent.filter((id) => live.has(id)) };
 }
 
 export async function getLogin(id: string): Promise<LoginForm> {
@@ -282,15 +300,22 @@ export async function fillTab(id: string, tab: { id: number; url: string } | und
   if (!m.matches) throw new RpcError('not_for_this_page');
   if (m.insecure) throw new RpcError('insecure_page'); // the in-page menu asks for confirmation instead
   await chrome.tabs.sendMessage(tab.id, { type: 'fill', username: it.data.username, password: it.data.password }, { frameId: 0 });
+  await markUsed(id);
+}
+
+/** The generator settings of the vault, or the defaults while it is locked. */
+export async function generatorOptions(): Promise<GeneratorOptions> {
+  const s = await getStore().catch(() => null);
+  return s ? getSettings(s.items()).data.generator : DEFAULT_GENERATOR;
 }
 
 export async function generatePassword(): Promise<string> {
-  const s = await getStore().catch(() => null);
-  return generate(s ? getSettings(s.items()).data.generator : DEFAULT_GENERATOR);
+  return generate(await generatorOptions());
 }
 
 export async function reveal(id: string): Promise<{ username: string; password: string }> {
   const it = (await getStore()).get(id);
   if (!it || it.deletedAt || !isLogin(it.data)) throw new RpcError('not_found');
+  await markUsed(id);
   return { username: it.data.username, password: it.data.password };
 }

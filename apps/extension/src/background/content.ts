@@ -1,7 +1,7 @@
 import { type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isCategory, isLogin, isProfile, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
 import { RpcError } from '../shared/messages';
 import { getLocal, getSession, setSession } from './storage';
-import { flushPersist, getState, getStore, list, localStatus, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
+import { flushPersist, getState, getStore, list, localStatus, markUsed, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
 
 export const PENDING_FILL_MS = 3 * 60_000;
 export const PENDING_SAVE_MS = 5 * 60_000;
@@ -202,6 +202,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       if (!it || it.deletedAt || !isLogin(it.data) || !matchLogin(it.data, url).matches) throw new RpcError('not_found');
       const res = (await chrome.tabs.sendMessage(tabId, { type: 'fill', username: it.data.username, password: it.data.password }, target(menu))) as { filledPassword?: boolean } | undefined;
       await update('menus', (m) => delete m[slotKey]);
+      await markUsed(it.id);
       const fd = registrableDomain(url);
       if (fd) await update('lastFilled', (l) => (l[String(tabId)] = { domain: fd, id: it.id, until: Date.now() + 10 * 60_000 }));
       if (res && !res.filledPassword) {

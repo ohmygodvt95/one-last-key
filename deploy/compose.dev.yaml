@@ -40,6 +40,7 @@ services:
     ports: ["8081:8080"]
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak-prod/themes/my-password:/opt/keycloak/themes/my-password:ro
     depends_on:
       mysql: { condition: service_healthy }
     healthcheck:

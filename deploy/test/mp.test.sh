@@ -49,6 +49,8 @@ echo "$cfg" | grep -q '"oidcIssuer":"https://localhost/auth/realms/my-password"'
 curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/my-password/.well-known/openid-configuration | grep -q 200 || fail "keycloak via /auth"
 curl -sk -D - -o /dev/null https://localhost/ | grep -qi "content-security-policy: default-src 'self'" || fail "CSP header"
 [ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/admin/)" = 404 ] || fail "admin console must be blocked"
+[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/master/.well-known/openid-configuration)" = 404 ] || fail "master realm must be blocked"
+[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/my-password/.well-known/openid-configuration)" = 200 ] || fail "app realm must stay reachable"
 ok "https serves web, api, keycloak; CSP set; admin blocked"
 
 out=$("$MP" add-user user@example.com)
