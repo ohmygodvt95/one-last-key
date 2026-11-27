@@ -2,16 +2,16 @@ import { Checkbox as RCheckbox, Dialog as RDialog } from 'radix-ui';
 import { Check, Eye, EyeOff, X } from 'lucide-react';
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, forwardRef, useId, useState } from 'react';
 
-const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+import { cx } from './cx';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-600 text-white hover:bg-accent-700 disabled:bg-accent-600/50',
+  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
   secondary:
-    'border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800',
-  ghost: 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+    'border border-border-strong bg-surface-raised text-fg hover:bg-surface-hover',
+  ghost: 'text-fg-muted hover:bg-surface-hover hover:text-fg',
+  danger: 'bg-danger text-on-danger hover:bg-danger-hover',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' }>(
@@ -20,7 +20,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
       <button
         ref={ref}
         className={cx(
-          'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 disabled:cursor-not-allowed disabled:opacity-60',
+          'focus-ring inline-flex items-center justify-center gap-2 rounded-control font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55',
           size === 'sm' ? 'h-8 px-2.5 text-sm' : 'h-10 px-4 text-sm',
           variants[variant],
           className,
@@ -42,7 +42,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-accent-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+        'focus-ring inline-flex size-8 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-55',
         className,
       )}
       {...rest}
@@ -52,10 +52,9 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
 
 /** Field styling without a width, for inputs sized by the caller. */
 export const inputBaseClass =
-  'rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100';
+  'rounded-control border border-border-strong bg-surface-raised px-3 text-sm text-fg placeholder:text-fg-subtle focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:opacity-55';
 
-export const inputClass =
-  'h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100';
+export const inputClass = `h-10 w-full ${inputBaseClass}`;
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cx(inputClass, className)} {...rest} />;
@@ -83,16 +82,16 @@ export function Field({ label, error, hint, children }: { label: string; error?:
   const id = useId();
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+      <label htmlFor={id} className="block text-sm font-medium text-fg">
         {label}
       </label>
       {children(id)}
       {error ? (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger-text">
           {error}
         </p>
       ) : hint ? (
-        <div className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</div>
+        <div className="text-xs text-fg-subtle">{hint}</div>
       ) : null}
     </div>
   );
@@ -106,27 +105,45 @@ export function Checkbox({ checked, onChange, children }: { checked: boolean; on
         id={id}
         checked={checked}
         onCheckedChange={(v) => onChange(v === true)}
-        className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded border border-zinc-400 bg-white data-[state=checked]:border-accent-600 data-[state=checked]:bg-accent-600 dark:border-zinc-600 dark:bg-zinc-900"
+        className="focus-ring mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded border border-border-strong bg-surface-raised data-[state=checked]:border-accent data-[state=checked]:bg-accent"
       >
         <RCheckbox.Indicator>
-          <Check size={13} className="text-white" strokeWidth={3} />
+          <Check size={13} className="text-on-accent" strokeWidth={3} />
         </RCheckbox.Indicator>
       </RCheckbox.Root>
-      <label htmlFor={id} className="text-sm text-zinc-700 dark:text-zinc-300">
+      <label htmlFor={id} className="text-sm text-fg-muted">
         {children}
       </label>
     </div>
   );
 }
 
-export function Dialog({ open, onOpenChange, title, children, closeLabel }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; closeLabel: string; children: ReactNode }) {
+/** Centred panel shared by Dialog and ConfirmDialog. */
+export const dialogContentClass =
+  'fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 animate-dialog-in overflow-y-auto rounded-dialog border bg-surface-raised p-5 text-fg shadow-overlay focus:outline-none';
+
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  children,
+  closeLabel,
+  size = 'md',
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  title: string;
+  closeLabel: string;
+  size?: 'sm' | 'md' | 'lg';
+  children: ReactNode;
+}) {
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
-        <RDialog.Overlay className="fixed inset-0 z-40 bg-zinc-950/40 backdrop-blur-[1px]" />
+        <RDialog.Overlay className="fixed inset-0 z-40 animate-overlay-in bg-overlay" />
         <RDialog.Content
           aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+          className={cx(dialogContentClass, size === 'lg' ? 'max-w-2xl' : size === 'sm' ? 'max-w-sm' : 'max-w-md')}
         >
           <div className="mb-4 flex items-center justify-between gap-4">
             <RDialog.Title className="text-base font-semibold">{title}</RDialog.Title>
@@ -143,13 +160,18 @@ export function Dialog({ open, onOpenChange, title, children, closeLabel }: { op
   );
 }
 
-export function Alert({ tone = 'error', children }: { tone?: 'error' | 'info' | 'warning'; children: ReactNode }) {
+export function Alert({ tone = 'error', children }: { tone?: 'error' | 'info' | 'warning' | 'success'; children: ReactNode }) {
   const tones = {
-    error: 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300',
-    warning: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200',
-    info: 'border-accent-100 bg-accent-50 text-accent-700 dark:border-accent-700/40 dark:bg-accent-700/15 dark:text-accent-100',
+    error: 'border-danger-border bg-danger-soft text-danger-text',
+    warning: 'border-warning-border bg-warning-soft text-warning-text',
+    success: 'border-success-border bg-success-soft text-success-text',
+    info: 'border-accent-border bg-accent-soft text-accent-text',
   };
-  return <div role={tone === 'error' ? 'alert' : 'status'} className={cx('rounded-lg border px-3 py-2 text-sm', tones[tone])}>{children}</div>;
+  return <div role={tone === 'error' ? 'alert' : 'status'} className={cx('rounded-control border px-3 py-2 text-sm', tones[tone])}>{children}</div>;
 }
 
 export { cx };
+export * from './display';
+export * from './inputs';
+export * from './overlays';
+export * from './toast';
