@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
-import { tileSvg } from '../src/brand.ts';
+import { BRAND_LOCKED, tileSvg } from '../src/brand.ts';
 
 const repo = resolve(import.meta.dirname, '../../..');
 const out = (p, data) => {
@@ -21,11 +21,11 @@ const { chromium } = createRequire(resolve(repo, 'e2e/package.json'))('@playwrig
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 
-async function png(size) {
+async function png(size, mark) {
   // Small sizes get a larger mark so the keyhole survives.
   const scale = size <= 16 ? 0.88 : size <= 32 ? 0.8 : 0.74;
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block}</style>${tileSvg(`width="${size}" height="${size}"`, scale)}`);
+  await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block}</style>${tileSvg(`width="${size}" height="${size}"`, scale, mark)}`);
   return page.screenshot({ omitBackground: true, type: 'png' });
 }
 
@@ -34,6 +34,8 @@ for (const size of [16, 32, 48, 128]) {
   pngs[size] = await png(size);
   out(`apps/extension/public/icons/icon-${size}.png`, pngs[size]);
 }
+// The toolbar icon while the vault is locked.
+for (const size of [16, 32]) out(`apps/extension/public/icons/icon-locked-${size}.png`, await png(size, BRAND_LOCKED));
 out('apps/web/public/apple-touch-icon.png', await png(180));
 await browser.close();
 

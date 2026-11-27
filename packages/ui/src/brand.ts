@@ -14,8 +14,11 @@ export function markSvg(color = 'currentColor', attrs = ''): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" ${attrs}><g fill="${color}"><path fill-rule="evenodd" d="${MARK_BOW}"/><path d="${MARK_SHAFT}"/></g></svg>`;
 }
 
+/** The mark's colour on the toolbar icon while the vault is locked: the key without its brass. */
+export const BRAND_LOCKED = '#8d97a7';
+
 /** The app icon: the gold mark on a rounded ink tile. `scale` is the mark's share of the tile. */
-export function tileSvg(attrs = '', scale = 0.74): string {
+export function tileSvg(attrs = '', scale = 0.74, mark = BRAND_GOLD): string {
   const offset = (16 * (1 - scale)).toFixed(2);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" ${attrs}><rect width="32" height="32" rx="7" fill="${BRAND_INK}"/><g fill="${BRAND_GOLD}" transform="translate(${offset} ${offset}) scale(${scale})"><path fill-rule="evenodd" d="${MARK_BOW}"/><path d="${MARK_SHAFT}"/></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" ${attrs}><rect width="32" height="32" rx="7" fill="${BRAND_INK}"/><g fill="${mark}" transform="translate(${offset} ${offset}) scale(${scale})"><path fill-rule="evenodd" d="${MARK_BOW}"/><path d="${MARK_SHAFT}"/></g></svg>`;
 }
