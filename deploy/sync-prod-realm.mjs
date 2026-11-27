@@ -3,10 +3,10 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const dir = import.meta.dirname;
-const dev = JSON.parse(readFileSync(`${dir}/keycloak/realm-my-password.json`, 'utf8'));
+const dev = JSON.parse(readFileSync(`${dir}/keycloak/realm-onelastkey.json`, 'utf8'));
 delete dev.users;
 const want = JSON.stringify(dev, null, 2) + '\n';
-const target = `${dir}/keycloak-prod/realm-my-password.json`;
+const target = `${dir}/keycloak-prod/realm-onelastkey.json`;
 
 if (process.argv.includes('--check')) {
   const have = existsSync(target) ? readFileSync(target, 'utf8') : '';

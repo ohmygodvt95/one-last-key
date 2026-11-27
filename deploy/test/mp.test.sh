@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end test of the mp tool against real containers.
 # Needs locally built images tagged ${MP_IMAGE_PREFIX}-{api,web,keycloak}:local and free ports 80/443.
+# The stack answers on https://localhost (web, API) and https://sso.localhost (Keycloak).
 # KEEP=1 leaves the stack running (e.g. for the browser test in e2e/prod.spec.ts).
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -44,14 +45,33 @@ before=$(grep -E '^(MYSQL|KEYCLOAK)_' "$MP_HOME/.env" | sort)
 [ "$before" = "$(grep -E '^(MYSQL|KEYCLOAK)_' "$MP_HOME/.env" | sort)" ] || fail "secrets changed on re-run"
 ok "re-running setup keeps secrets"
 
+grep -q '^SSO_DOMAIN=sso.localhost$' "$MP_HOME/.env" || fail "SSO_DOMAIN defaults to sso.<domain>"
+grep -q 'sso.localhost' "$MP_HOME/setup.log" || fail "setup names the sign-in hostname"
+# Keycloak answers on its own hostname (sso.localhost → this machine).
+SSO=https://sso.localhost
+kc() { curl -sk --resolve sso.localhost:443:127.0.0.1 "$@"; }
+code() { kc -o /dev/null -w '%{http_code}' "$1"; }
 cfg=$(curl -sk https://localhost/api/v1/config)
-echo "$cfg" | grep -q '"oidcIssuer":"https://localhost/auth/realms/my-password"' || fail "config via https: $cfg"
-curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/my-password/.well-known/openid-configuration | grep -q 200 || fail "keycloak via /auth"
-curl -sk -D - -o /dev/null https://localhost/ | grep -qi "content-security-policy: default-src 'self'" || fail "CSP header"
-[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/admin/)" = 404 ] || fail "admin console must be blocked"
-[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/master/.well-known/openid-configuration)" = 404 ] || fail "master realm must be blocked"
-[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/auth/realms/my-password/.well-known/openid-configuration)" = 200 ] || fail "app realm must stay reachable"
-ok "https serves web, api, keycloak; CSP set; admin blocked"
+echo "$cfg" | grep -q '"oidcIssuer":"https://sso.localhost/realms/onelastkey"' || fail "config via https: $cfg"
+kc "$SSO/realms/onelastkey/.well-known/openid-configuration" | grep -q '"issuer":"https://sso.localhost/realms/onelastkey"' || fail "keycloak issuer on the SSO host"
+csp=$(curl -sk -D - -o /dev/null https://localhost/ | grep -i '^content-security-policy:')
+echo "$csp" | grep -q "default-src 'self'" || fail "CSP header"
+echo "$csp" | grep -q "connect-src 'self' https://sso.localhost " || fail "CSP connect-src allows the SSO origin: $csp"
+echo "$csp" | grep -q "frame-src 'self' https://sso.localhost;" || fail "CSP frame-src allows the SSO origin: $csp"
+curl -sk https://localhost/auth/realms/onelastkey/.well-known/openid-configuration | grep -q '"issuer"' && fail "the web host must not proxy Keycloak"
+for p in / /admin/ /admin/master/console/ /realms/master/.well-known/openid-configuration /realms/other/ /health/ready /metrics; do
+  [ "$(code "$SSO$p")" = 404 ] || fail "SSO host must answer 404 for $p"
+done
+[ "$(kc -H 'X-Forwarded-For: 127.0.0.1' -o /dev/null -w '%{http_code}' "$SSO/admin/")" = 404 ] || fail "a forwarded header must not unlock the admin console"
+[ "$(code "$SSO/realms/onelastkey/.well-known/openid-configuration")" = 200 ] || fail "app realm must stay reachable"
+login=$(kc -D - -o /dev/null "$SSO/realms/onelastkey/protocol/openid-connect/auth?client_id=vault-web&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Flocalhost%2Fcallback&code_challenge=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw&code_challenge_method=S256")
+echo "$login" | grep -i '^content-security-policy:' | grep -q "frame-ancestors 'self' https://localhost;" || fail "login page may be framed by the web origin only: $login"
+echo "$login" | grep -qi '^x-frame-options:' && fail "X-Frame-Options would block the silent sign-in iframe"
+echo "$login" | grep -qi '^strict-transport-security:' || fail "HSTS on the SSO host"
+theme=$(kc "$SSO/realms/onelastkey/protocol/openid-connect/auth?client_id=vault-web&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Flocalhost%2Fcallback&code_challenge=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw&code_challenge_method=S256" | grep -o '/resources/[^"]*/login/onelastkey/css/theme.css' | head -n1)
+[ -n "$theme" ] || fail "login page uses the onelastkey theme"
+kc -D - -o /dev/null "$SSO$theme" | grep -qi '^cache-control: no-cache' || fail "theme files must revalidate"
+ok "web+api on the domain, keycloak on the SSO host; CSP set; admin blocked"
 
 out=$("$MP" add-user user@example.com)
 pass=$(echo "$out" | sed -n 's/.*Mật khẩu đăng nhập tạm thời: \([0-9a-f]*\).*/\1/p')
@@ -164,6 +184,7 @@ grep -q "Chưa giới hạn email" "$MP_HOME/open2.log" && fail "re-running setu
 grep -q '^ALLOWED_EMAILS=$' "$MP_HOME/.env" || fail "add-user must not close an open server"
 curl -sk https://localhost/api/v1/config | grep -q '"googleLogin":false' || fail "config reports googleLogin"
 "$MP" setup --email owner@example.com > /dev/null 2>&1 || fail "setup --email"
+grep -q '^SSO_DOMAIN=sso.localhost$' "$MP_HOME/.env" || fail "re-running setup keeps SSO_DOMAIN"
 grep -q '^OPEN_SIGNUP=false$' "$MP_HOME/.env" || fail "--email turns open mode off"
 grep -q '^ALLOWED_EMAILS=owner@example.com$' "$MP_HOME/.env" || fail "--email sets the allowlist"
 ok "setup --open opens sign-up deliberately; --email closes it"

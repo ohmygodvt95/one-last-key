@@ -1,4 +1,5 @@
-# My Password — production. Managed by `mp` (see docs/operations.md); needs only this file and .env.
+# One Last Key — production. Managed by `mp` (see docs/operations.md); needs only this file and .env.
+# Two hostnames: DOMAIN serves the web vault and the API, SSO_DOMAIN (default sso.<DOMAIN>) serves Keycloak.
 name: my-password
 
 services:
@@ -7,6 +8,8 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
+      SSO_DOMAIN: ${SSO_DOMAIN:-sso.${DOMAIN}}
+      SSO_ORIGIN: https://${SSO_DOMAIN:-sso.${DOMAIN}}
       ADMIN_ALLOW_CIDR: ${ADMIN_ALLOW_CIDR:-127.0.0.1/32}
     ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
     volumes:
@@ -22,8 +25,8 @@ services:
     environment:
       DB_DRIVER: mysql
       DB_DSN: vault:${MYSQL_PASSWORD:?run mp setup}@tcp(mysql:3306)/vault?charset=utf8mb4&parseTime=True&loc=UTC
-      OIDC_ISSUER: https://${DOMAIN}/auth/realms/my-password
-      OIDC_JWKS_URL: http://keycloak:8080/auth/realms/my-password/protocol/openid-connect/certs
+      OIDC_ISSUER: https://${SSO_DOMAIN:-sso.${DOMAIN}}/realms/onelastkey
+      OIDC_JWKS_URL: http://keycloak:8080/realms/onelastkey/protocol/openid-connect/certs
       OIDC_AUDIENCE: vault-api
       PUBLIC_WEB_URL: https://${DOMAIN}
       CORS_ORIGINS: https://${DOMAIN}
@@ -49,7 +52,7 @@ services:
       KC_DB_URL: jdbc:mysql://mysql:3306/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run mp setup}
-      KC_HOSTNAME: https://${DOMAIN}/auth
+      KC_HOSTNAME: https://${SSO_DOMAIN:-sso.${DOMAIN}}
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       WEB_ORIGIN: https://${DOMAIN}
@@ -57,7 +60,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-unset}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-unset}
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 10s
       timeout: 5s
       retries: 60

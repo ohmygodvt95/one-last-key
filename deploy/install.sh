@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-line installer:
 #   curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/my-password/main/deploy/install.sh | sudo bash
-# Extra arguments are passed to `mp setup`, e.g. ... | sudo bash -s -- --domain vault.example.com --email me@example.com
+# Extra arguments are passed to `mp setup`, e.g. ... | sudo bash -s -- --domain onelastkey.com --email me@example.com
 set -euo pipefail
 MP_HOME=${MP_HOME:-/opt/my-password}
 MP_REPO=${MP_REPO:-ohmygodvt95/my-password}

@@ -1,4 +1,4 @@
-# My Password
+# One Last Key
 
 Trình quản lý mật khẩu tự host, zero-knowledge: dữ liệu được mã hóa trong trình duyệt bằng master password; server chỉ lưu bản mã.
 
@@ -38,6 +38,8 @@ docker compose -f deploy/compose.dev.yaml up --build
 
 Realm dev có sẵn người dùng thử `dev@example.com` / `devpassword`, nên không cần Google để phát triển.
 
+Realm dev tên là `onelastkey` và chỉ được nhập lần đầu Keycloak khởi động. Nếu stack dev của bạn có từ trước khi đổi tên (realm `my-password`), chạy `down -v` rồi `up` lại.
+
 Muốn API tự build lại khi sửa code Go:
 
 ```bash
@@ -52,7 +54,7 @@ docker compose -f deploy/compose.dev.yaml down -v
 
 ### Bật đăng nhập Google
 
-1. Trên Google Cloud Console, tạo OAuth client loại *Web application* với redirect URI `http://localhost:8081/realms/my-password/broker/google/endpoint`.
+1. Trên Google Cloud Console, tạo OAuth client loại *Web application* với redirect URI `http://localhost:8081/realms/onelastkey/broker/google/endpoint`.
 2. Trong `deploy/.env`, đặt `GOOGLE_IDP_ENABLED=true`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`.
 3. Realm chỉ được nhập lần đầu Keycloak khởi động. Nếu Keycloak đã chạy trước đó, chạy `down -v` rồi `up` lại, hoặc bật provider *google* trong trang quản trị Keycloak.
 
@@ -102,7 +104,7 @@ Nạp thư mục `apps/extension/dist` ở `chrome://extensions` (bật *Develop
 
 ## Triển khai production
 
-Máy chủ chỉ cần Docker:
+Máy chủ chỉ cần Docker và hai bản ghi DNS trỏ về nó: tên miền chính (web + API, ví dụ `onelastkey.com`) và tên miền đăng nhập cho Keycloak (mặc định `sso.<tên miền>`, ví dụ `sso.onelastkey.com`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/my-password/main/deploy/install.sh | sudo bash

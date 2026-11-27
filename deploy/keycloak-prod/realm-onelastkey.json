@@ -1,8 +1,8 @@
 {
-  "realm": "my-password",
+  "realm": "onelastkey",
   "enabled": true,
-  "displayName": "My Password",
-  "loginTheme": "my-password",
+  "displayName": "One Last Key",
+  "loginTheme": "onelastkey",
   "internationalizationEnabled": true,
   "supportedLocales": [
     "vi",
@@ -15,6 +15,10 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": false,
   "bruteForceProtected": true,
+  "browserSecurityHeaders": {
+    "contentSecurityPolicy": "frame-src 'self'; frame-ancestors 'self' ${WEB_ORIGIN:http://localhost:5173}; object-src 'none';",
+    "xFrameOptions": ""
+  },
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
   "offlineSessionIdleTimeout": 2592000,

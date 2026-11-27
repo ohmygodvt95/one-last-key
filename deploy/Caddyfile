@@ -1,28 +1,13 @@
-# Production entry point: TLS, the web vault, and the API/Keycloak behind one domain.
+# Production entry point: TLS for two hostnames.
+#   {$DOMAIN}      the web vault and the API
+#   {$SSO_DOMAIN}  Keycloak (sign-in), at the root path
+# SSO_ORIGIN is https://<SSO_DOMAIN>; compose.yaml sets all three.
+
 {$DOMAIN} {
 	encode zstd gzip
 
-	# Of Keycloak, the public only gets this app's realm and the static theme files. Everything
-	# else (admin console, master realm, any other realm, health, metrics) is reachable only
-	# from ADMIN_ALLOW_CIDR.
-	@admin {
-		not path /auth/realms/my-password/* /auth/resources/*
-		not remote_ip {$ADMIN_ALLOW_CIDR:127.0.0.1/32}
-	}
-
 	handle /api/* {
 		reverse_proxy {$API_UPSTREAM:api:8080}
-	}
-
-	handle /auth/* {
-		# Inside the handle: at site level, Caddy would run `handle` before `respond`.
-		respond @admin 404
-		# Keycloak serves theme files with a 30-day max-age at a URL that only changes with the
-		# Keycloak version, so a restyled theme would stay stale in browsers and CDNs. Revalidate
-		# ours instead (">" replaces the upstream header).
-		@theme path_regexp ^/auth/resources/[^/]+/login/my-password/
-		header @theme >Cache-Control "no-cache"
-		reverse_proxy {$KEYCLOAK_UPSTREAM:keycloak:8080}
 	}
 
 	handle {
@@ -30,9 +15,11 @@
 		try_files {path} /index.html
 		file_server
 		header {
-			# 'wasm-unsafe-eval' is needed for Argon2id (WebAssembly); frame-ancestors 'self'
-			# keeps the silent sign-in iframe working while blocking other sites.
-			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.pwnedpasswords.com; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			# 'wasm-unsafe-eval' is needed for Argon2id (WebAssembly). Keycloak lives on another
+			# origin: connect-src lets the app call its token endpoint, frame-src lets the hidden
+			# silent sign-in iframe start there. frame-ancestors 'self' lets that iframe come back
+			# to /silent on this site while blocking every other site from framing the vault.
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' {$SSO_ORIGIN} https://api.pwnedpasswords.com; frame-src 'self' {$SSO_ORIGIN}; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
 			Strict-Transport-Security "max-age=31536000"
 			X-Content-Type-Options nosniff
 			Referrer-Policy no-referrer
@@ -43,4 +30,32 @@
 		@html not path /assets/*
 		header @html Cache-Control "no-cache"
 	}
+}
+
+{$SSO_DOMAIN} {
+	encode zstd gzip
+
+	# Of Keycloak, the public only gets this app's realm and the static theme files. Everything
+	# else (admin console, master realm, any other realm, health, metrics, /) answers 404 unless
+	# the direct peer is in ADMIN_ALLOW_CIDR. remote_ip, not client_ip: it is the TCP peer, so a
+	# forged X-Forwarded-For can never unlock the admin console.
+	@private {
+		not path /realms/onelastkey/* /resources/*
+		not remote_ip {$ADMIN_ALLOW_CIDR:127.0.0.1/32}
+	}
+	respond @private 404
+
+	# ">" sets a header when the response is written, replacing what Keycloak sent.
+	header {
+		>Strict-Transport-Security "max-age=31536000"
+		>X-Content-Type-Options nosniff
+		>Referrer-Policy no-referrer
+	}
+	# Keycloak serves theme files with a 30-day max-age at a URL that only changes with the
+	# Keycloak version, so a restyled theme would stay stale in browsers and CDNs. Revalidate
+	# ours instead.
+	@theme path_regexp ^/resources/[^/]+/login/onelastkey/
+	header @theme >Cache-Control "no-cache"
+
+	reverse_proxy {$KEYCLOAK_UPSTREAM:keycloak:8080}
 }

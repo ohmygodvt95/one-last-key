@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mp — install, update and look after a My Password server.
+# mp — install, update and look after a One Last Key server.
 # Usage: mp <command> [options]   (mp help)
 set -euo pipefail
 umask 077 # .env, backups and logs are readable by root only
@@ -84,10 +84,11 @@ wait_healthy() {
 }
 
 cmd_setup() {
-  local domain="" emails="" gid="" gsecret="" version="" open=""
+  local domain="" sso="" emails="" gid="" gsecret="" version="" open=""
   while [ $# -gt 0 ]; do
     case $1 in
       --domain) domain=$2; shift ;;
+      --sso-domain) sso=$2; shift ;;
       --email) emails=${emails:+$emails,}$2; shift ;;
       --google-client-id) gid=$2; shift ;;
       --google-client-secret) gsecret=$2; shift ;;
@@ -106,8 +107,13 @@ cmd_setup() {
   [ -f "$COMPOSE_FILE" ] || fetch deploy/compose.yaml "$COMPOSE_FILE"
 
   domain=${domain:-$(env_get DOMAIN)}
-  [ -n "$domain" ] || domain=$(ask "Tên miền (ví dụ vault.example.com, đã trỏ DNS về máy này)")
+  [ -n "$domain" ] || domain=$(ask "Tên miền (ví dụ onelastkey.com, đã trỏ DNS về máy này)")
   [ -n "$domain" ] || die "Cần --domain"
+  # Keycloak (sign-in) is served on its own hostname; both names need DNS records to this machine.
+  sso=${sso:-$(env_get SSO_DOMAIN)}
+  [ -n "$sso" ] || sso=$(ask "Tên miền trang đăng nhập (cũng phải trỏ DNS về máy này)" "sso.$domain")
+  [ -n "$sso" ] || sso="sso.$domain"
+  [ "$sso" != "$domain" ] || die "--sso-domain phải khác --domain."
   # Open sign-up (--open) is a deliberate choice; --email switches back to an allowlist.
   if [ -n "$open" ]; then
     env_set OPEN_SIGNUP true
@@ -122,6 +128,7 @@ cmd_setup() {
   fi
 
   env_set DOMAIN "$domain"
+  env_set SSO_DOMAIN "$sso"
   env_set ALLOWED_EMAILS "$emails"
   if [ "$(env_get OPEN_SIGNUP)" = true ]; then
     local cap; cap=$(env_get MAX_ITEMS_PER_USER); cap=${cap:-5000}
@@ -143,13 +150,16 @@ cmd_setup() {
   fi
 
   [ -n "${MP_SKIP_PULL:-}" ] || { say "Đang tải image…"; compose pull --quiet; }
+  say "Cần bản ghi DNS (A/AAAA) trỏ về máy này cho cả hai tên: $domain và $sso"
   say "Đang khởi động…"
   compose up -d --remove-orphans
   wait_healthy || die "Dịch vụ chưa sẵn sàng. Xem: mp logs"
   say "Xong! Mở https://$domain"
   echo
+  echo "  Web và API:                https://$domain"
+  echo "  Trang đăng nhập:           https://$sso   (Keycloak; trang quản trị không mở ra ngoài)"
   echo "  Tạo tài khoản đăng nhập:   mp add-user ban@example.com"
-  [ -n "$gid" ] && echo "  Hoặc đăng nhập bằng Google (redirect URI: https://$domain/auth/realms/my-password/broker/google/endpoint)"
+  [ -n "$gid" ] && echo "  Hoặc đăng nhập bằng Google (redirect URI: https://$sso/realms/onelastkey/broker/google/endpoint)"
   echo "  Cập nhật phiên bản mới:    mp update"
   echo "  Sao lưu:                   mp backup   (tự động trước mỗi lần update)"
 }
@@ -162,9 +172,9 @@ cmd_add_user() {
   compose exec -T keycloak sh -c '
     set -e
     K=/opt/keycloak/bin/kcadm.sh
-    $K config credentials --server http://localhost:8080/auth --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
-    $K create users -r my-password -s "username=$1" -s "email=$1" -s emailVerified=true -s enabled=true -s "firstName=$2" -s "lastName=-" >/dev/null
-    $K set-password -r my-password --username "$1" --new-password "$3" --temporary
+    $K config credentials --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+    $K create users -r onelastkey -s "username=$1" -s "email=$1" -s emailVerified=true -s enabled=true -s "firstName=$2" -s "lastName=-" >/dev/null
+    $K set-password -r onelastkey --username "$1" --new-password "$3" --temporary
   ' sh "$email" "$first" "$pass" || die "Không tạo được người dùng (có thể đã tồn tại)."
   local allowed; allowed=$(env_get ALLOWED_EMAILS)
   if [ -n "$allowed" ] && ! printf ',%s,' "$allowed" | grep -qiF ",$email,"; then
@@ -305,6 +315,7 @@ cmd_rollback() {
 cmd_status() {
   echo "Thư mục:   $MP_HOME"
   echo "Tên miền:  https://$(env_get DOMAIN)"
+  echo "Đăng nhập: https://$(env_get SSO_DOMAIN)"
   echo "Phiên bản: $(env_get MP_VERSION)"
   compose ps --format 'table {{.Service}}\t{{.Status}}'
 }
@@ -321,9 +332,9 @@ cmd_auto_update() {
 
 usage() {
   cat <<'USAGE'
-mp — quản lý máy chủ My Password
+mp — quản lý máy chủ One Last Key
 
-  mp setup [--domain D] [--email E]... [--open] [--google-client-id ID --google-client-secret S] [--version vX.Y.Z] [--yes]
+  mp setup [--domain D] [--sso-domain S] [--email E]... [--open] [--google-client-id ID --google-client-secret S] [--version vX.Y.Z] [--yes]
   mp add-user <email>          Tạo tài khoản đăng nhập (mật khẩu tạm in ra một lần)
   mp update [--version vX.Y.Z] Sao lưu, tải bản mới, khởi động lại; tự quay lại nếu lỗi
   mp rollback                  Quay lại bản trước lần update gần nhất
