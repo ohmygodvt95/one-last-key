@@ -17,6 +17,11 @@
 	handle /auth/* {
 		# Inside the handle: at site level, Caddy would run `handle` before `respond`.
 		respond @admin 404
+		# Keycloak serves theme files with a 30-day max-age at a URL that only changes with the
+		# Keycloak version, so a restyled theme would stay stale in browsers and CDNs. Revalidate
+		# ours instead (">" replaces the upstream header).
+		@theme path_regexp ^/auth/resources/[^/]+/login/my-password/
+		header @theme >Cache-Control "no-cache"
 		reverse_proxy {$KEYCLOAK_UPSTREAM:keycloak:8080}
 	}
 
