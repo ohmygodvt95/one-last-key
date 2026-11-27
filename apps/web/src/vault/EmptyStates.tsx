@@ -73,7 +73,7 @@ export function NoSelection() {
                 <Kbd key={k}>{k}</Kbd>
               ))}
             </dt>
-            <dd>{a === 'next' ? t.shortcutGroups.list : SHORTCUTS.find((s) => s.action === a)!.label(t)}</dd>
+            <dd>{a === 'next' ? t.shortcutMove : SHORTCUTS.find((s) => s.action === a)!.label(t)}</dd>
           </div>
         ))}
       </dl>
