@@ -1,67 +1,82 @@
-import { type HealthReport, type LoginItem, type VaultItem, analyzeHealth, isLogin, pwnedCount } from '@my-password/core';
-import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Skeleton, Spinner } from '../components/ui';
+import { type HealthCheckId, type HealthReport, type LoginItem, healthIssueCount } from '@my-password/core';
+import { BellOff, ShieldAlert, ShieldCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Alert, Badge, Button, IconButton, Skeleton, Spinner } from '../components/ui';
+import { type Dict, useT } from '../i18n';
 import { EntryIcon } from './EntryIcon';
-import { useT } from '../i18n';
+import type { BreachState } from './useHealth';
 
-const BATCH = 150;
+/** What the one button on a warning row does. */
+type Fix = 'edit' | 'trash';
+const ACTIONS: Record<HealthCheckId, { label: (t: Dict) => string; fix: Fix }> = {
+  breached: { label: (t) => t.healthActions.changePassword, fix: 'edit' },
+  weak: { label: (t) => t.healthActions.changePassword, fix: 'edit' },
+  reused: { label: (t) => t.healthActions.changePassword, fix: 'edit' },
+  old: { label: (t) => t.healthActions.changePassword, fix: 'edit' },
+  missing: { label: (t) => t.healthActions.addPassword, fix: 'edit' },
+  insecure: { label: (t) => t.healthActions.fixUrl, fix: 'edit' },
+  twofa: { label: (t) => t.healthActions.addTotp, fix: 'edit' },
+  duplicate: { label: (t) => t.healthActions.trashCopy, fix: 'trash' },
+};
 
-/** Scores every distinct password in small batches so large vaults do not freeze the page. */
-function useScores(items: VaultItem[]) {
-  const passwords = useMemo(
-    () => [...new Set(items.filter((i) => !i.deletedAt && isLogin(i.data) && i.data.password).map((i) => (i.data as LoginItem['data']).password))],
-    [items],
-  );
-  const [scores, setScores] = useState<Map<string, number> | null>(null);
-  useEffect(() => {
-    let live = true;
-    setScores(null);
-    void (async () => {
-      const { passwordScore } = await import('../strength');
-      const out = new Map<string, number>();
-      for (let i = 0; i < passwords.length && live; i += BATCH) {
-        for (const pw of passwords.slice(i, i + BATCH)) out.set(pw, passwordScore(pw));
-        await new Promise((r) => setTimeout(r, 0));
-      }
-      if (live) setScores(out);
-    })();
-    return () => {
-      live = false;
-    };
-  }, [passwords]);
-  return scores;
-}
+export type HealthHandlers = {
+  onOpen: (id: string) => void;
+  onEdit: (id: string) => void;
+  onTrash: (id: string) => void;
+  onIgnore: (item: LoginItem, check: HealthCheckId) => void;
+};
 
-function Group({ title, count, tone, children }: { title: string; count: number; tone: 'bad' | 'warn'; children: ReactNode }) {
+/** One warning group: what is wrong, how many, and the items with one fix each. */
+function Group({ title, help, count, tone, children, testId }: { title: string; help: string; count: number; tone: 'bad' | 'warn' | 'hint'; children: ReactNode; testId?: string }) {
   const t = useT();
   return (
     <section className="rounded-card border bg-surface-raised p-4 shadow-raised sm:p-5">
-      <h2 className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold">
+      <h2 className="flex items-center justify-between gap-3 text-sm font-semibold">
         {title}
-        <Badge data-testid={`health-count-${title}`} tone={count === 0 ? 'success' : tone === 'bad' ? 'danger' : 'warning'} className="px-2 text-xs">
+        <Badge data-testid={`health-count-${title}`} tone={count === 0 ? 'success' : tone === 'bad' ? 'danger' : tone === 'warn' ? 'warning' : 'accent'} className="px-2 text-xs">
           {count}
         </Badge>
       </h2>
-      {count === 0 ? <p className="text-sm text-fg-subtle">{t.healthNone}</p> : children}
+      {count === 0 ? (
+        <p className="mt-2 text-sm text-fg-subtle">{t.healthNone}</p>
+      ) : (
+        <>
+          <p className="mt-1 mb-2 text-xs text-fg-muted">{help}</p>
+          <div data-testid={testId}>{children}</div>
+        </>
+      )}
     </section>
   );
 }
 
-function ItemLinks({ items, onOpen, extra }: { items: LoginItem[]; onOpen: (id: string) => void; extra?: (i: LoginItem) => ReactNode }) {
+function Rows({ items, check, h, extra, noAction }: { items: LoginItem[]; check: HealthCheckId; h: HealthHandlers; extra?: (i: LoginItem) => ReactNode; /** Rows that get no fix button (the copy to keep). */ noAction?: (i: LoginItem) => boolean }) {
   const t = useT();
+  const action = ACTIONS[check];
   return (
     <ul className="-mx-2">
-      {items.map((i) => (
-        <li key={i.id}>
-          <button onClick={() => onOpen(i.id)} className="focus-ring flex h-10 w-full items-center gap-2.5 rounded-control px-2 text-left text-sm transition-colors hover:bg-surface-hover">
-            <EntryIcon data={i.data} size={24} />
-            <span className="min-w-0 flex-1 truncate font-medium">{i.data.name || t.untitled}</span>
-            <span className="max-w-[45%] truncate text-xs text-fg-subtle">{i.data.username}</span>
-            {extra?.(i)}
-          </button>
-        </li>
-      ))}
+      {items.map((i) => {
+        const name = i.data.name || t.untitled;
+        return (
+          <li key={i.id} className="flex min-h-11 items-center gap-1 rounded-control pr-1 transition-colors hover:bg-surface-hover has-[:focus-visible]:bg-surface-hover">
+            <button type="button" onClick={() => h.onOpen(i.id)} className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-control px-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+              <EntryIcon data={i.data} size={24} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{name}</span>
+                {i.data.username && <span className="block truncate text-xs text-fg-subtle">{i.data.username}</span>}
+              </span>
+              {extra?.(i)}
+            </button>
+            {!noAction?.(i) && (
+              <Button variant="secondary" size="sm" className="shrink-0" aria-label={`${action.label(t)}: ${name}`} onClick={() => (action.fix === 'trash' ? h.onTrash(i.id) : h.onEdit(i.id))}>
+                {action.label(t)}
+              </Button>
+            )}
+            <IconButton label={t.healthIgnoreFor(name)} className="shrink-0" onClick={() => h.onIgnore(i, check)}>
+              <BellOff size={15} />
+            </IconButton>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -85,35 +100,13 @@ function ScoreRing({ score, tone }: { score: number; tone: string }) {
   );
 }
 
-export function HealthView({ items, onOpen }: { items: VaultItem[]; onOpen: (id: string) => void }) {
+/**
+ * Watchtower: the score, the breach check (automatic, with a button to run it now), and one card
+ * per kind of warning. Every row opens its item, offers the one fix that resolves it, and can be
+ * ignored. The report and the breach state are computed by the vault screen (useHealth.ts).
+ */
+export function HealthView({ report, breach, ignoredCount, onRestoreIgnored, ...h }: HealthHandlers & { report: HealthReport | null; breach: BreachState; ignoredCount: number; onRestoreIgnored: () => void }) {
   const t = useT();
-  const scores = useScores(items);
-  const report: HealthReport | null = useMemo(() => (scores ? analyzeHealth(items, (pw) => scores.get(pw) ?? 4) : null), [items, scores]);
-  const [pwned, setPwned] = useState<{ done: number; total: number; hits: Map<string, number> } | null>(null);
-  const [pwnedError, setPwnedError] = useState(false);
-
-  async function checkBreaches() {
-    if (!report) return;
-    const logins = items.filter((i): i is LoginItem => !i.deletedAt && isLogin(i.data) && !!i.data.password);
-    const unique = [...new Set(logins.map((i) => i.data.password))];
-    const counts = new Map<string, number>();
-    setPwnedError(false);
-    setPwned({ done: 0, total: unique.length, hits: new Map() });
-    try {
-      for (let n = 0; n < unique.length; n++) {
-        counts.set(unique[n]!, await pwnedCount(unique[n]!));
-        setPwned({ done: n + 1, total: unique.length, hits: new Map() });
-      }
-    } catch {
-      setPwnedError(true);
-      setPwned(null);
-      return;
-    }
-    const hits = new Map<string, number>();
-    for (const i of logins) if ((counts.get(i.data.password) ?? 0) > 0) hits.set(i.id, counts.get(i.data.password)!);
-    setPwned({ done: unique.length, total: unique.length, hits });
-  }
-
   if (!report) {
     return (
       <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-8 sm:py-8">
@@ -128,11 +121,10 @@ export function HealthView({ items, onOpen }: { items: VaultItem[]; onOpen: (id:
       </div>
     );
   }
-  const issues = report.weak.length + report.reused.length + report.old.length + report.insecureUrl.length + report.missing.length;
+  const issues = healthIssueCount(report);
   const level = report.score >= 80 ? 'good' : report.score >= 50 ? 'fair' : 'poor';
   const ring = { good: 'stroke-success', fair: 'stroke-warning', poor: 'stroke-danger' }[level];
-  const pwnedItems = pwned && pwned.done === pwned.total ? items.filter((i): i is LoginItem => pwned.hits.has(i.id)) : [];
-  const busy = !!pwned && pwned.done < pwned.total;
+  const busy = breach.progress !== null;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-8 sm:py-8">
@@ -148,45 +140,85 @@ export function HealthView({ items, onOpen }: { items: VaultItem[]; onOpen: (id:
           <p className="mt-1 text-sm text-fg-muted">{issues === 0 ? t.healthAllGood : t.healthIssues(issues)}</p>
         </div>
       </div>
+
+      <section className="space-y-3 rounded-card border bg-surface-raised p-4 shadow-raised sm:p-5">
+        <h2 className="flex items-center justify-between gap-3 text-sm font-semibold">
+          {t.pwnedTitle}
+          {breach.checkedAt && (
+            <Badge data-testid={`health-count-${t.healthBreached}`} tone={report.breached.length ? 'danger' : 'success'} className="px-2 text-xs">
+              {report.breached.length}
+            </Badge>
+          )}
+        </h2>
+        <p className="max-w-2xl text-sm text-fg-muted">{t.pwnedBody}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button variant="secondary" disabled={busy} onClick={breach.checkNow}>
+            {busy && <Spinner size={15} />}
+            {busy ? t.pwnedChecking(breach.progress!.done, breach.progress!.total) : t.pwnedButton}
+          </Button>
+          <p data-testid="breach-status" className="text-xs text-fg-subtle">
+            {breach.enabled ? t.breachAutoOn : t.breachAutoOff} {breach.checkedAt ? t.breachLastChecked(t.dateTime(breach.checkedAt)) : t.breachNever}
+          </p>
+        </div>
+        {breach.failed && <Alert>{t.pwnedFailed}</Alert>}
+        {breach.checkedAt && !busy && report.breached.length === 0 && <Alert tone="success">{t.pwnedClean}</Alert>}
+        {report.breached.length > 0 && (
+          <div data-testid="pwned-results">
+            <p className="mb-1 text-sm font-medium text-danger-text">{t.pwnedFound}</p>
+            <Rows items={report.breached} check="breached" h={h} extra={(i) => <Badge tone="danger">{t.pwnedTimes(breach.hits.get(i.id) ?? 0)}</Badge>} />
+          </div>
+        )}
+      </section>
+
       <div className="grid gap-5 md:grid-cols-2">
-        <Group title={t.healthWeak} count={report.weak.length} tone="bad">
-          <ItemLinks items={report.weak} onOpen={onOpen} />
+        <Group title={t.healthWeak} help={t.healthHelp.weak} count={report.weak.length} tone="bad">
+          <Rows items={report.weak} check="weak" h={h} />
         </Group>
-        <Group title={t.healthReused} count={report.reused.length} tone="bad">
+        <Group title={t.healthReused} help={t.healthHelp.reused} count={report.reused.length} tone="bad">
           {report.reused.map((g, n) => (
             <div key={n} className="mb-2 last:mb-0">
               <p className="text-xs text-fg-subtle">{t.healthReusedGroup(g.length)}</p>
-              <ItemLinks items={g} onOpen={onOpen} />
+              <Rows items={g} check="reused" h={h} />
             </div>
           ))}
         </Group>
-        <Group title={t.healthOld} count={report.old.length} tone="warn">
-          <ItemLinks items={report.old} onOpen={onOpen} />
+        <Group title={t.healthOld} help={t.healthHelp.old} count={report.old.length} tone="warn">
+          <Rows items={report.old} check="old" h={h} />
         </Group>
-        <Group title={t.healthInsecure} count={report.insecureUrl.length} tone="warn">
-          <ItemLinks items={report.insecureUrl} onOpen={onOpen} />
+        <Group title={t.healthInsecure} help={t.healthHelp.insecure} count={report.insecureUrl.length} tone="warn">
+          <Rows items={report.insecureUrl} check="insecure" h={h} />
         </Group>
         {report.missing.length > 0 && (
-          <Group title={t.healthMissing} count={report.missing.length} tone="warn">
-            <ItemLinks items={report.missing} onOpen={onOpen} />
+          <Group title={t.healthMissing} help={t.healthHelp.missing} count={report.missing.length} tone="warn">
+            <Rows items={report.missing} check="missing" h={h} />
+          </Group>
+        )}
+        {report.duplicates.length > 0 && (
+          <Group title={t.healthDuplicates} help={t.healthHelp.duplicate} count={report.duplicates.length} tone="warn">
+            {report.duplicates.map((g, n) => (
+              <div key={n} className="mb-2 last:mb-0">
+                <p className="text-xs text-fg-subtle">{t.healthDuplicateGroup(g.length)}</p>
+                <Rows items={g} check="duplicate" h={h} noAction={(i) => i.id === g[0]!.id} />
+              </div>
+            ))}
+          </Group>
+        )}
+        {report.twofa.length > 0 && (
+          <Group title={t.healthTwofa} help={t.healthHelp.twofa} count={report.twofa.length} tone="hint">
+            <Rows items={report.twofa} check="twofa" h={h} />
           </Group>
         )}
       </div>
-      <section className="space-y-3 rounded-card border bg-surface-raised p-4 shadow-raised sm:p-5">
-        <h2 className="text-sm font-semibold">{t.pwnedTitle}</h2>
-        <p className="max-w-2xl text-sm text-fg-muted">{t.pwnedBody}</p>
-        <Button variant="secondary" disabled={busy} onClick={() => void checkBreaches()}>
-          {busy && <Spinner size={15} />}
-          {busy ? t.pwnedChecking(pwned!.done, pwned!.total) : t.pwnedButton}
-        </Button>
-        {pwnedError && <Alert>{t.pwnedFailed}</Alert>}
-        {pwned && pwned.done === pwned.total && (pwnedItems.length === 0 ? <Alert tone="success">{t.pwnedClean}</Alert> : (
-          <div data-testid="pwned-results">
-            <p className="mb-1 text-sm font-medium text-danger-text">{t.pwnedFound}</p>
-            <ItemLinks items={pwnedItems} onOpen={onOpen} extra={(i) => <Badge tone="danger">{t.pwnedTimes(pwned.hits.get(i.id) ?? 0)}</Badge>} />
-          </div>
-        ))}
-      </section>
+
+      {ignoredCount > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm text-fg-subtle">
+          <BellOff size={14} aria-hidden="true" />
+          {t.healthIgnoredCount(ignoredCount)}
+          <Button variant="ghost" size="sm" onClick={onRestoreIgnored}>
+            {t.healthRestoreIgnored}
+          </Button>
+        </p>
+      )}
     </div>
   );
 }

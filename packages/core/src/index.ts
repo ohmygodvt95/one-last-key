@@ -14,5 +14,7 @@ export * from './importPlan';
 export * from './settings';
 export * from './match';
 export * from './health';
+export * from './breach';
+export * from './twofa';
 export * from './totp';
 export * from './history';

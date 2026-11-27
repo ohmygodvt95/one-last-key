@@ -1,5 +1,6 @@
 import { DEFAULT_GENERATOR, type GeneratorOptions } from './generator';
-import { type SettingsData, type VaultItem, isSettings } from './items';
+import { normalizeBreachRecord } from './breach';
+import { type BreachRecord, type SettingsData, type VaultItem, isSettings } from './items';
 import type { VaultStore } from './sync';
 
 const pickFields = <T extends Record<string, unknown>>(defaults: T, v: unknown): T => {
@@ -30,7 +31,13 @@ export function getSettings(items: VaultItem[]): { id: string | null; data: Sett
   const neverSave = Array.isArray(raw.neverSave) ? raw.neverSave.filter((x): x is string => typeof x === 'string') : [];
   const lock = raw.autoLockMinutes;
   const autoLockMinutes = typeof lock === 'number' && Number.isInteger(lock) && lock >= AUTO_LOCK_MIN && lock <= AUTO_LOCK_MAX ? lock : DEFAULT_AUTO_LOCK_MINUTES;
-  return { id: found?.id ?? null, data: { ...raw, kind: 'settings', neverSave, generator: normalizeGenerator(raw.generator), autoLockMinutes } };
+  // The optional keys stay absent when unset, so a settings item no newer client touched keeps its shape.
+  const { breach: rawBreach, breachCheck: rawCheck, ...rest } = raw;
+  const breach = normalizeBreachRecord(rawBreach);
+  return {
+    id: found?.id ?? null,
+    data: { ...rest, kind: 'settings', neverSave, generator: normalizeGenerator(raw.generator), autoLockMinutes, ...(rawCheck === false ? { breachCheck: false } : {}), ...(breach ? { breach } : {}) },
+  };
 }
 
 export const DEFAULT_AUTO_LOCK_MINUTES = 15;
@@ -46,4 +53,20 @@ export async function saveAutoLockMinutes(store: VaultStore, minutes: number): P
 export async function saveGeneratorOptions(store: VaultStore, generator: GeneratorOptions): Promise<void> {
   const { id, data } = getSettings(store.items());
   await store.save(id, { ...data, generator });
+}
+
+/** The automatic breach check is on unless it was switched off. */
+export const breachCheckEnabled = (items: VaultItem[]): boolean => getSettings(items).data.breachCheck !== false;
+
+/** Turning the check off also forgets its results. */
+export async function saveBreachCheckEnabled(store: VaultStore, enabled: boolean): Promise<void> {
+  const { id, data } = getSettings(store.items());
+  const { breach: _breach, breachCheck: _flag, ...rest } = data;
+  await store.save(id, enabled ? { ...rest, ...(data.breach ? { breach: data.breach } : {}) } : { ...rest, breachCheck: false });
+}
+
+export async function saveBreachRecord(store: VaultStore, breach: BreachRecord): Promise<void> {
+  const { id, data } = getSettings(store.items());
+  if (data.breachCheck === false) return; // switched off while a run was in flight
+  await store.save(id, { ...data, breach });
 }

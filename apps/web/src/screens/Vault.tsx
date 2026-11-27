@@ -1,4 +1,4 @@
-import { ApiError, allTags, duplicateItem, isLogin, withExtras, withPasswordChange } from '@my-password/core';
+import { ApiError, type HealthCheckId, type LoginItem, allTags, duplicateItem, healthIgnores, isLogin, withExtras, withPasswordChange } from '@my-password/core';
 import { ChevronDown, ChevronLeft, CircleUserRound, Menu as MenuIcon, Plus, WandSparkles } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Drawer, IconButton, Menu, MenuItem, MenuSeparator, SearchInput, Tooltip, cx, useConfirm, useToast } from '../components/ui';
@@ -14,7 +14,7 @@ import { CategoryManager } from '../vault/CategoryManager';
 import { EmptyList, FirstRun, NoSelection } from '../vault/EmptyStates';
 import { HealthView } from '../vault/HealthView';
 import { ItemForm } from '../vault/ItemForm';
-import { ItemView } from '../vault/ItemView';
+import { HealthNotices, ItemView } from '../vault/ItemView';
 import { ListPane } from '../vault/ListPane';
 import { QuickFind } from '../vault/QuickFind';
 import { ShortcutsDialog } from '../vault/ShortcutsDialog';
@@ -27,6 +27,7 @@ import { type ShortcutAction, keyContext, resolveShortcut, shortcutKeys } from '
 import { trashWithUndo } from '../vault/trash';
 import { listEntries, vaultCounts } from '../vault/unified';
 import { useRoute } from '../vault/useRoute';
+import { useBreachCheck, useHealthReport } from '../vault/useHealth';
 import { useVault } from '../vault/useVault';
 
 export function VaultScreen() {
@@ -113,6 +114,8 @@ function Vault() {
   const sites = useMemo(() => siteGroups(items), [items]);
   const counts = useMemo(() => vaultCounts(items), [items]);
   const tags = useMemo(() => allTags(items), [items]);
+  const breach = useBreachCheck(store, items);
+  const health = useHealthReport(items, breach.hits);
   const entries = useMemo(() => (route.view === 'list' ? listEntries(items, filter, query, sort) : []), [items, route.view, filter, query, sort]);
   const selected = useMemo(() => (itemId ? (items.find((i): i is ListItem => i.id === itemId && isListItem(i)) ?? null) : null), [items, itemId]);
 
@@ -246,6 +249,25 @@ function Vault() {
       navigate({ view: 'list', filter: stay ? here.filter : ALL, itemId: copy.id }, { replace: true, force: true });
       toast.show({ id: 'save', message: t.duplicated, tone: 'success' });
     }, fail);
+  };
+  /** Stops warning about one thing on one login (kept on the item, so it holds on every device). */
+  const ignoreWarning = (item: LoginItem, check: HealthCheckId) => {
+    const set = (id: string, on: boolean) => {
+      const cur = store.get(id);
+      if (!cur || !isLogin(cur.data)) return Promise.resolve(null);
+      const ids = healthIgnores(cur.data).filter((c) => c !== check);
+      return store.save(id, withExtras(cur.data, { healthIgnore: on ? [...ids, check] : ids }), cur.revision);
+    };
+    set(item.id, true).then(() => toast.show({ id: 'health', message: t.healthIgnored, duration: 8000, action: { label: t.undo, onClick: () => void set(item.id, false).catch(fail) } }), fail);
+  };
+  const ignoredLogins = useMemo(() => items.filter((i) => !i.deletedAt && isLogin(i.data) && healthIgnores(i.data).length > 0), [items]);
+  const restoreIgnored = async () => {
+    try {
+      for (const i of ignoredLogins) await store.save(i.id, withExtras(i.data, { healthIgnore: [] }), i.revision);
+      toast.show({ id: 'health', message: t.healthRestored, tone: 'success' });
+    } catch (e) {
+      fail(e);
+    }
   };
   const openTag = (tag: string) => void go({ view: 'list', filter: { type: 'tag', tag }, itemId: null });
 
@@ -439,7 +461,16 @@ function Vault() {
             </main>
           ) : route.view === 'health' ? (
             <main className="min-w-0 flex-1 overflow-y-auto">
-              <HealthView items={items} onOpen={(id) => void go({ view: 'list', filter: ALL, itemId: id })} />
+              <HealthView
+                report={health}
+                breach={breach}
+                ignoredCount={health?.ignored ?? 0}
+                onRestoreIgnored={() => void restoreIgnored()}
+                onOpen={(id) => void go({ view: 'list', filter: ALL, itemId: id })}
+                onEdit={(id) => void startEdit(id)}
+                onTrash={trash}
+                onIgnore={ignoreWarning}
+              />
             </main>
           ) : (
             <>
@@ -503,6 +534,11 @@ function Vault() {
                     onDuplicate={() => duplicate(selected)}
                     onArchive={(a) => setArchived(selected, a)}
                     onOpenTag={openTag}
+                    notices={
+                      isLogin(selected.data) && health?.byItem.has(selected.id) ? (
+                        <HealthNotices checks={health.byItem.get(selected.id)!} breachCount={breach.hits.get(selected.id) ?? 0} onIgnore={(c) => ignoreWarning(selected as LoginItem, c)} />
+                      ) : undefined
+                    }
                   />
                 ) : vaultEmpty ? (
                   firstRun

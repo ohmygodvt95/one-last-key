@@ -1,4 +1,4 @@
-import { WrongPasswordError, getSettings } from '@my-password/core';
+import { WrongPasswordError, breachCheckEnabled, getSettings, saveBreachCheckEnabled } from '@my-password/core';
 import { type FormEvent, useState } from 'react';
 import { Copy, Printer } from 'lucide-react';
 import { Alert, Button, Checkbox, Field, PasswordInput, Select } from '../components/ui';
@@ -17,6 +17,8 @@ export function SecuritySection() {
   const current = s.store ? getSettings(s.store.items()).data.autoLockMinutes : 15;
   const [lock, setLock] = useState(current);
   const [lockSaved, setLockSaved] = useState(false);
+  const [breachAuto, setBreachAuto] = useState(() => (s.store ? breachCheckEnabled(s.store.items()) : true));
+  const [breachError, setBreachError] = useState<string | null>(null);
   const [oldPw, setOldPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -75,6 +77,25 @@ export function SecuritySection() {
           ))}
         </Select>
         {lockSaved && <span className="text-sm text-success-text">{t.autoLockSaved}</span>}
+      </div>
+
+      <div className="space-y-1.5 border-t border-border pt-5">
+        <Checkbox
+          checked={breachAuto}
+          onChange={(v) => {
+            if (!s.store) return;
+            setBreachAuto(v);
+            setBreachError(null);
+            saveBreachCheckEnabled(s.store, v).catch((err) => {
+              setBreachAuto(!v);
+              setBreachError(friendlyError(t, err));
+            });
+          }}
+        >
+          <span className="font-medium text-fg">{t.breachAuto}</span>
+        </Checkbox>
+        <p className="max-w-2xl pl-7 text-xs text-fg-subtle">{t.breachAutoHint}</p>
+        {breachError && <Alert>{breachError}</Alert>}
       </div>
 
       <form onSubmit={change} className="space-y-3 border-t border-border pt-5" noValidate>

@@ -19,7 +19,8 @@ export const test = base.extend<{ context: BrowserContext }>({
         `--load-extension=${EXT_PATH}`,
         // Tests never talk to production, even if the extension was built with the production default server
         // (use `pnpm --filter extension build:e2e`): its hostnames resolve to nowhere in this browser.
-        '--host-resolver-rules=MAP onelastkey.com 0.0.0.0, MAP *.onelastkey.com 0.0.0.0',
+        // The same goes for the vault's automatic breach check (api.pwnedpasswords.com).
+        '--host-resolver-rules=MAP onelastkey.com 0.0.0.0, MAP *.onelastkey.com 0.0.0.0, MAP api.pwnedpasswords.com 0.0.0.0',
       ],
     });
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);

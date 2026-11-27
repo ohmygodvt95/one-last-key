@@ -1,5 +1,5 @@
-import { type CardData, type CustomField, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, cardExpired, expiryText, fieldsOf, formatCardNumber, isArchived, luhnValid, parseTotp, tagsOf, totpCode, totpRemaining } from '@my-password/core';
-import { ALargeSmall, Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, CopyPlus, Ellipsis, ExternalLink, Eye, EyeOff, Pencil, RotateCcw, Star, Tag, Trash2 } from 'lucide-react';
+import { type CardData, type CustomField, type HealthCheckId, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, cardExpired, expiryText, fieldsOf, formatCardNumber, isArchived, luhnValid, parseTotp, tagsOf, totpCode, totpRemaining } from '@my-password/core';
+import { ALargeSmall, Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, CopyPlus, Ellipsis, ExternalLink, Eye, EyeOff, Pencil, RotateCcw, ShieldAlert, Star, Tag, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Button, DetailHeader, DetailShell, FieldGroup, FieldRow, IconButton, Menu, MenuItem, MenuSeparator, PasswordText, StrengthBar, Tooltip, cx, useConfirm } from '../components/ui';
 import { useCopy } from '../copy';
@@ -357,6 +357,28 @@ function Tags({ tags, onOpen }: { tags: string[]; onOpen?: (tag: string) => void
         </button>
       ))}
     </div>
+  );
+}
+
+/** Health warnings about the open login, right where it is read: what is wrong, and a way to stop being told. */
+export function HealthNotices({ checks, breachCount, onIgnore }: { checks: HealthCheckId[]; breachCount: number; onIgnore: (check: HealthCheckId) => void }) {
+  const t = useT();
+  if (checks.length === 0) return null;
+  return (
+    <ul data-testid="health-notices" aria-label={t.health} className="space-y-2">
+      {checks.map((c) => {
+        const serious = c === 'breached';
+        return (
+          <li key={c} className={cx('flex items-start gap-2.5 rounded-control border py-2 pr-1.5 pl-3 text-sm', serious ? 'border-danger-border bg-danger-soft text-danger-text' : 'border-warning-border bg-warning-soft text-warning-text')}>
+            <ShieldAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span className="min-w-0 flex-1 py-px">{c === 'breached' ? t.healthItemWarning.breached(breachCount) : t.healthItemWarning[c]}</span>
+            <Button variant="ghost" size="sm" className="-my-0.5 shrink-0" aria-label={`${t.healthIgnore}: ${t.healthNoticeNames[c]}`} onClick={() => onIgnore(c)}>
+              {t.healthIgnore}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
