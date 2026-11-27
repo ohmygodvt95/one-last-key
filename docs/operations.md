@@ -45,6 +45,22 @@ Máy chủ chỉ cần Docker. Không cần clone repo hay build gì: các image
 
 Realm Keycloak chỉ được nạp ở lần khởi động đầu. Nếu đã cài trước đó, hãy bật provider Google trong trang quản trị Keycloak (xem bên dưới).
 
+Khi Google được bật, nút trên trang chủ chuyển thẳng sang Google, không qua form đăng nhập của Keycloak.
+
+### Mở cho mọi người
+
+Mặc định chỉ những email trong danh sách cho phép mới tạo được kho. Muốn ai có tài khoản Google cũng tự vào dùng được:
+
+```bash
+sudo mp setup --open --google-client-id <ID> --google-client-secret <SECRET>
+```
+
+- Người lạ vào `https://<tên miền>` sẽ thấy trang giới thiệu, bấm "Đăng nhập bằng Google" là bắt đầu dùng.
+- Mỗi người tạo được tối đa 5000 mục (mục trong thùng rác vẫn tính tới khi bị xóa hẳn). Đổi bằng `MAX_ITEMS_PER_USER=<số>` trong `/opt/my-password/.env` rồi `sudo mp setup`; `0` là không giới hạn.
+- Trang điều khoản và quyền riêng tư nằm ở `https://<tên miền>/privacy`.
+- `mp add-user` vẫn dùng được (tài khoản mật khẩu) và không làm đóng chế độ mở.
+- Quay lại chế độ chỉ người được mời: `sudo mp setup --email ban@gmail.com`.
+
 ## Cập nhật (một lệnh)
 
 ```bash

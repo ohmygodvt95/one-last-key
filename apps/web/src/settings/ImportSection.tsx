@@ -202,7 +202,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
                 <ul className="list-disc pl-5">
                   {step.failed.map((f, i) => (
                     <li key={i}>
-                      {f.name} ({f.error === 'item_too_large' ? t.itemTooLarge : f.error})
+                      {f.name} ({f.error === 'item_too_large' ? t.itemTooLarge : f.error === 'item_limit' ? t.itemLimit : f.error})
                     </li>
                   ))}
                 </ul>

@@ -84,7 +84,7 @@ wait_healthy() {
 }
 
 cmd_setup() {
-  local domain="" emails="" gid="" gsecret="" version=""
+  local domain="" emails="" gid="" gsecret="" version="" open=""
   while [ $# -gt 0 ]; do
     case $1 in
       --domain) domain=$2; shift ;;
@@ -94,11 +94,13 @@ cmd_setup() {
       --version) version=$2; shift ;;
       --http-port) env_set HTTP_PORT "$2"; shift ;;
       --https-port) env_set HTTPS_PORT "$2"; shift ;;
+      --open) open=1 ;;
       --yes|-y) MP_YES=1 ;;
       *) die "Tùy chọn không hợp lệ: $1" ;;
     esac
     shift
   done
+  [ -n "$open" ] && [ -n "$emails" ] && die "--open và --email loại trừ nhau."
   need_docker
   mkdir -p "$MP_HOME/backups" && chmod 700 "$MP_HOME/backups"
   [ -f "$COMPOSE_FILE" ] || fetch deploy/compose.yaml "$COMPOSE_FILE"
@@ -106,12 +108,28 @@ cmd_setup() {
   domain=${domain:-$(env_get DOMAIN)}
   [ -n "$domain" ] || domain=$(ask "Tên miền (ví dụ vault.example.com, đã trỏ DNS về máy này)")
   [ -n "$domain" ] || die "Cần --domain"
-  emails=${emails:-$(env_get ALLOWED_EMAILS)}
-  [ -n "$emails" ] || emails=$(ask "Email được phép dùng (cách nhau bằng dấu phẩy; để trống = ai đăng nhập được cũng dùng được)")
+  # Open sign-up (--open) is a deliberate choice; --email switches back to an allowlist.
+  if [ -n "$open" ]; then
+    env_set OPEN_SIGNUP true
+  elif [ -n "$emails" ]; then
+    env_set OPEN_SIGNUP false
+  fi
+  if [ "$(env_get OPEN_SIGNUP)" = true ]; then
+    emails=""
+  else
+    emails=${emails:-$(env_get ALLOWED_EMAILS)}
+    [ -n "$emails" ] || emails=$(ask "Email được phép dùng (cách nhau bằng dấu phẩy; để trống = ai đăng nhập được cũng dùng được)")
+  fi
 
   env_set DOMAIN "$domain"
   env_set ALLOWED_EMAILS "$emails"
-  [ -n "$emails" ] || warn "Chưa giới hạn email: bất kỳ ai đăng nhập được (kể cả bằng Google nếu bật) đều tạo được kho. Thêm bằng: mp setup --email ban@example.com"
+  if [ "$(env_get OPEN_SIGNUP)" = true ]; then
+    local cap; cap=$(env_get MAX_ITEMS_PER_USER); cap=${cap:-5000}
+    if [ "$cap" = 0 ]; then cap="không giới hạn số mục"; else cap="mỗi người tối đa $cap mục"; fi
+    say "Chế độ mở: ai đăng nhập được (bằng Google nếu bật) đều tạo được kho; $cap."
+  elif [ -z "$emails" ]; then
+    warn "Chưa giới hạn email: bất kỳ ai đăng nhập được (kể cả bằng Google nếu bật) đều tạo được kho. Nếu đó là chủ ý: mp setup --open; nếu không: mp setup --email ban@example.com"
+  fi
   env_set MP_VERSION "${version:-$(env_get MP_VERSION)}"
   [ -n "$(env_get MP_VERSION)" ] || env_set MP_VERSION latest
   [ -n "$(env_get MP_CHANNEL)" ] || env_set MP_CHANNEL "$(env_get MP_VERSION)"
@@ -163,7 +181,15 @@ cmd_add_user() {
 backup_now() {
   local out tmp
   mkdir -p "$MP_HOME/backups" && chmod 700 "$MP_HOME/backups"
-  out="$MP_HOME/backups/my-password-$(date +%Y%m%d-%H%M%S).sql.gz"
+  # Never reuse a name: a backup taken in the same second (e.g. the one `restore` makes first)
+  # would otherwise overwrite the file being restored.
+  # Waiting for the next second keeps names in time order; the suffix is a last resort.
+  local stamp n=1 tries=0; stamp=$(date +%Y%m%d-%H%M%S)
+  out="$MP_HOME/backups/my-password-$stamp.sql.gz"
+  while [ -e "$out" ] && [ $tries -lt 3 ]; do
+    sleep 1; tries=$((tries + 1)); stamp=$(date +%Y%m%d-%H%M%S); out="$MP_HOME/backups/my-password-$stamp.sql.gz"
+  done
+  while [ -e "$out" ]; do n=$((n + 1)); out="$MP_HOME/backups/my-password-$stamp-$n.sql.gz"; done
   tmp="$out.tmp"
   if ! compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines --triggers --add-drop-database --databases vault keycloak' | gzip > "$tmp"; then
     rm -f "$tmp"; return 1
@@ -297,7 +323,7 @@ usage() {
   cat <<'USAGE'
 mp — quản lý máy chủ My Password
 
-  mp setup [--domain D] [--email E]... [--google-client-id ID --google-client-secret S] [--version vX.Y.Z] [--yes]
+  mp setup [--domain D] [--email E]... [--open] [--google-client-id ID --google-client-secret S] [--version vX.Y.Z] [--yes]
   mp add-user <email>          Tạo tài khoản đăng nhập (mật khẩu tạm in ra một lần)
   mp update [--version vX.Y.Z] Sao lưu, tải bản mới, khởi động lại; tự quay lại nếu lỗi
   mp rollback                  Quay lại bản trước lần update gần nhất

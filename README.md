@@ -114,7 +114,7 @@ Cập nhật:
 sudo mp update
 ```
 
-Chi tiết (tạo người dùng, Google, sao lưu/khôi phục, quay lại bản trước, cài extension): [`docs/operations.md`](docs/operations.md).
+Chi tiết (tạo người dùng, Google, mở cho mọi người, sao lưu/khôi phục, quay lại bản trước, cài extension): [`docs/operations.md`](docs/operations.md).
 
 ## SQLite
 

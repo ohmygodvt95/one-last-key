@@ -19,7 +19,8 @@ import { type ReactNode, createContext, useCallback, useContext, useEffect, useM
 export type AuthLike = {
   /** Restores an existing OIDC session (silently); null when signed out. */
   restore(): Promise<{ email: string } | null>;
-  login(): Promise<void>;
+  /** viaGoogle: skip Keycloak's form and go straight to Google (when the server has it). */
+  login(viaGoogle?: boolean): Promise<void>;
   logout(): Promise<void>;
   getToken(opts?: { forceRefresh?: boolean }): Promise<string>;
 };
@@ -39,7 +40,7 @@ export type Session = {
   account: Account | null;
   store: VaultStore | null;
   error: string | null;
-  login(): Promise<void>;
+  login(viaGoogle?: boolean): Promise<void>;
   setup(password: string): Promise<string>;
   confirmRecovery(): void;
   unlock(password: string): Promise<void>;
@@ -175,7 +176,7 @@ export function SessionProvider(props: {
       account,
       store,
       error,
-      login: () => auth.login(),
+      login: (viaGoogle) => auth.login(viaGoogle),
       setup: (password) =>
         guard(async () => {
           if (!account) throw new Error('no account');

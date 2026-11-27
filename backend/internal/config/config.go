@@ -2,7 +2,9 @@
 package config
 
 import (
+	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -23,6 +25,10 @@ type Config struct {
 	TrustedProxies []string
 	AllowedEmails  []string
 	CORSOrigins    []string
+	// MaxItemsPerUser caps items per user (MAX_ITEMS_PER_USER, default 5000; 0 = unlimited).
+	MaxItemsPerUser int
+	// GoogleLogin tells the web app to send users straight to Google (GOOGLE_IDP_ENABLED).
+	GoogleLogin bool
 }
 
 func Load() (Config, error) {
@@ -41,6 +47,12 @@ func Load() (Config, error) {
 	c.TrustedProxies = list(os.Getenv("TRUSTED_PROXIES"))
 	c.OIDCExtensionClientID = env("OIDC_EXTENSION_CLIENT_ID", "vault-extension")
 	c.OIDCJWKSURL = env("OIDC_JWKS_URL", c.OIDCIssuer+"/protocol/openid-connect/certs")
+	n, err := strconv.Atoi(env("MAX_ITEMS_PER_USER", "5000"))
+	if err != nil || n < 0 {
+		return c, fmt.Errorf("MAX_ITEMS_PER_USER must be a number >= 0, got %q", os.Getenv("MAX_ITEMS_PER_USER"))
+	}
+	c.MaxItemsPerUser = n
+	c.GoogleLogin, _ = strconv.ParseBool(os.Getenv("GOOGLE_IDP_ENABLED"))
 	return c, nil
 }
 

@@ -3,6 +3,7 @@ import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Button, Dialog, IconButton, Input } from '../components/ui';
 import { useT } from '../i18n';
+import { saveErrorText } from '../saveError';
 
 export function CategoryManager({ open, onOpenChange, store, categories }: { open: boolean; onOpenChange: (o: boolean) => void; store: VaultStore; categories: { id: string; name: string }[] }) {
   const t = useT();
@@ -15,7 +16,7 @@ export function CategoryManager({ open, onOpenChange, store, categories }: { ope
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(saveErrorText(t, e));
     }
   };
 

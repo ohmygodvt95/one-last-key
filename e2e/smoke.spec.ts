@@ -6,7 +6,7 @@ test.beforeEach(() => resetDb());
 test('web vault: sign in, set up, add, lock, unlock, trash, restore', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Đăng nhập' }).first().click();
 
   // Keycloak login form
   await page.locator('#username').fill('dev@example.com');

@@ -31,7 +31,7 @@ async function start() {
   createRoot(root).render(
     <StrictMode>
       <SessionProvider auth={auth} api={api}>
-        <App />
+        <App googleLogin={config.googleLogin} />
       </SessionProvider>
     </StrictMode>,
   );

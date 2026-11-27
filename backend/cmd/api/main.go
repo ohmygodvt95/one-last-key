@@ -37,9 +37,10 @@ func main() {
 	}
 	app := api.NewApp(api.Deps{
 		DB: db, Auth: authMW, CORSOrigins: cfg.CORSOrigins, TrustedProxies: cfg.TrustedProxies,
+		MaxItemsPerUser: cfg.MaxItemsPerUser,
 		Public: api.PublicConfig{
 			OIDCIssuer: cfg.OIDCPublicIssuer, ExtensionClientID: cfg.OIDCExtensionClientID,
-			WebURL: cfg.PublicWebURL, WebClientID: cfg.OIDCWebClientID,
+			WebURL: cfg.PublicWebURL, WebClientID: cfg.OIDCWebClientID, GoogleLogin: cfg.GoogleLogin,
 		},
 	})
 	go func() {

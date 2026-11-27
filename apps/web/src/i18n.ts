@@ -4,6 +4,49 @@ const vi = {
   appName: 'My Password',
   tagline: 'Kho mật khẩu của riêng bạn. Dữ liệu được mã hóa ngay trên máy bằng master password.',
   signIn: 'Đăng nhập',
+  signInGoogle: 'Đăng nhập bằng Google',
+  itemLimit: 'Kho đã đạt giới hạn số mục của máy chủ này. Hãy xóa hẳn bớt mục trong thùng rác hoặc mục không dùng nữa.',
+  landing: {
+    eyebrow: 'Mã nguồn mở · Mã hóa đầu cuối',
+    title: 'Mật khẩu của bạn, chỉ bạn đọc được.',
+    lead: 'My Password nhớ mọi mật khẩu, tự điền khi bạn đăng nhập và tạo mật khẩu mạnh cho tài khoản mới. Mọi thứ được mã hóa ngay trên máy bạn trước khi gửi đi.',
+    free: 'Miễn phí. Không cần tạo tài khoản mới.',
+    getExtension: 'Cài extension cho Chrome',
+    featuresTitle: 'Mọi thứ bạn cần ở một trình quản lý mật khẩu',
+    features: [
+      { title: 'Tự điền thông minh', body: 'Chọn tài khoản là cả tên đăng nhập lẫn mật khẩu được điền, đúng trang, đúng tên miền.' },
+      { title: 'Tự hỏi lưu tài khoản mới', body: 'Đăng ký hay đổi mật khẩu ở đâu, extension đề nghị lưu ngay tại đó.' },
+      { title: 'Sinh mật khẩu mạnh', body: 'Chọn độ dài, loại ký tự hoặc cụm từ dễ nhớ; một chạm để điền và lưu.' },
+      { title: 'Mã 2FA có sẵn', body: 'Lưu khóa xác thực hai bước cạnh mật khẩu và điền mã 6 số tự động.' },
+      { title: 'Kiểm tra sức khỏe', body: 'Tìm mật khẩu yếu, dùng lại, quá cũ hoặc đã lộ trong các vụ rò rỉ dữ liệu.' },
+      { title: 'Chuyển từ LastPass dễ dàng', body: 'Nhập file từ LastPass, Bitwarden hay Chrome, giữ cả ghi chú bảo mật và mã 2FA.' },
+    ],
+    howTitle: 'Máy chủ không đọc được mật khẩu của bạn',
+    how: [
+      { title: 'Bạn đặt master password', body: 'Nó chỉ nằm trong đầu bạn và không bao giờ được gửi đi.' },
+      { title: 'Mã hóa ngay trên máy', body: 'Mỗi mục được khóa bằng AES-256 trước khi rời trình duyệt.' },
+      { title: 'Máy chủ chỉ giữ bản mã', body: 'Kể cả người vận hành máy chủ cũng chỉ thấy dữ liệu vô nghĩa.' },
+    ],
+    warningTitle: 'Điều cần biết trước khi bắt đầu',
+    warning: 'Nếu quên master password, không ai lấy lại được dữ liệu giúp bạn — kể cả chúng tôi. Khi tạo kho, bạn sẽ nhận một mã khôi phục: hãy cất nó ở nơi an toàn.',
+    ctaTitle: 'Bắt đầu trong chưa đầy một phút',
+    terms: 'Điều khoản & quyền riêng tư',
+    source: 'Mã nguồn',
+    vaultPreview: 'Xem trước kho mật khẩu',
+  },
+  privacy: {
+    title: 'Điều khoản & quyền riêng tư',
+    back: 'Quay lại',
+    sections: [
+      { title: 'Máy chủ lưu gì', body: 'Máy chủ chỉ lưu bản mã của các mục trong kho và khóa đã được bọc bằng master password của bạn. Không ai trên máy chủ đọc được mật khẩu, ghi chú hay mã 2FA của bạn.' },
+      { title: 'Thông tin tài khoản', body: 'Email từ tài khoản Google (hoặc tài khoản đăng nhập) chỉ dùng để nhận diện bạn. Máy chủ cũng ghi nhận số lượng mục và thời điểm thay đổi để đồng bộ giữa các thiết bị.' },
+      { title: 'Master password và mã khôi phục', body: 'Master password không bao giờ được gửi lên máy chủ. Nếu quên cả master password lẫn mã khôi phục, không ai khôi phục được dữ liệu của bạn.' },
+      { title: 'Kiểm tra rò rỉ', body: 'Chỉ khi bạn bấm "Kiểm tra rò rỉ", trình duyệt gửi 5 ký tự đầu của mã băm SHA-1 mỗi mật khẩu tới Have I Been Pwned. Mật khẩu không bao giờ được gửi đi.' },
+      { title: 'Không cam kết hoạt động', body: 'Dịch vụ được cung cấp miễn phí, như hiện có, không cam kết thời gian hoạt động. Hãy định kỳ xuất bản sao lưu mã hóa (Cài đặt → Xuất dữ liệu).' },
+      { title: 'Giới hạn và sử dụng hợp lý', body: 'Mỗi tài khoản có giới hạn số mục. Tài khoản lạm dụng máy chủ có thể bị khóa.' },
+      { title: 'Xóa tài khoản', body: 'Cài đặt → Xóa tài khoản xóa ngay toàn bộ kho của bạn khỏi máy chủ (bản sao lưu của máy chủ hết hạn sau tối đa 30 ngày). Email đăng nhập vẫn còn trong hệ thống đăng nhập; muốn xóa hẳn, hãy liên hệ chủ máy chủ.' },
+    ],
+  },
   signOut: 'Đăng xuất',
   lock: 'Khóa',
   loading: 'Đang tải…',
@@ -247,6 +290,49 @@ const en: Dict = {
   appName: 'My Password',
   tagline: 'Your own password vault. Data is encrypted on this device with your master password.',
   signIn: 'Sign in',
+  signInGoogle: 'Sign in with Google',
+  itemLimit: 'Your vault has reached this server\'s item limit. Permanently delete items from the trash or ones you no longer need.',
+  landing: {
+    eyebrow: 'Open source · End-to-end encrypted',
+    title: 'Your passwords, readable only by you.',
+    lead: 'My Password remembers every password, fills them in when you sign in, and creates strong ones for new accounts. Everything is encrypted on your device before it leaves.',
+    free: 'Free. No new account to create.',
+    getExtension: 'Get the Chrome extension',
+    featuresTitle: 'Everything you expect from a password manager',
+    features: [
+      { title: 'Smart autofill', body: 'Pick an account and both username and password are filled — on the right page, for the right domain.' },
+      { title: 'Saves new logins for you', body: 'Sign up or change a password anywhere and the extension offers to save it right there.' },
+      { title: 'Strong password generator', body: 'Choose length, character sets or a memorable passphrase; fill and save in one click.' },
+      { title: 'Built-in 2FA codes', body: 'Keep two-factor keys next to passwords and fill the 6-digit code automatically.' },
+      { title: 'Password health', body: 'Find weak, reused, old or breached passwords.' },
+      { title: 'Easy move from LastPass', body: 'Import from LastPass, Bitwarden or Chrome, secure notes and 2FA keys included.' },
+    ],
+    howTitle: 'The server cannot read your passwords',
+    how: [
+      { title: 'You choose a master password', body: 'It stays in your head and is never sent anywhere.' },
+      { title: 'Encrypted on your device', body: 'Every item is locked with AES-256 before it leaves the browser.' },
+      { title: 'The server keeps ciphertext only', body: 'Even whoever runs the server sees nothing but noise.' },
+    ],
+    warningTitle: 'Know this before you start',
+    warning: 'If you forget your master password, nobody can recover your data for you — not even us. When you create your vault you get a recovery key: keep it somewhere safe.',
+    ctaTitle: 'Get started in under a minute',
+    terms: 'Terms & privacy',
+    source: 'Source code',
+    vaultPreview: 'Vault preview',
+  },
+  privacy: {
+    title: 'Terms & privacy',
+    back: 'Go back',
+    sections: [
+      { title: 'What the server stores', body: 'The server stores only the ciphertext of your vault items and your key wrapped with your master password. No one on the server can read your passwords, notes or 2FA keys.' },
+      { title: 'Account information', body: 'The email from your Google (or sign-in) account is used only to identify you. The server also records how many items you have and when they changed, to sync your devices.' },
+      { title: 'Master password and recovery key', body: 'Your master password is never sent to the server. If you lose both your master password and your recovery key, nobody can recover your data.' },
+      { title: 'Breach check', body: 'Only when you press "Check for breaches" does your browser send the first 5 characters of each password\'s SHA-1 hash to Have I Been Pwned. Passwords are never sent.' },
+      { title: 'No uptime promise', body: 'The service is free and provided as is, with no uptime commitment. Export an encrypted backup regularly (Settings → Export).' },
+      { title: 'Limits and fair use', body: 'Each account has an item limit. Accounts that abuse the server may be blocked.' },
+      { title: 'Deleting your account', body: 'Settings → Delete account removes your whole vault from the server at once (server backups expire within 30 days). Your sign-in email stays in the sign-in system; to have it removed too, contact the server owner.' },
+    ],
+  },
   signOut: 'Sign out',
   lock: 'Lock',
   loading: 'Loading…',
@@ -484,7 +570,7 @@ const en: Dict = {
 };
 
 export type Lang = 'vi' | 'en';
-const dicts: Record<Lang, Dict> = { vi, en };
+export const dicts: Record<Lang, Dict> = { vi, en };
 
 function readLang(): Lang {
   try {
