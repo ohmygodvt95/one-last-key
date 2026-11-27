@@ -4,6 +4,7 @@ import {
   type ImportPlan,
   type ParsedImport,
   type VaultStore,
+  IMPORT_MAX_BYTES,
   ImportFormatError,
   WrongPasswordError,
   decryptExport,
@@ -40,6 +41,11 @@ export function ImportSection({ store }: { store: VaultStore }) {
   async function onFile(f: File | undefined) {
     if (!f) return;
     setError(null);
+    // Checked before the file is read: an import file is untrusted and could be anything.
+    if (f.size > IMPORT_MAX_BYTES) {
+      if (fileRef.current) fileRef.current.value = '';
+      return setError(t.importErrors.too_large);
+    }
     const text = await f.text();
     try {
       await preview(f.name, detectAndParse(text));
@@ -141,6 +147,12 @@ export function ImportSection({ store }: { store: VaultStore }) {
                 <dd data-testid="count-profiles" className="text-right tabular-nums">{step.plan.profiles.length}</dd>
               </>
             )}
+            {step.plan.cards.length > 0 && (
+              <>
+                <dt className="text-fg-muted">{t.cardsToImport}</dt>
+                <dd data-testid="count-cards" className="text-right tabular-nums">{step.plan.cards.length}</dd>
+              </>
+            )}
             <dt className="text-fg-muted">{t.duplicatesSkipped}</dt>
             <dd data-testid="count-duplicates" className="text-right tabular-nums">{step.plan.duplicates}</dd>
             {step.plan.totpAdds.length > 0 && (
@@ -159,6 +171,12 @@ export function ImportSection({ store }: { store: VaultStore }) {
               <>
                 <dt className="text-fg-muted">{t.emptyRowsSkipped}</dt>
                 <dd className="text-right tabular-nums">{step.parsed.skipped.filter((s) => s.reason === 'empty').length}</dd>
+              </>
+            )}
+            {step.parsed.skipped.some((s) => s.reason === 'unsupported') && (
+              <>
+                <dt className="text-fg-muted">{t.unsupportedSkipped}</dt>
+                <dd data-testid="count-unsupported" className="text-right tabular-nums">{step.parsed.skipped.filter((s) => s.reason === 'unsupported').length}</dd>
               </>
             )}
             {step.plan.newCategories.length > 0 && (

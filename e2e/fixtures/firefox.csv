@@ -1,0 +1,4 @@
+"url","username","password","httpRealm","formActionOrigin","guid","timeCreated","timeLastUsed","timePasswordChanged"
+"https://ib.saomai.example","an.nguyen","Kho-Bau-Rat-Dai-4471",,"https://ib.saomai.example","{11111111-2222-3333-4444-555555555555}","1735718400000","1780000000000","1748764800000"
+"https://forum.example","an","Mot,Mat-Khau ""Dai"" 11",,"","{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}","1738396800000","1780000000000","1738396800000"
+"chrome://FirefoxAccounts","abcdef0123456789","{""version"":1}","Firefox Accounts credentials",,"{99999999-0000-0000-0000-000000000000}","1738396800000","1780000000000","1738396800000"

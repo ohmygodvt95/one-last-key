@@ -1,0 +1,7 @@
+folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+Tài chính,1,login,Ngân hàng Sao Mai,Hỏi tổng đài 1900 0000,"Mã khách hàng: KH-7781
+PIN: 904512",0,"https://ib.saomai.example/login,https://app.saomai.example",an.nguyen,Kho-Bau-Rat-Dai-4471,GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ
+,,login,Diễn đàn,,,0,https://forum.example,an,"Mot,Mat-Khau ""Dai"" 11",
+Công việc/Dự án,,note,Wifi văn phòng,"SSID: VanPhong
+mật khẩu: cà-phê-sữa-đá",,0,,,,
+,,login,,,,0,,,,

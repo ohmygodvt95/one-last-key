@@ -1,0 +1,5 @@
+"Group","Title","Username","Password","URL","Notes","TOTP","Icon","Last Modified","Created"
+"Kho/Tài chính","Ngân hàng Sao Mai","an.nguyen","Kho-Bau-Rat-Dai-4471","https://ib.saomai.example/login","Hỏi tổng đài 1900 0000","otpauth://totp/SaoMai:an?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=30&digits=6&issuer=SaoMai","0","2026-06-01T08:00:00Z","2025-01-01T08:00:00Z"
+"Kho","Diễn đàn","an","Mot,Mat-Khau ""Dai"" 11","https://forum.example","","","0","2026-05-01T08:00:00Z","2025-02-01T08:00:00Z"
+"Kho/Công việc/Dự án","Máy chủ thử nghiệm","root","Ba-Mat-Khau-Dai-33","","dòng 1
+dòng 2","","0","2026-04-01T08:00:00Z","2025-03-01T08:00:00Z"

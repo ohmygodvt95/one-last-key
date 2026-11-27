@@ -1,0 +1,47 @@
+{
+  "encrypted": false,
+  "folders": [
+    { "id": "f-1", "name": "Tài chính" },
+    { "id": "f-2", "name": "Công việc/Dự án" }
+  ],
+  "items": [
+    {
+      "id": "i-1", "organizationId": null, "folderId": "f-1", "type": 1, "reprompt": 0,
+      "name": "Ngân hàng Sao Mai", "notes": "Hỏi tổng đài 1900 0000", "favorite": true,
+      "fields": [
+        { "name": "Mã khách hàng", "value": "KH-7781", "type": 0, "linkedId": null },
+        { "name": "PIN", "value": "904512", "type": 1, "linkedId": null },
+        { "name": "Nhận sao kê", "value": "true", "type": 2, "linkedId": null },
+        { "name": "Linked", "value": null, "type": 3, "linkedId": 100 }
+      ],
+      "login": {
+        "uris": [{ "match": null, "uri": "https://ib.saomai.example/login" }, { "match": 1, "uri": "https://app.saomai.example" }],
+        "username": "an.nguyen", "password": "Kho-Bau-Rat-Dai-4471", "totp": "otpauth://totp/SaoMai:an?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=SaoMai"
+      },
+      "passwordHistory": [{ "lastUsedDate": "2026-03-01T08:00:00.000Z", "password": "mat-khau-cu-1" }],
+      "revisionDate": "2026-06-01T08:00:00.000Z", "creationDate": "2025-01-01T08:00:00.000Z", "deletedDate": null
+    },
+    {
+      "id": "i-2", "folderId": null, "type": 1, "name": "Diễn đàn", "notes": null, "favorite": false,
+      "login": { "uris": [], "username": "an", "password": "Mot-Mat-Khau-Dai-11", "totp": null },
+      "archivedDate": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "i-3", "folderId": "f-2", "type": 2, "name": "Wifi văn phòng", "notes": "SSID: VanPhong\nmật khẩu: cà-phê-sữa-đá", "favorite": false,
+      "secureNote": { "type": 0 }
+    },
+    {
+      "id": "i-4", "folderId": "f-1", "type": 3, "name": "Thẻ Visa Sao Mai", "notes": "Thẻ phụ", "favorite": false,
+      "card": { "cardholderName": "NGUYEN VAN AN", "brand": "Visa", "number": "4111 1111 1111 1111", "expMonth": "3", "expYear": "2031", "code": "737" }
+    },
+    {
+      "id": "i-5", "folderId": null, "type": 4, "name": "Nhà riêng", "notes": null, "favorite": false,
+      "identity": {
+        "title": "Ông", "firstName": "An", "middleName": "Văn", "lastName": "Nguyễn", "address1": "12 Đường Hoa Sữa", "address2": null, "address3": null,
+        "city": "Đà Nẵng", "state": "Đà Nẵng", "postalCode": "550000", "country": "VN", "company": "Công ty Sao Mai", "email": "an@saomai.example", "phone": "0900 000 001",
+        "ssn": null, "username": null, "passportNumber": null, "licenseNumber": null
+      }
+    },
+    { "id": "i-6", "folderId": null, "type": 5, "name": "Khóa SSH", "notes": null, "favorite": false, "sshKey": { "privateKey": "invented", "publicKey": "invented", "keyFingerprint": "invented" } }
+  ]
+}
