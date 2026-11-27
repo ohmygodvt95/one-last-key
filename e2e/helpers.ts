@@ -10,7 +10,7 @@ export function resetDb() {
 
 export async function signIn(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Đăng nhập' }).first().click();
   await page.locator('#username').fill('dev@example.com');
   await page.locator('#password').fill('devpassword');
   await page.locator('#kc-login').click();

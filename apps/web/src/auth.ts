@@ -1,13 +1,15 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts';
-import type { RuntimeConfig } from './config';
+import { type RuntimeConfig, signinArgs } from './config';
 import type { AuthLike } from './session';
 
 const origin = window.location.origin;
 
 export let userManager: UserManager;
+let googleLogin = false;
 
 // Tokens live only in memory; a reload restores the session silently from Keycloak.
 export function initAuth(config: RuntimeConfig) {
+  googleLogin = config.googleLogin;
   userManager = new UserManager({
   authority: config.oidcAuthority,
   client_id: config.oidcClientId,
@@ -48,7 +50,7 @@ async function restoreOnce(): Promise<{ email: string } | null> {
 export const auth: AuthLike = {
   // Single-flight: React StrictMode runs effects twice, and a code callback can only be redeemed once.
   restore: () => (restoring ??= restoreOnce().finally(() => (restoring = null))),
-  login: () => userManager.signinRedirect(),
+  login: () => userManager.signinRedirect(signinArgs(googleLogin)),
   async logout() {
     await userManager.signoutRedirect().catch(() => userManager.removeUser());
   },

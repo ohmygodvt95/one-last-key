@@ -78,6 +78,15 @@ if "$MP" update --version local > /dev/null 2>&1; then fail "update must stop wh
 dc start mysql >/dev/null 2>&1; wait_mysql || fail "mysql back"
 ok "failed backups are errors and stop updates; backups are private"
 
+# Two backups in the same second (restore takes one first) must not share a file.
+FROZEN=$(mktemp -d)
+printf '#!/bin/sh\ncase "$1" in +%%Y*) echo 20260101-120000 ;; *) exec /bin/date "$@" ;; esac\n' > "$FROZEN/date"
+chmod +x "$FROZEN/date"
+b1=$(PATH="$FROZEN:$PATH" "$MP" backup | sed -n 's/.*Đã sao lưu: //p')
+b2=$(PATH="$FROZEN:$PATH" "$MP" backup | sed -n 's/.*Đã sao lưu: //p')
+[ -n "$b1" ] && [ -f "$b1" ] && [ -f "$b2" ] && [ "$b1" != "$b2" ] || fail "same-second backups must get different files: $b1 $b2"
+rm -f "$b1" "$b2"; rm -rf "$FROZEN"
+
 # Restore is exact and refuses a corrupt file before stopping anything.
 "$MP" backup > /dev/null
 q "CREATE TABLE vault.after_backup (x int);"
@@ -144,5 +153,19 @@ if MP_HEALTH_TIMEOUT=60 "$MP" update --version broken > "$MP_HOME/broken.log" 2>
 grep -q "quay lại" "$MP_HOME/broken.log" || fail "broken update rolls back"
 curl -sk https://localhost/api/v1/config | grep -q oidcIssuer || fail "service after automatic rollback"
 ok "a failing update rolls back automatically"
+
+"$MP" setup --open > "$MP_HOME/open.log" 2>&1 || { cat "$MP_HOME/open.log"; fail "setup --open"; }
+grep -q '^OPEN_SIGNUP=true$' "$MP_HOME/.env" || fail "--open records OPEN_SIGNUP=true"
+grep -q '^ALLOWED_EMAILS=$' "$MP_HOME/.env" || fail "--open clears the allowlist"
+grep -q "Chưa giới hạn email" "$MP_HOME/open.log" && fail "--open is deliberate: no allowlist warning"
+"$MP" setup > "$MP_HOME/open2.log" 2>&1 || fail "re-run in open mode"
+grep -q "Chưa giới hạn email" "$MP_HOME/open2.log" && fail "re-running setup keeps open mode quietly"
+"$MP" add-user open@example.com > /dev/null || fail "add-user in open mode"
+grep -q '^ALLOWED_EMAILS=$' "$MP_HOME/.env" || fail "add-user must not close an open server"
+curl -sk https://localhost/api/v1/config | grep -q '"googleLogin":false' || fail "config reports googleLogin"
+"$MP" setup --email owner@example.com > /dev/null 2>&1 || fail "setup --email"
+grep -q '^OPEN_SIGNUP=false$' "$MP_HOME/.env" || fail "--email turns open mode off"
+grep -q '^ALLOWED_EMAILS=owner@example.com$' "$MP_HOME/.env" || fail "--email sets the allowlist"
+ok "setup --open opens sign-up deliberately; --email closes it"
 
 echo "all mp tests passed"

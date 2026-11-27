@@ -59,6 +59,8 @@ services:
       OIDC_JWKS_URL: http://keycloak:8080/realms/my-password/protocol/openid-connect/certs
       OIDC_AUDIENCE: vault-api
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      MAX_ITEMS_PER_USER: ${MAX_ITEMS_PER_USER:-5000}
+      GOOGLE_IDP_ENABLED: ${GOOGLE_IDP_ENABLED:-false}
       CORS_ORIGINS: http://localhost:5173
       PUBLIC_WEB_URL: http://localhost:5173
     ports: ["8080:8080"]

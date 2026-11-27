@@ -20,6 +20,8 @@ type PublicConfig struct {
 	ExtensionClientID string `json:"extensionClientId"`
 	WebURL            string `json:"webUrl"`
 	WebClientID       string `json:"webClientId"`
+	// GoogleLogin: the web app sends users straight to Google (Keycloak kc_idp_hint).
+	GoogleLogin bool `json:"googleLogin"`
 }
 
 // RateLimit caps requests per authenticated user and, for public routes, per IP.
@@ -39,18 +41,21 @@ type Deps struct {
 	Auth           fiber.Handler
 	CORSOrigins    []string
 	Now            func() time.Time
+	// MaxItemsPerUser caps the items (trashed included, purged excluded) one user can create; 0 = no cap.
+	MaxItemsPerUser int
 }
 
 type server struct {
-	db  *gorm.DB
-	now func() time.Time
+	db       *gorm.DB
+	now      func() time.Time
+	maxItems int
 }
 
 func NewApp(d Deps) *fiber.App {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	s := &server{db: d.DB, now: d.Now}
+	s := &server{db: d.DB, now: d.Now, maxItems: d.MaxItemsPerUser}
 	cfg := fiber.Config{BodyLimit: 256 * 1024, ErrorHandler: errorHandler}
 	if len(d.TrustedProxies) > 0 {
 		cfg.TrustProxy = true

@@ -234,7 +234,7 @@ function EditItem({ initial, categories, store, onSave, onCancel }: { initial: L
       // passwordUpdatedAt and history are maintained by withPasswordChange on save.
       await onSave({ ...d, name, urls, totp: totp || undefined });
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'item_too_large' ? t.itemTooLarge : `${t.saveFailed}: ${err instanceof Error ? err.message : String(err)}`);
+      setError(err instanceof ApiError && err.code === 'item_too_large' ? t.itemTooLarge : err instanceof ApiError && err.code === 'item_limit' ? t.itemLimit : `${t.saveFailed}: ${err instanceof Error ? err.message : String(err)}`);
       setBusy(false);
     }
   }

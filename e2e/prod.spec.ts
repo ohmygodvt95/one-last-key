@@ -10,7 +10,7 @@ test('production stack: first login, create vault, add, reload, unlock', async (
   test.skip(!url || !home, 'set PROD_URL and MP_HOME');
   const tempPassword = readFileSync(`${home}/user-password`, 'utf8').trim();
   await page.goto(url!);
-  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await page.getByRole('button', { name: 'Đăng nhập' }).first().click();
   await page.locator('#username').fill('user@example.com');
   await page.locator('#password').fill(tempPassword);
   await page.locator('#kc-login').click();

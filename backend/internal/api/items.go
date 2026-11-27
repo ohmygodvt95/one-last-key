@@ -96,7 +96,10 @@ func (s *server) sync(c fiber.Ctx) error {
 	return c.JSON(resp)
 }
 
-var errConflict = errors.New("conflict")
+var (
+	errConflict  = errors.New("conflict")
+	errItemLimit = errors.New("item limit")
+)
 
 func validID(id string) bool {
 	u, err := uuid.Parse(id)
@@ -146,9 +149,21 @@ func (s *server) putItem(c fiber.Ctx) error {
 			out.Data, out.Revision, out.UpdatedAt = req.Data, rev, now
 			return tx.Save(&out).Error
 		}
+		if s.maxItems > 0 { // counted under the user-row lock taken by bumpRevision
+			var n int64
+			if err := tx.Model(&store.VaultItem{}).Where("user_id = ? AND purged_at IS NULL", uid).Count(&n).Error; err != nil {
+				return err
+			}
+			if n >= int64(s.maxItems) {
+				return errItemLimit
+			}
+		}
 		out = store.VaultItem{UserID: uid, ID: id, Data: req.Data, Revision: rev, CreatedAt: now, UpdatedAt: now}
 		return tx.Create(&out).Error
 	})
+	if errors.Is(err, errItemLimit) {
+		return apiError(c, fiber.StatusForbidden, "item_limit")
+	}
 	if errors.Is(err, errConflict) {
 		body := fiber.Map{"error": "conflict"}
 		if current.ID != "" {
