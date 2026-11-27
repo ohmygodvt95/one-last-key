@@ -173,7 +173,7 @@ export function SaveBar({ frameId, token }: { frameId: number; token: string }) 
                   <span className="truncate">{info.username || '—'}</span>
                 )}
               </Row>
-              <Row label={info.decision === 'update' ? t.newPassword : t.password}>
+              <Row label={t.password}>
                 <span data-testid="save-password" className="min-w-0 flex-1 py-1.5 text-ui">
                   {password === null ? <span className="font-mono tracking-widest text-fg-muted">••••••••••</span> : <PasswordText value={password} />}
                 </span>

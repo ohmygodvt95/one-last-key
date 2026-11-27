@@ -19,6 +19,7 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       const serverUrl = normalizeServer(msg.url);
       const config = await loadConfig(serverUrl);
       await signOut();
+      await lock(); // drops the decrypted store of the old server and clears the badges
       await removeLocal('account', 'snapshot', 'recent');
       await setLocal({ serverUrl, config });
       return getState();

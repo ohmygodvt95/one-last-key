@@ -11,7 +11,7 @@ import { VaultScreen } from './Vault';
 /** The popup frame: a fixed size, so it does not jump between screens. */
 export function Shell({ lead, actions, bare, children }: { lead?: ReactNode; actions?: ReactNode; /** No brand bar: the screen brings its own header (detail, edit). */ bare?: boolean; children: ReactNode }) {
   return (
-    <div className="flex h-[560px] w-[360px] flex-col overflow-hidden bg-surface-raised text-fg">
+    <div className="mx-auto flex h-[560px] w-[360px] flex-col overflow-hidden bg-surface-raised text-fg">
       {!bare && (
         <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-3">
           <LogoTile size={22} />
