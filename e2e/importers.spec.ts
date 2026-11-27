@@ -19,7 +19,7 @@ test('Bitwarden JSON: logins, a card, a note, a profile, custom fields and the a
   await openImport(page);
   await choose(page, fixture('bitwarden.json'));
   await expect(page.getByTestId('import-preview')).toBeVisible();
-  await expect(page.getByText('Bitwarden (JSON)')).toBeVisible();
+  await expect(page.getByText('· Bitwarden (JSON)')).toBeVisible();
   await expect(page.getByTestId('count-import')).toHaveText('2');
   await expect(page.getByTestId('count-cards')).toHaveText('1');
   await expect(page.getByTestId('count-profiles')).toHaveText('1');
@@ -66,7 +66,7 @@ for (const f of [
     await openImport(page);
     await choose(page, fixture(f.file));
     await expect(page.getByTestId('import-preview')).toBeVisible();
-    await expect(page.getByText(f.source)).toBeVisible();
+    await expect(page.getByText(`· ${f.source}`)).toBeVisible();
     await expect(page.getByTestId('count-import')).toHaveText(f.logins);
     if (f.notes) await expect(page.getByTestId('count-notes')).toHaveText(f.notes);
     await page.getByRole('button', { name: 'Nhập', exact: true }).click();
