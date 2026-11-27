@@ -9,8 +9,8 @@ describe('loadConfig', () => {
   });
 
   it('asks the server when the build has no identity settings (production)', async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ oidcIssuer: 'https://vault.example/auth/realms/my-password', webClientId: 'vault-web' })));
-    expect(await loadConfig({}, f)).toEqual({ apiUrl: '', oidcAuthority: 'https://vault.example/auth/realms/my-password', oidcClientId: 'vault-web', googleLogin: false });
+    const f = vi.fn(async () => new Response(JSON.stringify({ oidcIssuer: 'https://sso.vault.example/realms/onelastkey', webClientId: 'vault-web' })));
+    expect(await loadConfig({}, f)).toEqual({ apiUrl: '', oidcAuthority: 'https://sso.vault.example/realms/onelastkey', oidcClientId: 'vault-web', googleLogin: false });
     expect(f).toHaveBeenCalledWith('/api/v1/config');
   });
 
@@ -20,14 +20,14 @@ describe('loadConfig', () => {
     const f = vi.fn(async () =>
       ++n < 3
         ? new Response('{"error":"rate_limited"}', { status: 429, headers: { 'Retry-After': '1' } })
-        : new Response(JSON.stringify({ oidcIssuer: 'https://x/auth/realms/r', webClientId: 'w' })),
+        : new Response(JSON.stringify({ oidcIssuer: 'https://sso.x/realms/r', webClientId: 'w' })),
     );
-    expect(await loadConfig({}, f, async (ms) => void waits.push(ms))).toMatchObject({ oidcAuthority: 'https://x/auth/realms/r' });
+    expect(await loadConfig({}, f, async (ms) => void waits.push(ms))).toMatchObject({ oidcAuthority: 'https://sso.x/realms/r' });
     expect(waits).toEqual([1000, 1000]);
   });
 
   it('passes on whether the server sends users straight to Google', async () => {
-    const f = async () => new Response(JSON.stringify({ oidcIssuer: 'https://x/auth/realms/r', googleLogin: true }));
+    const f = async () => new Response(JSON.stringify({ oidcIssuer: 'https://sso.x/realms/r', googleLogin: true }));
     expect((await loadConfig({}, f)).googleLogin).toBe(true);
     expect((await loadConfig({ VITE_OIDC_AUTHORITY: 'http://kc/realms/x', VITE_GOOGLE_LOGIN: 'true' }, f)).googleLogin).toBe(true);
   });

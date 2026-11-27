@@ -153,7 +153,7 @@ test('export encrypted and plain, then restore into a fresh vault', async ({ pag
   const encDl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Xuất file' }).click();
   const enc = await encDl;
-  expect(enc.suggestedFilename()).toMatch(/^my-password-export-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(enc.suggestedFilename()).toMatch(/^one-last-key-export-\d{4}-\d{2}-\d{2}\.json$/);
   const encText = readFileSync((await enc.path())!, 'utf8');
   const encJson = JSON.parse(encText);
   expect(encJson).toMatchObject({ format: 'my-password-export', version: 1, encrypted: true });
@@ -183,7 +183,7 @@ test('export encrypted and plain, then restore into a fresh vault', async ({ pag
   await expect(page.getByText('Sai mật khẩu file.')).toBeVisible();
   await page.getByLabel('Mật khẩu của file').fill('backup password 42');
   await page.getByRole('button', { name: 'Giải mã' }).click();
-  await expect(page.getByText('My Password (JSON)')).toBeVisible();
+  await expect(page.getByText('One Last Key (JSON)')).toBeVisible();
   await expect(page.getByTestId('count-import')).toHaveText('4');
   await expect(page.getByTestId('new-categories')).toHaveText('Ngân hàng, Notes'); // Notes: folder of the secure note
   await page.getByRole('button', { name: 'Nhập', exact: true }).click();

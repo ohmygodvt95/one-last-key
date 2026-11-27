@@ -100,7 +100,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'mp-generate', title: 'Tạo mật khẩu mạnh và điền / Generate & fill', contexts: ['editable'] });
-    chrome.contextMenus.create({ id: 'mp-open', title: 'Mở My Password / Open web vault', contexts: ['action'] });
+    chrome.contextMenus.create({ id: 'mp-open', title: 'Mở One Last Key / Open web vault', contexts: ['action'] });
   });
 });
 chrome.contextMenus.onClicked.addListener((info, tab) => void handleContextMenu(info, tab));

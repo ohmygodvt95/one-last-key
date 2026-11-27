@@ -32,12 +32,12 @@ export function ExportSection({ store }: { store: VaultStore }) {
     try {
       const plain = buildPlainExport(store.items());
       if (mode === 'encrypted') {
-        downloadJson(`my-password-export-${today()}.json`, await encryptExport(plain, pw));
+        downloadJson(`one-last-key-export-${today()}.json`, await encryptExport(plain, pw));
         setPw('');
         setConfirm('');
         setTouched(false);
       } else {
-        downloadJson(`my-password-export-${today()}-plain.json`, plain);
+        downloadJson(`one-last-key-export-${today()}-plain.json`, plain);
         setAck(false);
       }
       setDone(true);

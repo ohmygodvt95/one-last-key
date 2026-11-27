@@ -89,7 +89,7 @@ function ServerScreen({ onDone, initial }: { onDone: (s: StateInfo) => void; ini
       <form onSubmit={submit} className="space-y-3">
         <h1 className="text-base font-semibold">{t.serverTitle}</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{t.serverBody}</p>
-        <Field label={t.serverUrl}>{(id) => <Input id={id} autoFocus placeholder="https://vault.example.com" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />}</Field>
+        <Field label={t.serverUrl}>{(id) => <Input id={id} autoFocus placeholder="https://onelastkey.com" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />}</Field>
         {error && <Alert>{error}</Alert>}
         <Button type="submit" className="w-full" disabled={busy || !url.trim()}>
           {busy ? t.connecting : t.connect}

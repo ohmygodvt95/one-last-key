@@ -66,7 +66,7 @@ function VaultPreview() {
           <span className="size-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
           <span className="size-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
           <div className="ml-3 flex h-6 flex-1 items-center gap-1.5 rounded-md bg-zinc-100 px-2 text-[11px] text-zinc-400 dark:bg-zinc-800">
-            <Lock size={11} /> my-password
+            <Lock size={11} /> onelastkey.com
           </div>
         </div>
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">

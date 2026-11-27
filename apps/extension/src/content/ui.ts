@@ -12,8 +12,8 @@ export class FieldIcon {
     const root = this.host.attachShadow({ mode: 'closed' });
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.title = 'My Password';
-    btn.setAttribute('aria-label', 'My Password');
+    btn.title = 'One Last Key';
+    btn.setAttribute('aria-label', 'One Last Key');
     btn.innerHTML = ICON_SVG;
     Object.assign(btn.style, { all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px' });
     btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the field
@@ -49,7 +49,7 @@ export class MenuFrame {
     this.frame = document.createElement('iframe');
     this.frame.setAttribute('data-mp-menu', '');
     this.frame.src = src;
-    this.frame.title = 'My Password';
+    this.frame.title = 'One Last Key';
     Object.assign(this.frame.style, {
       position: 'absolute', zIndex: Z, width: '320px', height: '120px', border: '0', borderRadius: '12px',
       boxShadow: '0 10px 30px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.08)', colorScheme: 'normal', background: 'transparent',
@@ -79,7 +79,7 @@ export class SaveBarFrame {
     this.frame = document.createElement('iframe');
     this.frame.setAttribute('data-mp-savebar', '');
     this.frame.src = src;
-    this.frame.title = 'My Password';
+    this.frame.title = 'One Last Key';
     Object.assign(this.frame.style, {
       position: 'fixed', zIndex: Z, top: '12px', right: '12px', width: '360px', maxWidth: 'calc(100vw - 24px)', height: '150px',
       border: '0', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.08)', colorScheme: 'normal',
