@@ -1,8 +1,13 @@
 @import 'tailwindcss';
 @import '@my-password/ui/theme.css';
 
-/* The popup and in-page frames sit on a raised surface, not the page background. */
-body {
+/*
+ * Chrome styles extension pages itself (body: the system font at 75%), with rules that beat
+ * anything inside a cascade layer. So the body font is set here, outside the layers.
+ * The popup and in-page frames sit on a raised surface, not the page background.
+ */
+html > body {
+  font-family: var(--font-sans);
   background-color: var(--olk-surface-raised);
 }
 

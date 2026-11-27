@@ -222,7 +222,9 @@ function Vault() {
         <IconButton label={t.categories} className="md:hidden" onClick={() => setNavOpen(true)}>
           <MenuIcon size={18} />
         </IconButton>
-        <Logo size={24} name={t.appName} className="hidden w-52 shrink-0 md:flex" />
+        <div className="hidden w-52 shrink-0 md:block">
+          <Logo size={24} name={t.appName} />
+        </div>
         <SearchInput ref={searchRef} value={query} onValueChange={setQuery} placeholder={t.search} aria-label={t.search} className="max-w-xl min-w-0 flex-1" />
         <Button size="sm" onClick={startNew} className="shrink-0">
           <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
