@@ -97,8 +97,10 @@ docker compose -f deploy/compose.dev.yaml up -d --build
 ```
 
 ```bash
-pnpm --filter extension build && pnpm --filter e2e test
+pnpm --filter extension build:e2e && pnpm --filter e2e test
 ```
+
+`build:e2e` dựng extension không có máy chủ mặc định (file `apps/extension/.env.e2e`), để test không bao giờ gọi tới máy chủ chính thức.
 
 Với stack chạy trên cổng khác (ví dụ ở trên), chỉ cho e2e biết địa chỉ mới. `E2E_SITE_A_PORT` và `E2E_SITE_B_PORT` (mặc định 8090, 8091) đổi cổng của hai trang thử nếu cần:
 
@@ -112,7 +114,15 @@ E2E_BASE_URL=http://localhost:15173 E2E_API_URL=http://localhost:18080 E2E_MYSQL
 pnpm --filter extension build
 ```
 
-Nạp thư mục `apps/extension/dist` ở `chrome://extensions` (bật *Developer mode* → *Load unpacked*). Trong popup, nhập máy chủ `http://localhost:8080`.
+Nạp thư mục `apps/extension/dist` ở `chrome://extensions` (bật *Developer mode* → *Load unpacked*).
+
+Bản build mặc định tự kết nối tới máy chủ trong `VITE_DEFAULT_SERVER_URL` (file `apps/extension/.env.production`, hiện là `https://onelastkey.com`) ngay lần mở đầu tiên, không hỏi địa chỉ. Khi phát triển, build với máy chủ dev, hoặc để trống để popup hỏi địa chỉ trước như cũ:
+
+```bash
+VITE_DEFAULT_SERVER_URL=http://localhost:8080 pnpm --filter extension build
+```
+
+Nếu không kết nối được máy chủ mặc định, popup hiện màn hình nhập địa chỉ kèm lỗi. Ở màn hình đăng nhập, "Đổi máy chủ" vẫn cho trỏ sang máy chủ khác.
 
 ## Triển khai production
 

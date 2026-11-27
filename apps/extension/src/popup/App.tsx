@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, FolderClosed, Globe, History, 
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { errorText, t } from '../i18n';
 import { type ItemSummary, type ListResult, type LoginForm, type StateInfo, rpc } from '../shared/messages';
+import { type AutoConnect, DEFAULT_SERVER_URL, serverScreenInitial, serverStep } from './defaultServer';
 import { Generator } from './Generator';
 
 function Shell({ children, header, toolbar, tall }: { children: ReactNode; header?: ReactNode; toolbar?: ReactNode; tall?: boolean }) {
@@ -32,10 +33,29 @@ export function App() {
   }, []);
   useEffect(() => void refresh(), [refresh]);
 
-  if (!state) return <Shell>{error ? <Alert>{error}</Alert> : <p className="p-4 text-sm text-fg-subtle">{t.loading}</p>}</Shell>;
+  // First run: connect to the build's default server without asking (see defaultServer.ts).
+  const [auto, setAuto] = useState<AutoConnect>('idle');
+  const [autoError, setAutoError] = useState<string | null>(null);
+  const step = state ? serverStep(state, DEFAULT_SERVER_URL, auto) : null;
+  useEffect(() => {
+    if (step !== 'connect' || auto !== 'idle') return;
+    setAuto('connecting');
+    rpc<StateInfo>({ type: 'setServer', url: DEFAULT_SERVER_URL }).then(
+      (next) => {
+        setState(next);
+        setAuto('idle');
+      },
+      (e) => {
+        setAutoError(errorText(e));
+        setAuto('failed');
+      },
+    );
+  }, [step, auto]);
+
+  if (!state || step === 'connect') return <Shell>{error ? <Alert>{error}</Alert> : <p className="p-4 text-sm text-fg-subtle">{t.loading}</p>}</Shell>;
   switch (state.status) {
     case 'noServer':
-      return <ServerScreen onDone={setState} initial={state.serverUrl ?? DEFAULT_SERVER} />;
+      return <ServerScreen onDone={setState} initial={serverScreenInitial(state, DEFAULT_SERVER_URL)} initialError={auto === 'failed' ? autoError : null} />;
     case 'signedOut':
       return <SignInScreen state={state} onChangeServer={() => setState({ ...state, status: 'noServer' })} />;
     case 'needsSetup':
@@ -66,13 +86,10 @@ function SignOutButton({ onDone }: { onDone: (s: StateInfo) => void }) {
   );
 }
 
-// Prefilled on first run; the user can still point the extension at another server.
-const DEFAULT_SERVER = 'https://mypass.wow.id.vn';
-
-function ServerScreen({ onDone, initial }: { onDone: (s: StateInfo) => void; initial: string }) {
+function ServerScreen({ onDone, initial, initialError = null }: { onDone: (s: StateInfo) => void; initial: string; initialError?: string | null }) {
   const [url, setUrl] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);

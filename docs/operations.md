@@ -211,9 +211,15 @@ Mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-ext
 
 1. Giải nén file.
 2. Mở `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`), bật *Developer mode*, chọn *Load unpacked* rồi trỏ tới thư mục vừa giải nén.
-3. Bấm biểu tượng One Last Key, nhập `https://<tên miền>` (ví dụ `https://onelastkey.com`), đăng nhập và mở khóa.
+3. Bấm biểu tượng One Last Key, đăng nhập và mở khóa. Extension tự kết nối tới `https://onelastkey.com`; dùng máy chủ riêng thì bấm "Đổi máy chủ" và nhập `https://<tên miền>`.
 
 ID của extension cố định (`nppnocpnpddidnhpgpbjkmmcnmoooohk`) và đã được khai báo sẵn trong Keycloak.
+
+Bản phát hành tự kết nối tới `https://onelastkey.com` ở lần mở đầu tiên. Người dùng máy chủ riêng bấm "Đổi máy chủ" ở màn hình đăng nhập rồi nhập địa chỉ của mình. Nếu bạn tự host và muốn phát cho người dùng một bản trỏ sẵn về máy chủ của mình, tự build extension với biến `VITE_DEFAULT_SERVER_URL` (đặt rỗng thì popup hỏi địa chỉ trước):
+
+```bash
+VITE_DEFAULT_SERVER_URL=https://vault.example.com pnpm --filter extension build
+```
 
 ## Phát hành phiên bản mới (cho người phát triển)
 
