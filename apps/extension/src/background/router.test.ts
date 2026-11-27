@@ -14,6 +14,10 @@ describe('message routing', () => {
     expect(allowedFromSender({ type: 'authCallback' }, page('callback.html?code=x', true))).toBe(true);
     expect(allowedFromSender({ type: 'cs:hello' }, { id: 'test', url: 'https://x.example/', tab: { id: 1 } } as chrome.runtime.MessageSender)).toBe(true);
     expect(allowedFromSender({ type: 'reveal' }, { id: 'test', url: 'https://x.example/', tab: { id: 1 } } as chrome.runtime.MessageSender)).toBe(false);
+    expect(allowedFromSender({ type: 'offscreen:done' }, page('offscreen.html'))).toBe(true);
+    expect(allowedFromSender({ type: 'offscreen:done' }, page('frame.html', true))).toBe(false);
+    expect(allowedFromSender({ type: 'reveal' }, page('offscreen.html'))).toBe(false);
+    expect(allowedFromSender({ type: 'cs:menuKey' }, page('frame.html', true))).toBe(false);
     expect(allowedFromSender({ type: 'cs:hello' }, { id: 'other-extension', url: 'https://x.example/' } as chrome.runtime.MessageSender)).toBe(false);
   });
 });

@@ -17,6 +17,9 @@ import {
   totpRemaining,
   b64urlEncode,
   getSettings,
+  clampGeneratorOptions,
+  normalizeGenerator,
+  saveGeneratorOptions,
   isCategory,
   isLogin,
   matchLogin,
@@ -29,6 +32,13 @@ import { getLocal, getSession, removeLocal, removeSession, setLocal, setSession 
 
 
 let store: VaultStore | null = null;
+
+const listeners = new Set<() => void>();
+/** Called after the vault unlocks, locks, loses its session or its items change (badge, open frames). */
+export function onVaultChange(fn: () => void): void {
+  listeners.add(fn);
+}
+const changed = () => listeners.forEach((fn) => fn());
 
 async function api(): Promise<ApiClient> {
   const { serverUrl } = await getLocal('serverUrl');
@@ -51,6 +61,7 @@ async function expire() {
   store = null;
   await removeLocal('tokens');
   await removeSession('vaultKey');
+  changed();
 }
 
 export async function getState(): Promise<StateInfo> {
@@ -122,7 +133,10 @@ export async function getStore(): Promise<VaultStore> {
     if (!account) throw new RpcError('locked');
     const s = new VaultStore(await api(), account.id, b64urlDecode(vaultKey));
     if (snapshot) await s.loadSnapshot(snapshot);
-    s.subscribe(() => void persist(s)); // this store, even if the vault locks meanwhile
+    s.subscribe(() => {
+      void persist(s); // this store, even if the vault locks meanwhile
+      if (store === s) changed();
+    });
     store = s;
   }
   const minutes = getSettings(store.items()).data.autoLockMinutes;
@@ -186,6 +200,7 @@ export async function unlock(password: string): Promise<{ offline: boolean }> {
   await getStore();
   await persist();
   if (!offline) offline = !(await syncStore().catch(() => false));
+  changed();
   return { offline };
 }
 
@@ -193,6 +208,7 @@ export async function lock(): Promise<void> {
   store = null;
   await removeSession('vaultKey');
   await flushPersist();
+  changed();
 }
 
 /** Records activity, but never revives a session that already timed out. */
@@ -251,7 +267,12 @@ export async function totpFor(id: string): Promise<{ code: string; remaining: nu
 export async function list(pageUrl: string | null): Promise<ListResult> {
   const s = await getStore();
   const items = s.items();
-  const current = pageUrl ? matchingLogins(items, pageUrl).map((m) => summary(m.item.id, m.item.data, m.insecure)) : [];
+  // Logins that can be filled straight away come first, so the pre-selected one never needs the http confirmation.
+  const current = pageUrl
+    ? matchingLogins(items, pageUrl)
+        .map((m) => summary(m.item.id, m.item.data, m.insecure))
+        .sort((a, b) => Number(a.insecure) - Number(b.insecure))
+    : [];
   const all = items
     .filter((i) => !i.deletedAt && isLogin(i.data))
     .map((i) => summary(i.id, i.data as LoginData))
@@ -307,6 +328,22 @@ export async function fillTab(id: string, tab: { id: number; url: string } | und
 export async function generatorOptions(): Promise<GeneratorOptions> {
   const s = await getStore().catch(() => null);
   return s ? getSettings(s.items()).data.generator : DEFAULT_GENERATOR;
+}
+
+/** Stores the generator settings in the vault's settings item: the one copy every surface reads. */
+export async function setGeneratorOptions(options: unknown): Promise<GeneratorOptions> {
+  const o = clampGeneratorOptions(normalizeGenerator(options));
+  await saveGeneratorOptions(await getStore(), o);
+  return o;
+}
+
+/** Puts a password generated in the popup into the page the user was last on (its new-password fields). */
+export async function fillGenerated(password: string, tab: { id: number; url: string } | undefined): Promise<void> {
+  if (!tab || typeof password !== 'string' || !password) throw new RpcError('no_page');
+  const live = await chrome.tabs.get(tab.id).catch(() => null);
+  if (!live?.url || !/^https?:/.test(live.url)) throw new RpcError('no_page');
+  const res = (await chrome.tabs.sendMessage(tab.id, { type: 'fillGenerated', password, anyForm: true }, { frameId: 0 }).catch(() => undefined)) as { filled?: boolean } | undefined;
+  if (!res?.filled) throw new RpcError('no_password_field');
 }
 
 export async function generatePassword(): Promise<string> {

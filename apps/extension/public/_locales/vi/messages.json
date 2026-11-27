@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "One Last Key"
+  },
+  "extDescription": {
+    "message": "Trình quản lý mật khẩu tự host, mã hóa đầu cuối."
+  },
+  "commandOpenMenu": {
+    "message": "Mở menu điền tài khoản cho ô đang chọn"
+  }
+}

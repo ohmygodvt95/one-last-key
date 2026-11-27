@@ -22,16 +22,79 @@ function area(): Area {
 export function installFakeChrome() {
   const fake = {
     storage: { local: area(), session: area() },
-    runtime: { id: 'test', getURL: (p: string) => `chrome-extension://test/${p}` },
+    runtime: {
+      id: 'test',
+      getURL: (p: string) => `chrome-extension://test/${p}`,
+      broadcast: [] as unknown[],
+      async sendMessage(msg: unknown) {
+        fake.runtime.broadcast.push(msg);
+      },
+    },
+    alarms: {
+      all: {} as Record<string, { when?: number; periodInMinutes?: number }>,
+      async create(name: string, info: { when?: number; periodInMinutes?: number }) {
+        fake.alarms.all[name] = info;
+      },
+      async clear(name: string) {
+        delete fake.alarms.all[name];
+        return true;
+      },
+    },
+    offscreen: {
+      open: [] as { url: string; reasons: string[] }[],
+      async createDocument(d: { url: string; reasons: string[]; justification: string }) {
+        if (fake.offscreen.open.length) throw new Error('Only a single offscreen document may be created.');
+        fake.offscreen.open.push({ url: d.url, reasons: d.reasons });
+      },
+      async closeDocument() {
+        if (!fake.offscreen.open.length) throw new Error('No current offscreen document.');
+        fake.offscreen.open.length = 0;
+      },
+    },
+    windows: {
+      created: [] as { url?: string; type?: string }[],
+      async create(d: { url?: string; type?: string }) {
+        fake.windows.created.push(d);
+      },
+    },
+    action: {
+      text: {} as Record<number, string>,
+      icon: '',
+      calls: [] as unknown[],
+      async setBadgeText(d: { tabId?: number; text: string }) {
+        fake.action.calls.push(d);
+        if (d.tabId !== undefined) fake.action.text[d.tabId] = d.text;
+      },
+      async setTitle(d: unknown) {
+        fake.action.calls.push(d);
+      },
+      async setIcon(d: { path: Record<string, string> }) {
+        fake.action.icon = d.path['16'] ?? '';
+      },
+      popups: 0,
+      failOpenPopup: false,
+      async openPopup() {
+        if (fake.action.failOpenPopup) throw new Error('no window');
+        fake.action.popups++;
+      },
+      async setBadgeBackgroundColor() {},
+      async setBadgeTextColor() {},
+    },
     tabs: {
+      list: [] as { id: number; url?: string }[],
       sent: [] as { tabId: number; msg: unknown; frameId?: number; documentId?: string }[],
-      async sendMessage(tabId: number, msg: unknown, opts?: { frameId?: number; documentId?: string }) {
+      async sendMessage(tabId: number, msg: unknown, opts?: { frameId?: number; documentId?: string }): Promise<unknown> {
         fake.tabs.sent.push({ tabId, msg, frameId: opts?.frameId, ...(opts?.documentId ? { documentId: opts.documentId } : {}) });
         return { filledPassword: true };
       },
       onRemoved: { addListener() {} },
       async query() {
-        return [];
+        return fake.tabs.list;
+      },
+      async get(id: number) {
+        const t = fake.tabs.list.find((x) => x.id === id);
+        if (!t) throw new Error('no tab');
+        return t;
       },
     },
   };

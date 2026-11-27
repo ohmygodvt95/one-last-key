@@ -1,10 +1,13 @@
 import { ApiError } from '@my-password/core';
-import { type PopupRequest, type Response, RpcError } from '../shared/messages';
+import { t } from '../i18n';
+import { type PopupRequest, type Response, RpcError, VAULT_CHANGED } from '../shared/messages';
 import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './auth';
 import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
+import { initBadge, refreshBadge, refreshBadges } from './badge';
+import { CLIPBOARD_ALARM, cancelClipboardClear, clearClipboardNow, closeClipboardHelper, scheduleClipboardClear } from './clipboard';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
 import { handleContextMenu } from './contextMenu';
-import { checkAutoLock, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, reveal, saveLogin, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
+import { checkAutoLock, fillGenerated, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, onVaultChange, reveal, saveLogin, setGeneratorOptions, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
 import { allowedFromSender } from './router';
 
@@ -28,6 +31,11 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
     case 'signOut':
       await signOut();
       await lock();
+      // A password copied moments ago must not outlive the session.
+      if (await chrome.alarms.get(CLIPBOARD_ALARM)) {
+        await cancelClipboardClear();
+        await clearClipboardNow().catch(() => {});
+      }
       return getState();
     case 'unlock':
       return unlock(msg.password);
@@ -64,7 +72,25 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       return { password: await generatePassword() };
     case 'generatorOptions':
       return generatorOptions();
+    case 'setGeneratorOptions':
+      await touch();
+      return setGeneratorOptions(msg.options);
+    case 'fillGenerated': {
+      await touch();
+      const { lastWebTab } = await getSession('lastWebTab');
+      return fillGenerated(msg.password, lastWebTab);
+    }
+    case 'clipboardCopied':
+      return scheduleClipboardClear();
+    case 'clipboardSettled':
+      return cancelClipboardClear();
   }
+}
+
+/** The clipboard helper reports that it is done. */
+async function handleOffscreen(msg: { type: string }): Promise<unknown> {
+  if (msg.type === 'offscreen:done') await closeClipboardHelper();
+  return null;
 }
 
 function route(msg: { type?: string }, sender: chrome.runtime.MessageSender): Promise<unknown> | null {
@@ -72,6 +98,7 @@ function route(msg: { type?: string }, sender: chrome.runtime.MessageSender): Pr
   const type = msg.type as string;
   if (type.startsWith('cs:')) return handleContent(msg as never, sender);
   if (type.startsWith('frame:')) return handleFrame(msg as FrameMsg, sender);
+  if (type.startsWith('offscreen:')) return handleOffscreen(msg as { type: string });
   return handlePopup(msg as PopupRequest);
 }
 
@@ -92,15 +119,33 @@ async function rememberTab(tabId: number) {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (tab?.url && /^https?:/.test(tab.url)) await setSession({ lastWebTab: { id: tabId, url: tab.url } });
 }
-chrome.tabs.onActivated.addListener(({ tabId }) => void rememberTab(tabId));
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  void rememberTab(tabId);
+  void refreshBadge(tabId);
+});
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (tab.active && (info.url || info.status === 'complete')) void rememberTab(tabId);
+  // The badge follows the tab to its new page (the browser drops the old count on navigation).
+  if (info.url || info.status) void refreshBadge(tabId, tab.url);
 });
+
+// Unlock, lock, sign-out, sync, a saved item: recount the badges and let open pages and in-page frames refresh.
+let announcing: ReturnType<typeof setTimeout> | null = null;
+onVaultChange(() => {
+  void refreshBadges();
+  // A sync changes many items in a row: one announcement for the burst.
+  if (announcing) return;
+  announcing = setTimeout(() => {
+    announcing = null;
+    void chrome.runtime.sendMessage({ type: VAULT_CHANGED }).catch(() => {});
+  }, 100);
+});
+initBadge();
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'mp-generate', title: 'Tạo mật khẩu mạnh và điền / Generate & fill', contexts: ['editable'] });
-    chrome.contextMenus.create({ id: 'mp-open', title: 'Mở One Last Key / Open web vault', contexts: ['action'] });
+    chrome.contextMenus.create({ id: 'mp-generate', title: t.contextGenerate, contexts: ['editable'] });
+    chrome.contextMenus.create({ id: 'mp-open', title: t.openWebVault, contexts: ['action'] });
   });
 });
 chrome.contextMenus.onClicked.addListener((info, tab) => void handleContextMenu(info, tab));
@@ -121,4 +166,5 @@ for (const [name, periodInMinutes] of [['autolock', 1], ['sync', 5]] as const) {
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === 'autolock') void checkAutoLock();
   if (a.name === 'sync') void syncIfDue();
+  if (a.name === CLIPBOARD_ALARM) void clearClipboardNow().catch(() => {});
 });

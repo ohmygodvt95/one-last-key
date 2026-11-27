@@ -37,6 +37,12 @@ export type PopupRequest =
   | { type: 'generatorOptions' }
   | { type: 'totp'; id: string }
   | { type: 'fillTab'; id: string }
+  | { type: 'setGeneratorOptions'; options: unknown }
+  | { type: 'fillGenerated'; password: string }
+  /** A secret was copied: clear the clipboard in 30 s even if the popup is closed by then. */
+  | { type: 'clipboardCopied' }
+  /** The popup cleared the clipboard itself, or it no longer holds a secret. */
+  | { type: 'clipboardSettled' }
   | { type: 'authCallback'; url: string };
 
 /** The fields the popup can add or edit. */
@@ -58,6 +64,9 @@ export class RpcError extends Error {
     super(message);
   }
 }
+
+/** Sent by the service worker to every extension page when the vault unlocks, locks or changes. */
+export const VAULT_CHANGED = 'bg:vaultChanged';
 
 /** Sends a message to the service worker and unwraps the response. */
 export async function rpc<T>(msg: object): Promise<T> {

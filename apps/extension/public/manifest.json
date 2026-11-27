@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "One Last Key",
+  "name": "__MSG_extName__",
   "version": "0.1.0",
-  "description": "Trình quản lý mật khẩu tự host, mã hóa đầu cuối.",
+  "description": "__MSG_extDescription__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6KCcmab8iYMw6BRhXm0LpgxZ+sdGTUgxzOGi+XJcOn52vMSVWqmxSOxwR99prZ+CEFpvKxgW2KUxDtbFGVaBYrOgBl69ABTofojnMFrRzIgOGvHUtkar0eWC7V57AeWmdTNrpRV2P7Osc48HyWya12CFQxL/lML+s+OvkAT/2AImEY9qf/KfyNdxZmq/3+3li9jnm45Vv1pifdxpu+pV3QA/vPmeRwUOKs84NGDvjECfRKXjbud8jUxxMWXQLmBtFrxJwUsjAr6XhEzFJGHPhq8UApqKMmQmfg0acKE0iMqclOlFMYmrJvzAPJGQ66PVI12n+Xt4uANZS9FzMN/y3QIDAQAB",
   "minimum_chrome_version": "116",
   "icons": {
@@ -16,7 +16,8 @@
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
-    }
+    },
+    "default_title": "One Last Key"
   },
   "background": {
     "service_worker": "background.js",
@@ -26,8 +27,9 @@
     "storage",
     "alarms",
     "tabs",
-    "scripting",
-    "contextMenus"
+    "contextMenus",
+    "offscreen",
+    "clipboardWrite"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -59,15 +61,22 @@
     }
   ],
   "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      }
+    },
     "open-menu": {
       "suggested_key": {
         "default": "Ctrl+Shift+L",
         "mac": "Command+Shift+L"
       },
-      "description": "Mở menu điền tài khoản"
+      "description": "__MSG_commandOpenMenu__"
     }
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
-  }
+  },
+  "default_locale": "vi"
 }

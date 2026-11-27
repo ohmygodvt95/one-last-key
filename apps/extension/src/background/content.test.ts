@@ -181,3 +181,134 @@ describe('minor hardening', () => {
     expect(third.token).toBeNull();
   });
 });
+
+describe('keys forwarded to the menu', () => {
+  const page = 'https://bank.example/login';
+  const opener = (extra: Partial<chrome.runtime.MessageSender> = {}) => ({ ...tab(page), documentId: 'doc-page', ...extra }) as chrome.runtime.MessageSender;
+  const menuFrame = { ...framePage, frameId: 12, documentId: 'doc-menu' } as chrome.runtime.MessageSender;
+  const key = (content: Awaited<ReturnType<typeof setup>>['content'], k: string, sender = opener()) => content.handleContent({ type: 'cs:menuKey', key: k as 'down' }, sender);
+
+  async function open() {
+    const s = await setup();
+    const { token } = (await s.content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, opener())) as { token: string };
+    return { ...s, token };
+  }
+
+  it('reach only the extension frame that presented the menu token, and carry nothing but the key', async () => {
+    const { content, token } = await open();
+    await content.handleFrame({ type: 'frame:list', frameId: 0, token }, menuFrame);
+    expect(await key(content, 'enter')).toEqual({ delivered: true });
+    expect(chromeFake.tabs.sent).toEqual([{ tabId: 7, frameId: 12, documentId: 'doc-menu', msg: { type: 'menu:key', key: 'enter', token } }]);
+  });
+
+  it('are dropped until the menu frame has identified itself', async () => {
+    const { content } = await open();
+    expect(await key(content, 'enter')).toEqual({ delivered: false });
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+  });
+
+  it('are dropped when no menu is open', async () => {
+    const { content } = await setup();
+    expect(await key(content, 'down')).toEqual({ delivered: false });
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+  });
+
+  it('are refused from another frame or another document of the tab', async () => {
+    const { content, token } = await open();
+    await content.handleFrame({ type: 'frame:list', frameId: 0, token }, menuFrame);
+    expect(await key(content, 'enter', opener({ frameId: 4 }))).toEqual({ delivered: false });
+    expect(await key(content, 'enter', opener({ documentId: 'doc-after-navigation' }))).toEqual({ delivered: false });
+    expect(await key(content, 'enter', { ...opener(), tab: { id: 8 } as chrome.tabs.Tab })).toEqual({ delivered: false });
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+  });
+
+  it('accept only the three menu keys', async () => {
+    const { content, token } = await open();
+    await content.handleFrame({ type: 'frame:list', frameId: 0, token }, menuFrame);
+    for (const bad of ['fill', 'Enter', '', 'a']) await expect(key(content, bad)).rejects.toMatchObject({ code: 'bad_key' });
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+  });
+
+  it('stop once the menu has been used', async () => {
+    const { content, token, mine } = await open();
+    await content.handleFrame({ type: 'frame:list', frameId: 0, token }, menuFrame);
+    await content.handleFrame({ type: 'frame:fill', frameId: 0, token, id: mine.id }, menuFrame);
+    chromeFake.tabs.sent.length = 0;
+    expect(await key(content, 'enter')).toEqual({ delivered: false });
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+  });
+});
+
+describe('unlocking from the page', () => {
+  it('opens the extension popup, or a small window when the browser cannot', async () => {
+    const { content } = await setup();
+    await (await import('./vault')).lock();
+    const { token } = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://bank.example/'))) as { token: string };
+    expect(await content.handleFrame({ type: 'frame:openUnlock', frameId: 0, token }, framePage)).toEqual({ via: 'popup' });
+    expect(chromeFake.action.popups).toBe(1);
+    chromeFake.action.failOpenPopup = true;
+    expect(await content.handleFrame({ type: 'frame:openUnlock', frameId: 0, token }, framePage)).toEqual({ via: 'window' });
+    expect(chromeFake.windows.created).toEqual([expect.objectContaining({ url: 'chrome-extension://test/popup.html', type: 'popup' })]);
+    // Nothing was sent into the page, and the vault is still locked.
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+    expect(chromeFake.storage.session.data.vaultKey).toBeUndefined();
+  });
+
+  it('needs the menu token like every other frame message', async () => {
+    const { content } = await setup();
+    await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://bank.example/'));
+    await expect(content.handleFrame({ type: 'frame:openUnlock', frameId: 0, token: 'guess' }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+    expect(chromeFake.action.popups).toBe(0);
+  });
+});
+
+describe('save bar', () => {
+  const bar = (token: string) => ({ frameId: 0, token, slot: 'bar' as const });
+  async function captured(username = 'newbie', password = 'typed-pw') {
+    const s = await setup();
+    const { token } = (await s.content.handleContent({ type: 'cs:capture', username, password }, tab('https://shop.example/login'))) as { token: string };
+    return { ...s, token };
+  }
+
+  it('saves with the name and username the person edited', async () => {
+    const { content, token } = await captured();
+    expect(await content.handleFrame({ type: 'frame:saveInfo', ...bar(token) }, framePage)).toMatchObject({ decision: 'save', name: 'shop.example', username: 'newbie' });
+    expect(await content.handleFrame({ type: 'frame:save', categoryId: null, name: '  Cửa hàng  ', username: 'newbie@mail', ...bar(token) }, framePage)).toEqual({ ok: true, done: 'save' });
+    const store = await (await import('./vault')).getStore();
+    const saved = store.items().map((i) => i.data).find((d) => d.kind === 'login' && d.name === 'Cửa hàng') as LoginData;
+    expect(saved).toMatchObject({ username: 'newbie@mail', password: 'typed-pw', urls: [{ url: 'https://shop.example', match: 'domain' }] });
+  });
+
+  it('falls back to the site name and the captured username', async () => {
+    const { content, token } = await captured();
+    await content.handleFrame({ type: 'frame:save', categoryId: null, name: '   ', ...bar(token) }, framePage);
+    const store = await (await import('./vault')).getStore();
+    expect(store.items().map((i) => i.data).find((d) => d.kind === 'login' && d.name === 'shop.example')).toMatchObject({ username: 'newbie' });
+  });
+
+  it('stays open after saving so it can confirm, then closes on request', async () => {
+    const { content, token } = await captured();
+    await content.handleFrame({ type: 'frame:save', categoryId: null, ...bar(token) }, framePage);
+    expect(chromeFake.tabs.sent.filter((m) => (m.msg as { type: string }).type === 'closeBar')).toHaveLength(0);
+    await content.handleFrame({ type: 'frame:close', ...bar(token) }, framePage);
+    expect(chromeFake.tabs.sent.at(-1)).toMatchObject({ msg: { type: 'closeBar' } });
+    await expect(content.handleFrame({ type: 'frame:saveInfo', ...bar(token) }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+  });
+
+  it('an update keeps the name and username of the saved login', async () => {
+    const s = await setup();
+    const { token } = (await s.content.handleContent({ type: 'cs:capture', username: 'Mine-user', password: 'changed' }, tab('https://bank.example/login'))) as { token: string };
+    expect(await s.content.handleFrame({ type: 'frame:saveInfo', ...bar(token) }, framePage)).toMatchObject({ decision: 'update', name: 'Mine', username: 'Mine-user' });
+    expect(await s.content.handleFrame({ type: 'frame:save', categoryId: null, name: 'Hijacked', username: 'someone', ...bar(token) }, framePage)).toMatchObject({ done: 'update' });
+    const store = await (await import('./vault')).getStore();
+    expect(store.get(s.mine.id)!.data).toMatchObject({ name: 'Mine', username: 'Mine-user', password: 'changed' });
+  });
+
+  it('shows the typed password only to the bar that holds the token', async () => {
+    const { content, token } = await captured();
+    expect(await content.handleFrame({ type: 'frame:revealPending', ...bar(token) }, framePage)).toEqual({ password: 'typed-pw' });
+    await expect(content.handleFrame({ type: 'frame:revealPending', frameId: 0, token: 'guess', slot: 'bar' }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+    const menu = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://shop.example/login'))) as { token: string };
+    await expect(content.handleFrame({ type: 'frame:revealPending', frameId: 0, token: menu.token }, framePage)).rejects.toMatchObject({ code: 'not_found' });
+  });
+});

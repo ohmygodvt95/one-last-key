@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "One Last Key"
+  },
+  "extDescription": {
+    "message": "Self-hosted, end-to-end encrypted password manager."
+  },
+  "commandOpenMenu": {
+    "message": "Open the fill menu for the focused field"
+  }
+}

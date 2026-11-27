@@ -162,3 +162,55 @@ describe('token refresh', () => {
     expect(chromeFake.storage.local.data.tokens).toBeDefined();
   });
 });
+
+describe('extension redesign', () => {
+  it('lists the logins that can be filled on this page before those that need the http confirmation', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const store = await v.getStore();
+    const https = await store.save(null, { ...login('Aaa secure'), urls: [{ url: 'https://example.com', match: 'domain' }] });
+    const http = await store.save(null, { ...login('Zzz plain'), urls: [{ url: 'http://example.com', match: 'domain' }] });
+    const res = await v.list('http://example.com/login');
+    expect(res.current.map((i) => [i.id, i.insecure])).toEqual([[http.id, false], [https.id, true]]);
+  });
+
+  it('stores generator settings from the popup in the vault settings item, repaired if out of range', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const saved = await v.setGeneratorOptions({ mode: 'chars', chars: { ...DEFAULT_GENERATOR.chars, length: 5000 }, words: DEFAULT_GENERATOR.words, extra: 'ignored' });
+    expect(saved.chars.length).toBe(128);
+    expect(await v.generatorOptions()).toEqual(saved);
+    // Other settings of the item are untouched.
+    const { getSettings } = await import('@my-password/core');
+    expect(getSettings((await v.getStore()).items()).data).toMatchObject({ neverSave: [], autoLockMinutes: 15, generator: saved });
+    // The in-page generator and "generate" in the popup now follow it.
+    expect(await v.generatePassword()).toHaveLength(128);
+  });
+
+  it('refuses to store generator settings while locked', async () => {
+    const v = await freshModule();
+    await expect(v.setGeneratorOptions(DEFAULT_GENERATOR)).rejects.toMatchObject({ code: 'locked' });
+  });
+
+  it('fills a generated password only into a live web page and reports when there is no field for it', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    chromeFake.tabs.list = [{ id: 5, url: 'https://shop.example/signup' }, { id: 6, url: 'chrome://settings' }];
+    await expect(v.fillGenerated('S3cret!', undefined)).rejects.toMatchObject({ code: 'no_page' });
+    await expect(v.fillGenerated('S3cret!', { id: 6, url: 'https://old.example' })).rejects.toMatchObject({ code: 'no_page' });
+    await expect(v.fillGenerated('', { id: 5, url: 'https://shop.example/signup' })).rejects.toMatchObject({ code: 'no_page' });
+    expect(chromeFake.tabs.sent).toHaveLength(0);
+
+    chromeFake.tabs.sendMessage = async (tabId, msg, opts) => {
+      chromeFake.tabs.sent.push({ tabId, msg, frameId: opts?.frameId });
+      return { filled: false };
+    };
+    await expect(v.fillGenerated('S3cret!', { id: 5, url: 'https://shop.example/signup' })).rejects.toMatchObject({ code: 'no_password_field' });
+    chromeFake.tabs.sendMessage = async (tabId, msg, opts) => {
+      chromeFake.tabs.sent.push({ tabId, msg, frameId: opts?.frameId });
+      return { filled: true };
+    };
+    await v.fillGenerated('S3cret!', { id: 5, url: 'https://shop.example/signup' });
+    expect(chromeFake.tabs.sent.at(-1)).toEqual({ tabId: 5, frameId: 0, msg: { type: 'fillGenerated', password: 'S3cret!', anyForm: true } });
+  });
+});

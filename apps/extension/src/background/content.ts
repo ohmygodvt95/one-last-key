@@ -1,4 +1,5 @@
 import { type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isCategory, isLogin, isProfile, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
+import { MENU_KEYS, type MenuKey } from '../content/keys';
 import { RpcError } from '../shared/messages';
 import { getLocal, getSession, setSession } from './storage';
 import { flushPersist, getState, getStore, list, localStatus, markUsed, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
@@ -6,6 +7,7 @@ import { flushPersist, getState, getStore, list, localStatus, markUsed, neverSav
 export const PENDING_FILL_MS = 3 * 60_000;
 export const PENDING_SAVE_MS = 5 * 60_000;
 const MENU_TTL_MS = 5 * 60_000;
+const SAVED_NOTICE_MS = 15_000;
 
 const key = (tabId: number, frameId: number) => `${tabId}:${frameId}`;
 
@@ -13,6 +15,7 @@ type Sender = chrome.runtime.MessageSender;
 type ContentMsg =
   | { type: 'cs:hello' }
   | { type: 'cs:openMenu'; mode: 'fill' | 'signup' | 'profile' | 'otp' }
+  | { type: 'cs:menuKey'; key: MenuKey }
   | { type: 'cs:pending' }
   | { type: 'cs:capture'; username: string; password: string }
   | { type: 'cs:pendingSave' };
@@ -26,13 +29,33 @@ export type FrameMsg =
   | ({ type: 'frame:generate' } & Slot)
   | ({ type: 'frame:useGenerated'; password: string } & Slot)
   | ({ type: 'frame:saveInfo' } & Slot)
-  | ({ type: 'frame:save'; categoryId: string | null } & Slot)
+  | ({ type: 'frame:save'; categoryId: string | null; name?: string; username?: string } & Slot)
+  | ({ type: 'frame:revealPending' } & Slot)
+  | ({ type: 'frame:openUnlock' } & Slot)
   | ({ type: 'frame:dismiss'; never: boolean } & Slot);
 
-export type SaveInfo = { decision: Decision['kind']; host: string; username: string; categories: { id: string; name: string }[] };
+export type SaveInfo = {
+  decision: Decision['kind'];
+  host: string;
+  /** Name the new login will get (editable), or the name of the login being updated. */
+  name: string;
+  username: string;
+  /** Avatar colour seed: the site, as for a saved login. */
+  seed: string;
+  categories: { id: string; name: string }[];
+};
+/** What the menu frame is told to do with a key the content script forwarded. */
+export type MenuKeyMsg = { type: 'menu:key'; key: MenuKey; token: string };
+
+const NAME_MAX = 200;
+const USERNAME_MAX = 500;
 type Decision = { kind: 'save' } | { kind: 'update'; id: string } | { kind: 'none' } | { kind: 'never' } | { kind: 'locked' };
 
-export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp'; items: { id: string; name: string; username: string; insecure: boolean }[] };
+/** `seed` picks the avatar colour, the same way the popup and the web vault do (the login's site). */
+export type FrameItem = { id: string; name: string; username: string; insecure: boolean; seed: string };
+export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp'; items: FrameItem[] };
+
+const avatarSeed = (i: { url: string; name: string }) => registrableDomain(i.url) ?? i.name;
 
 async function update<K extends 'frames' | 'menus' | 'pendingFill' | 'pendingSave' | 'lastFilled'>(k: K, fn: (v: NonNullable<Awaited<ReturnType<typeof getSession<K>>>[K]>) => void) {
   const cur = ((await getSession(k))[k] ?? {}) as never;
@@ -63,6 +86,17 @@ export async function handleContent(msg: ContentMsg, sender: Sender): Promise<un
       const token = b64urlEncode(randomBytes(16));
       await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, documentId: sender.documentId, mode: msg.mode === 'signup' || msg.mode === 'profile' || msg.mode === 'otp' ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
       return { token };
+    }
+    case 'cs:menuKey': {
+      if (!MENU_KEYS.includes(msg.key)) throw new RpcError('bad_key');
+      const { menus } = await getSession('menus');
+      const m = menus?.[`${tabId}:menu`];
+      // Only the document that opened the menu can drive it, and only once its frame has shown its token.
+      if (!m || m.until < Date.now() || m.frameId !== frameId || (m.documentId && m.documentId !== sender.documentId)) return { delivered: false };
+      if (m.uiFrameId === undefined || !m.uiDocumentId) return { delivered: false };
+      // To that exact extension document: if the page pointed the iframe elsewhere, nothing arrives.
+      await chrome.tabs.sendMessage(tabId, { type: 'menu:key', key: msg.key, token: m.token } satisfies MenuKeyMsg, { frameId: m.uiFrameId, documentId: m.uiDocumentId }).catch(() => {});
+      return { delivered: true };
     }
     case 'cs:capture': {
       const status = await localStatus();
@@ -162,6 +196,17 @@ async function barToken(tabId: number, frameId: number, url: string): Promise<st
 /** Delivery target for a menu: its frame, and the exact document when known. */
 const target = (menu: { frameId: number; documentId?: string }) => (menu.documentId ? { frameId: menu.frameId, documentId: menu.documentId } : { frameId: menu.frameId });
 
+/** Opens the extension's own popup (to unlock or sign in); a small window where the browser cannot. */
+export async function openExtension(): Promise<'popup' | 'window'> {
+  try {
+    await chrome.action.openPopup();
+    return 'popup';
+  } catch {
+    await chrome.windows.create({ url: chrome.runtime.getURL('popup.html'), type: 'popup', width: 376, height: 640, focused: true });
+    return 'window';
+  }
+}
+
 async function closeSlot(tabId: number, slotKey: string, frameId: number, what: 'closeMenu' | 'closeBar') {
   await update('menus', (m) => delete m[slotKey]);
   await chrome.tabs.sendMessage(tabId, { type: what }, { frameId }).catch(() => {});
@@ -171,6 +216,11 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
   const { tabId, menu, url, slotKey } = await menuFor(msg, sender);
   switch (msg.type) {
     case 'frame:list': {
+      // Remember which extension frame holds this menu: forwarded keys go to it and nowhere else.
+      await update('menus', (m) => {
+        const rec = m[slotKey];
+        if (rec) Object.assign(rec, { uiFrameId: sender.frameId, uiDocumentId: sender.documentId });
+      });
       const host = new URL(url).host;
       const { status } = await getState();
       if (status !== 'unlocked') return { status, host, mode: menu.mode, items: [] } satisfies FrameList;
@@ -183,17 +233,17 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
           .filter((i) => !i.deletedAt && isProfile(i.data))
           .map((i) => {
             const d = i.data as ProfileData;
-            return { id: i.id, name: d.name || d.fullName, username: [d.fullName, d.email].filter(Boolean).join(' · '), insecure: false };
+            return { id: i.id, name: d.name || d.fullName, username: [d.fullName, d.email].filter(Boolean).join(' · '), insecure: false, seed: '' };
           })
           .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
         return { status, host, mode: menu.mode, items } satisfies FrameList;
       }
       const { current } = await list(url);
       if (menu.mode === 'otp') {
-        const items = current.filter((i) => i.hasTotp).map(({ id, name, username, insecure }) => ({ id, name, username, insecure }));
+        const items = current.filter((i) => i.hasTotp).map((i) => ({ id: i.id, name: i.name, username: i.username, insecure: i.insecure, seed: avatarSeed(i) }));
         return { status, host, mode: menu.mode, items } satisfies FrameList;
       }
-      return { status, host, mode: menu.mode, items: current.map(({ id, name, username, insecure }) => ({ id, name, username, insecure })) } satisfies FrameList;
+      return { status, host, mode: menu.mode, items: current.map((i) => ({ id: i.id, name: i.name, username: i.username, insecure: i.insecure, seed: avatarSeed(i) })) } satisfies FrameList;
     }
     case 'frame:fill': {
       await touch();
@@ -248,8 +298,20 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       const categories = store
         ? store.items().filter((i) => !i.deletedAt && isCategory(i.data)).map((i) => ({ id: i.id, name: (i.data as CategoryData).name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
         : [];
-      return { decision: decision.kind, host: new URL(pending?.url ?? url).host, username: username || pending?.username || '', categories } satisfies SaveInfo;
+      const origin = new URL(pending?.url ?? url);
+      const existing = decision.kind === 'update' ? store?.get(decision.id) : undefined;
+      const name = existing && isLogin(existing.data) ? existing.data.name : (registrableDomain(origin.origin) ?? origin.host);
+      const seed = existing && isLogin(existing.data) ? avatarSeed({ url: existing.data.urls[0]?.url ?? '', name: existing.data.name }) : (registrableDomain(origin.origin) ?? origin.host);
+      return { decision: decision.kind, host: origin.host, name, username: username || pending?.username || '', seed, categories } satisfies SaveInfo;
     }
+    case 'frame:revealPending': {
+      // The password the person just typed on this page, shown inside the extension frame on request.
+      const { pending } = await decide(tabId, url);
+      if (menu.mode !== 'save' || !pending) throw new RpcError('not_found');
+      return { password: pending.password };
+    }
+    case 'frame:openUnlock':
+      return { via: await openExtension() };
     case 'frame:save': {
       await touch();
       const { decision, pending } = await decide(tabId, url);
@@ -258,8 +320,8 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       if (pending && decision.kind === 'save') {
         const origin = new URL(pending.url).origin;
         const data: LoginData = {
-          kind: 'login', name: registrableDomain(origin) ?? new URL(origin).host, urls: [{ url: origin, match: 'domain' }],
-          username: pending.username, password: pending.password, notes: '', categoryId: msg.categoryId, favorite: false, passwordUpdatedAt: new Date().toISOString(),
+          kind: 'login', name: (typeof msg.name === 'string' && msg.name.trim().slice(0, NAME_MAX)) || (registrableDomain(origin) ?? new URL(origin).host), urls: [{ url: origin, match: 'domain' }],
+          username: typeof msg.username === 'string' ? msg.username.slice(0, USERNAME_MAX) : pending.username, password: pending.password, notes: '', categoryId: msg.categoryId, favorite: false, passwordUpdatedAt: new Date().toISOString(),
         };
         await store.save(null, data);
       } else if (pending && decision.kind === 'update') {
@@ -267,8 +329,13 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
         if (it && isLogin(it.data)) await store.save(it.id, withPasswordChange(it.data, { ...it.data, password: pending.password }), it.revision);
       }
       await update('pendingSave', (p) => delete p[saveKey(tabId, url)]);
+      if (pending && (decision.kind === 'save' || decision.kind === 'update')) {
+        // The bar stays a moment to confirm, then closes itself (frame:close); its token is of no further use.
+        await update('menus', (m) => m[slotKey] && (m[slotKey]!.until = Date.now() + SAVED_NOTICE_MS));
+        return { ok: true, done: decision.kind };
+      }
       await closeSlot(tabId, slotKey, menu.frameId, 'closeBar');
-      return { ok: true };
+      return { ok: true, done: null };
     }
     case 'frame:dismiss': {
       if (msg.never) {

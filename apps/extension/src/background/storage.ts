@@ -27,7 +27,8 @@ export type SessionState = {
   frames?: Record<string, string>;
   /** The menu a content script opened, per tab; the frame must present its token. */
   /** Keyed "<tabId>:menu" or "<tabId>:bar". */
-  menus?: Record<string, { token: string; frameId: number; documentId?: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp'; until: number }>;
+  /** `uiFrameId`/`uiDocumentId`: the extension iframe that presented the token (where forwarded keys go). */
+  menus?: Record<string, { token: string; frameId: number; documentId?: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp'; until: number; uiFrameId?: number; uiDocumentId?: string }>;
   /** Credentials a page just submitted, waiting for the user to save them (max 5 minutes). */
   /** Keyed "<tabId>:<eTLD+1>". */
   pendingSave?: Record<string, { url: string; username: string; password: string; until: number; shown?: number }>;
