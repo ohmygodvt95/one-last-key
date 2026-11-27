@@ -4,7 +4,7 @@
 
 **Goal:** Popup, menu trong trang và thanh lưu của extension dùng được hoàn toàn bằng bàn phím, trông cùng một sản phẩm với web vault, và báo trạng thái qua badge; không nới lỏng bất kỳ cơ chế an toàn nào.
 
-**Architecture:** Logic quyết định nằm trong các hàm thuần có test (`popup/rows.ts`, `background/badge.ts`, `content/keys.ts`, `content/place.ts`, `frame/menuState.ts`, `popup/generatorSettings.ts`); React chỉ trình bày. Phím trong trang đi theo một đường duy nhất: content script (chỉ nhận sự kiện `isTrusted`) → service worker (kiểm tra tab, frame, `documentId` của menu đang mở) → cổng `chrome.runtime.connect` mà khung menu đã mở và xác thực bằng token. Khung không bao giờ nhận phím qua `window.postMessage`, nên trang không giả được. Cài đặt generator chỉ có một nguồn là mục settings của kho; khóa `localStorage` cũ `mp.generator` trở thành hàng đợi "chưa lưu được" và bị xóa sau khi ghi vào kho.
+**Architecture:** Logic quyết định nằm trong các hàm thuần có test (`popup/rows.ts`, `background/badge.ts`, `content/keys.ts`, `content/place.ts`, `frame/menuState.ts`, `popup/generatorSettings.ts`); React chỉ trình bày. Phím trong trang đi theo một đường duy nhất: content script (chỉ nhận sự kiện `isTrusted`) → service worker (kiểm tra tab, frame, `documentId` của menu đang mở) → `chrome.tabs.sendMessage` tới đúng `frameId` + `documentId` của khung menu (khung tự khai báo khi trình token ở `frame:list`), kèm token để khung đối chiếu. Khung không bao giờ nhận phím qua `window.postMessage`, nên trang không giả được. Cài đặt generator chỉ có một nguồn là mục settings của kho; khóa `localStorage` cũ `mp.generator` trở thành hàng đợi "chưa lưu được" và bị xóa sau khi ghi vào kho.
 
 **Tech Stack:** React 19, Tailwind v4 với token giai đoạn 1a, thành phần chung của `packages/ui`, Vitest, Playwright (Chromium có nạp extension).
 
@@ -25,7 +25,7 @@
 | Việc | Quyết định | Lý do |
 | --- | --- | --- |
 | Hành động chính của dòng | `fill` khi mục khớp trang hiện tại và không phải https-trên-http; còn lại `copyPassword` | Trường hợp không an toàn cần xác nhận trong trang, popup không tự điền |
-| Chuyển phím vào khung | content → service worker → `Port` của khung | `postMessage` vào khung thì trang cũng gửi được |
+| Chuyển phím vào khung | content → service worker → `tabs.sendMessage` tới đúng tài liệu của khung | `postMessage` vào khung thì trang cũng gửi được; không cần giữ cổng sống cùng service worker |
 | Mở khóa từ trang | `chrome.action.openPopup()`, lỗi thì mở `popup.html?unlock=1` trong cửa sổ nhỏ | Không cần quyền mới; mật khẩu chỉ gõ trong giao diện của extension |
 | Badge | Số mục khớp URL của tab (chỉ khung trên cùng), xóa khi khóa/đăng xuất/điều hướng; khi khóa đổi sang icon chìa xám | Chỉ lộ một con số; trạng thái khóa nhìn ra ngay |
 | Tự xóa clipboard | `chrome.alarms` + offscreen document (`offscreen`, `clipboardWrite`) | Service worker không chạm được clipboard; không xin `clipboardRead` |
@@ -46,11 +46,11 @@
 
 **Files:** Create `apps/extension/src/popup/rows.ts`, `rows.test.ts`.
 
-**Interfaces:** `primaryAction(item, currentIds) → 'fill' | 'copyPassword'`; `buildSections(data, { tab, category, query }, labels) → Section[]` (mỗi section có `id`, `title`, `items`, `canFill`); `flatten(sections)`; `moveIndex(index, count, key)`; `fold`.
+**Interfaces:** `fillableIds(data)`; `primaryAction(item, fillable) → 'fill' | 'copyPassword'`; `buildView(data, { tab, category, query }, labels) → View` (các `Section` có `id`, `title`, `count`, `items`, `groups`); `entriesOf(view)`; `moveIndex(index, count, key)`; `defaultTab`; `fold`.
 
 - [ ] Test: khớp trang → `fill`; khớp nhưng insecure → `copyPassword`; không khớp → `copyPassword`.
 - [ ] Test: tìm bỏ dấu; kết quả trong tab trước, phần còn lại của kho sau, không trùng; tab mặc định; nhóm danh mục.
-- [ ] Test: `moveIndex` với ArrowDown/Up/Home/End/PageDown/PageUp, danh sách rỗng, chặn ở hai đầu.
+- [ ] Test: `moveIndex` với ArrowDown/Up (quay vòng) và PageDown/PageUp (dừng ở hai đầu), danh sách rỗng.
 - [ ] Viết cho tới khi xanh.
 
 ### Task 2: Badge (`background/badge.ts`)
@@ -64,13 +64,13 @@
 
 ### Task 3: Phím trong trang (`content/keys.ts`, `frame/menuState.ts`, cổng trong `background/content.ts`)
 
-**Files:** Create `apps/extension/src/content/keys.ts`, `keys.test.ts`, `apps/extension/src/frame/menuState.ts`, `menuState.test.ts`; Modify `background/content.ts` (+ `content.test.ts`), `background/router.ts` (+ test), `background/index.ts` (`onConnect`), `content/index.ts`, `frame/Menu.tsx`.
+**Files:** Create `apps/extension/src/content/keys.ts`, `keys.test.ts`, `apps/extension/src/frame/menuState.ts`, `menuState.test.ts`; Modify `background/content.ts` (+ `content.test.ts`), `background/router.ts` (+ test), `content/index.ts`, `frame/Menu.tsx`.
 
-**Interfaces:** `keyIntent({ key, isTrusted, modifiers, composing, menuOpen, onField, nativePopup }) → 'open' | 'close' | 'pass' | { forward: MenuKey }`; `menuReducer(state, action)` với `MenuKey = 'down' | 'up' | 'home' | 'end' | 'enter'`; message `cs:menuKey`, `frame:openUnlock`; port `menu`.
+**Interfaces:** `keyIntent(press, { menuOpen, onField, ownPopup }) → { do: 'pass' | 'open' } | { do: 'close'; consume } | { do: 'forward'; key: MenuKey }` với `MenuKey = 'down' | 'up' | 'enter'`; `menuStep(state, action, options, armed) → { state, run }`; message `cs:menuKey`, `menu:key`, `frame:openUnlock`.
 
-- [ ] Test `keyIntent`: sự kiện không trusted → `pass`; ArrowDown trên ô nhận diện mở menu; có phím bổ trợ, đang gõ IME, ô có `list`/combobox → `pass`; menu mở: mũi tên/Enter chuyển tiếp, Esc/Tab đóng.
-- [ ] Test `menuReducer`: mục đầu được tô; lên/xuống quay vòng; Enter khi chưa armed không sinh hành động; insecure cần hai lần; đổi mục thì hủy xác nhận.
-- [ ] Test service worker: `cs:menuKey` chỉ tới cổng của đúng tab/frame/`documentId`; phím lạ bị từ chối; cổng sai token bị ngắt.
+- [ ] Test `keyIntent`: sự kiện không trusted → `pass`; ArrowDown trên ô nhận diện mở menu; có phím bổ trợ, đang gõ IME, ô có `list`/combobox → `pass`; menu mở: mũi tên/Enter chuyển tiếp, Esc/Tab đóng, gõ chữ thì đóng để Enter sau đó thuộc về form.
+- [ ] Test `menuStep`: mục đầu được tô; lên/xuống quay vòng; Enter khi chưa armed không sinh hành động; insecure cần hai lần; đổi mục thì hủy xác nhận.
+- [ ] Test service worker: `cs:menuKey` chỉ tới khung đã trình token của đúng tab/frame/`documentId`; phím lạ bị từ chối; trước khi khung khai báo hoặc sau khi menu đã dùng thì bỏ.
 - [ ] Viết cho tới khi xanh.
 
 ### Task 4: Vị trí menu và icon (`content/place.ts`)
@@ -119,7 +119,7 @@
 
 ### Task 9: E2E và ảnh chụp
 
-**Files:** Create `e2e/ext-keyboard.spec.ts`, `e2e/ext-phase2.spec.ts`, `e2e/sites/low.html`, `e2e/sites/toggle.html`; Modify `e2e/review-screenshots.spec.ts`.
+**Files:** Create `e2e/ext-keyboard.spec.ts`, `e2e/ext-phase2.spec.ts`, `e2e/sites/low.html`, `e2e/sites/toggle.html`; Modify `e2e/review-screenshots.spec.ts`, `e2e/ext-save.spec.ts` (username giờ là ô nhập).
 
 - [ ] Popup bằng bàn phím (gõ, mũi tên, Enter điền/sao chép); menu trong trang bằng bàn phím; phím giả từ trang không điền; menu lật lên; nút mở khóa; thanh lưu sửa được; xác nhận đăng xuất; badge.
 - [ ] Ảnh sáng/tối của mọi màn hình trong danh sách của người duyệt; mở xem và sửa.

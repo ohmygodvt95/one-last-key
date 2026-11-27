@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
+import { EXT_ID, addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
 import { SITE_A, createVault, listItem, nav, resetDb, signIn } from './helpers';
 
 // The end-of-phase review set: main screens in light and dark at 1280px, the key ones at 390px too.
@@ -248,4 +248,215 @@ test('review screenshots: extension popup', async ({ context }) => {
   await expect(site.frameLocator('iframe[data-mp-menu]').getByText('Trang thử A')).toBeVisible();
   await site.waitForTimeout(300);
   await site.screenshot({ path: `${dir}/inpage-menu-light.png` });
+});
+
+// Phase 2: every extension surface, light and dark. Timing-critical states (arming, "saved") are
+// triggered once per scheme instead of being re-themed while they last.
+test('review screenshots: extension surfaces', async ({ context }) => {
+  const dir = process.env.SHOT_DIR;
+  test.skip(!dir, 'set SHOT_DIR to capture screenshots');
+  test.setTimeout(300_000);
+  resetDb();
+  const POPUP = { width: 360, height: 560 };
+  const both = async (page: Page, name: string, settle = 350) => {
+    for (const scheme of SCHEMES) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(settle);
+      await page.screenshot({ path: `${dir}/${name}-${scheme}.png` });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  };
+  const popupPage = async (init?: () => void) => {
+    const p = await context.newPage();
+    await p.setViewportSize(POPUP);
+    if (init) await p.addInitScript(init);
+    await p.goto(`chrome-extension://${EXT_ID}/popup.html`);
+    return p;
+  };
+  const menu = (p: Page) => p.frameLocator('iframe[data-mp-menu]');
+  const bar = (p: Page) => p.frameLocator('iframe[data-mp-savebar]');
+
+  const first = await setUpExtension(context, {
+    addItems: async (web) => {
+      await addLogin(web, 'Trang thử A', SITE_A, 'alice@example.com', 'pw-A');
+      await addLogin(web, 'Trang thử A (quản trị)', SITE_A, 'admin', 'pw-admin');
+      await addLogin(web, 'Ngân hàng Vietcombank', 'https://vietcombank.com.vn', 'nguyenvanan', 'Vcb#2026-an');
+      await addLogin(web, 'Thư điện tử Gmail', 'https://mail.google.com', 'an.nguyen@gmail.com', 'pw');
+      await addLogin(web, 'GitHub', 'https://github.com', 'an-nguyen', 'gh-T0ken!x');
+      await addLogin(web, 'Shopee', 'https://shopee.vn', '0912345678', 'pw');
+      await addLogin(web, 'Zalo', 'https://zalo.me', '0912345678', 'pw');
+    },
+  });
+  await first.setViewportSize(POPUP);
+  await both(first, 'popup-locked');
+  await unlockPopup(first);
+  await first.close();
+
+  const site = await context.newPage();
+  await site.setViewportSize({ width: 900, height: 600 });
+  await site.goto(`${SITE_A}/login.html`);
+  await expect(site.locator('[data-mp-icon]').first()).toBeVisible();
+
+  // Popup
+  let p = await popupPage();
+  await expect(p.getByTestId('popup-item').first()).toBeVisible();
+  await both(p, 'popup-list');
+  await p.getByRole('tab', { name: 'Tất cả' }).click();
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('ArrowDown');
+  await both(p, 'popup-all');
+  await p.getByRole('searchbox').fill('ngan');
+  await both(p, 'popup-search');
+  await p.getByRole('searchbox').fill('khong co gi');
+  await both(p, 'popup-search-empty');
+  await p.getByRole('searchbox').fill('github');
+  await p.keyboard.press('ArrowRight');
+  await expect(p.getByRole('heading', { name: 'GitHub' })).toBeVisible();
+  await p.getByRole('button', { name: 'Hiện mật khẩu' }).click();
+  await p.mouse.move(180, 500);
+  await both(p, 'popup-detail');
+  await p.keyboard.press('Escape');
+  await p.getByRole('searchbox').fill('quản trị');
+  await p.keyboard.press('ArrowRight');
+  await expect(p.getByRole('button', { name: 'Điền vào trang' })).toBeVisible();
+  await both(p, 'popup-detail-fill');
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');
+  await p.getByRole('tab', { name: 'Tạo mật khẩu' }).click();
+  await expect(p.getByTestId('generated-password')).toBeVisible();
+  await both(p, 'popup-generator', 600);
+  await p.getByRole('tab', { name: 'Trang này' }).click();
+  await p.getByRole('button', { name: 'Thêm tài khoản' }).click();
+  await both(p, 'popup-add');
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: /^Tài khoản:/ }).click();
+  await expect(p.getByRole('menuitem', { name: 'Đăng xuất' })).toBeVisible();
+  await both(p, 'popup-account-menu');
+  await p.keyboard.press('Escape');
+  await p.close();
+
+  p = await popupPage(() => {
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    chrome.runtime.sendMessage = ((m: { type?: string }) => (m?.type === 'list' ? new Promise(() => {}) : send(m))) as typeof chrome.runtime.sendMessage;
+  });
+  await expect(p.getByRole('searchbox')).toBeVisible();
+  await both(p, 'popup-loading', 200);
+  await p.close();
+  p = await popupPage(() => {
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    chrome.runtime.sendMessage = ((m: { type?: string }) => (m?.type === 'list' ? Promise.resolve({ ok: false, code: 'offline', message: 'offline' }) : send(m))) as typeof chrome.runtime.sendMessage;
+  });
+  await expect(p.getByRole('alert')).toBeVisible();
+  await both(p, 'popup-error');
+  await p.close();
+
+  // In-page menu
+  await site.bringToFront();
+  await site.locator('#user').focus();
+  await site.keyboard.press('ArrowDown');
+  await expect(menu(site).getByRole('button', { name: /quản trị/ })).toBeEnabled();
+  await site.keyboard.press('ArrowDown');
+  await both(site, 'inpage-menu');
+  await site.keyboard.press('Escape');
+  for (const scheme of SCHEMES) {
+    await site.emulateMedia({ colorScheme: scheme });
+    await site.keyboard.press('ArrowDown');
+    await site.locator('iframe[data-mp-menu]').evaluate((el) => ((el as HTMLElement).style.opacity = '0.99'));
+    await expect(menu(site).getByText('Đang kích hoạt')).toBeVisible();
+    await site.screenshot({ path: `${dir}/inpage-arming-${scheme}.png` });
+    await expect(menu(site).getByText('Menu đang bị che')).toBeVisible();
+    await site.screenshot({ path: `${dir}/inpage-blocked-${scheme}.png` });
+    await site.keyboard.press('Escape');
+  }
+  await site.emulateMedia({ colorScheme: 'light' });
+
+  await site.goto(`${SITE_A}/low.html`);
+  await site.locator('#pass').focus();
+  await site.keyboard.press('ArrowDown');
+  await expect(menu(site).getByRole('button', { name: /quản trị/ })).toBeEnabled();
+  await both(site, 'inpage-flipped');
+
+  await site.goto(`${SITE_A}/signup.html`);
+  await site.locator('#np').focus();
+  await site.keyboard.press('ArrowDown');
+  await expect(menu(site).getByRole('button', { name: 'Tạo mật khẩu mạnh' })).toBeEnabled();
+  await both(site, 'inpage-signup');
+  await site.keyboard.press('Enter');
+  await expect(menu(site).getByTestId('inpage-generated')).toBeVisible();
+  await both(site, 'inpage-generated');
+  await site.keyboard.press('Escape');
+
+  // Save bar: new login, update, and the confirmation after saving
+  const submit = async (user: string, pass: string) => {
+    await site.goto(`${SITE_A}/login.html`);
+    await site.locator('#user').fill(user);
+    await site.locator('#pass').fill(pass);
+    await site.locator('#submit').click();
+    await expect(bar(site).getByRole('button', { name: /^(Lưu|Cập nhật)$/ })).toBeEnabled();
+  };
+  await submit('binh.tran@example.com', 'Mua-sam!2026');
+  await both(site, 'savebar-save');
+  await bar(site).getByLabel('Tên').fill('Trang thử A (Bình)');
+  await bar(site).getByRole('button', { name: 'Hiện mật khẩu' }).click();
+  await both(site, 'savebar-save-edited');
+  await bar(site).getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(bar(site).getByText('Đã lưu vào One Last Key')).toBeVisible();
+  await site.waitForTimeout(300);
+  await site.screenshot({ path: `${dir}/savebar-saved-light.png` });
+  await expect(site.locator('iframe[data-mp-savebar]')).toHaveCount(0);
+  await submit('alice@example.com', 'pw-A-moi-2026');
+  await both(site, 'savebar-update');
+  await site.emulateMedia({ colorScheme: 'dark' });
+  await bar(site).getByRole('button', { name: 'Cập nhật' }).click();
+  await expect(bar(site).getByText('Đã cập nhật mật khẩu')).toBeVisible();
+  await site.waitForTimeout(300);
+  await site.screenshot({ path: `${dir}/savebar-saved-dark.png` });
+  await site.emulateMedia({ colorScheme: 'light' });
+
+  // Locked: popup shown above; here the in-page menu and the save bar
+  p = await popupPage();
+  await p.getByRole('button', { name: 'Khóa' }).click();
+  await expect(p.getByRole('heading', { name: 'Mở khóa kho' })).toBeVisible();
+  await p.close();
+  await site.goto(`${SITE_A}/login.html`);
+  await site.locator('#user').focus();
+  await site.keyboard.press('ArrowDown');
+  await expect(menu(site).getByRole('button', { name: 'Mở khóa' })).toBeEnabled();
+  await both(site, 'inpage-locked');
+  await site.keyboard.press('Escape');
+  await site.locator('#user').fill('cuong@example.com');
+  await site.locator('#pass').fill('pw-khoa');
+  await site.locator('#submit').click();
+  await expect(bar(site).getByRole('button', { name: 'Mở khóa' })).toBeEnabled();
+  await both(site, 'savebar-locked');
+
+  // Sign-out confirmation, then the signed-out popup
+  p = await popupPage();
+  await unlockPopup(p);
+  await p.getByRole('button', { name: /^Tài khoản:/ }).click();
+  await p.getByRole('menuitem', { name: 'Đăng xuất' }).click();
+  await expect(p.getByRole('alertdialog')).toBeVisible();
+  await both(p, 'popup-signout-confirm');
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Đăng xuất' }).click();
+  await expect(p.getByRole('button', { name: 'Đăng nhập' })).toBeVisible();
+  await both(p, 'popup-signin');
+  await p.close();
+
+  // Callback page: finished (stubbed, so the tab stays) and failed (a stale link)
+  const cb = await context.newPage();
+  await cb.setViewportSize({ width: 900, height: 600 });
+  await cb.addInitScript(() => {
+    chrome.runtime.sendMessage = (() => Promise.resolve({ ok: true, data: null })) as typeof chrome.runtime.sendMessage;
+    window.close = () => {};
+  });
+  await cb.goto(`chrome-extension://${EXT_ID}/callback.html?state=x&code=y`);
+  await expect(cb.getByRole('heading', { name: 'Đã đăng nhập' })).toBeVisible();
+  await both(cb, 'callback-done');
+  await cb.close();
+  const failed = await context.newPage();
+  await failed.setViewportSize({ width: 900, height: 600 });
+  await failed.goto(`chrome-extension://${EXT_ID}/callback.html?state=stale&error=access_denied`);
+  await expect(failed.getByRole('alert')).toBeVisible();
+  await both(failed, 'callback-failed');
 });

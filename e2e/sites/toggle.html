@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Site A — Đăng nhập (có nút hiện mật khẩu)</title>
+<style>body{font-family:sans-serif;max-width:360px;margin:40px auto}input{display:block;width:100%;padding:8px;margin:6px 0 14px;box-sizing:border-box}.pw{position:relative}.pw input{padding-right:40px}.pw button{position:absolute;top:50%;right:6px;width:28px;height:28px;margin-top:-14px;border:0;background:none;cursor:pointer}</style>
+<h1>Đăng nhập</h1>
+<form method="post" action="/welcome">
+  <label for="user">Email hoặc tên đăng nhập</label><input id="user" name="username" autocomplete="username">
+  <label for="pass">Mật khẩu</label>
+  <div class="pw"><input id="pass" name="password" type="password" autocomplete="current-password"><button type="button" id="eye" aria-label="Hiện mật khẩu" onclick="pass.type = pass.type === 'password' ? 'text' : 'password'">👁</button></div>
+  <button id="submit">Đăng nhập</button>
+</form>
