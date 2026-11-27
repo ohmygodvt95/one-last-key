@@ -184,7 +184,7 @@ test('popup: a card row copies the number, its detail keeps number and code mask
   await p.getByRole('button', { name: 'Hiện CVV' }).click();
   await expect(p.getByTestId('popup-card-cvv')).toHaveText('737');
   await p.getByRole('button', { name: 'Sao chép CVV: Thẻ Visa Sao Mai' }).click();
-  expect(await p.evaluate(() => navigator.clipboard.readText())).toBe('737');
+  await expect.poll(() => p.evaluate(() => navigator.clipboard.readText())).toBe('737'); // the code is fetched, then copied
   await p.keyboard.press('Escape');
   await expect(p.getByRole('searchbox')).toBeVisible();
 });
