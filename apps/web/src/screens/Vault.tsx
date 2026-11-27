@@ -369,23 +369,27 @@ function Vault() {
     />
   );
 
-  const title =
-    filter.type === 'all'
-      ? t.all
-      : filter.type === 'favorites'
-        ? t.favorites
-        : filter.type === 'trash'
-          ? t.trash
-          : filter.type === 'archive'
-            ? t.archive
-            : filter.type === 'tag'
-              ? filter.tag
-          : filter.type === 'site'
-            ? filter.domain
-            : filter.type === 'category'
-              ? (cats.find((c) => c.id === filter.id)?.name ?? t.uncategorized)
-              : KINDS[kindOfFilter(filter)!].label(t);
-  const vaultEmpty = counts.all === 0 && filter.type === 'all' && !query.trim();
+  const title = (() => {
+    switch (filter.type) {
+      case 'all':
+        return t.all;
+      case 'favorites':
+        return t.favorites;
+      case 'trash':
+        return t.trash;
+      case 'archive':
+        return t.archive;
+      case 'tag':
+        return filter.tag;
+      case 'site':
+        return filter.domain;
+      case 'category':
+        return cats.find((c) => c.id === filter.id)?.name ?? t.uncategorized;
+      default:
+        return KINDS[kindOfFilter(filter)!].label(t);
+    }
+  })();
+  const vaultEmpty = counts.all === 0 && counts.archive === 0 && filter.type === 'all' && !query.trim();
   const showDetail = activeEditing !== null || selected !== null;
   const firstRun = <FirstRun onAdd={() => void startNew('login')} onImport={() => void go({ view: 'settings', section: 'import' })} />;
 
