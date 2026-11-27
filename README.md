@@ -36,6 +36,12 @@ docker compose -f deploy/compose.dev.yaml up --build
 | Keycloak | http://localhost:8081 (quản trị: `admin` / `admin`) |
 | MySQL | localhost:3306 |
 
+Nếu các cổng trên đang bận, đổi cổng host bằng biến môi trường `WEB_PORT`, `API_PORT`, `KEYCLOAK_PORT`, `MYSQL_PORT` (mặc định như bảng). Mọi URL trong stack tự đổi theo. Realm chỉ được nhập lần đầu, nên khi đổi cổng hãy dùng một project Compose mới (`-p`) hoặc `down -v` trước:
+
+```bash
+WEB_PORT=15173 API_PORT=18080 KEYCLOAK_PORT=18081 MYSQL_PORT=13306 docker compose -p olk-alt -f deploy/compose.dev.yaml up -d --build
+```
+
 Realm dev có sẵn người dùng thử `dev@example.com` / `devpassword`, nên không cần Google để phát triển.
 
 Realm dev tên là `onelastkey` và chỉ được nhập lần đầu Keycloak khởi động. Nếu stack dev của bạn có từ trước khi đổi tên (realm `my-password`), chạy `down -v` rồi `up` lại.
@@ -92,6 +98,12 @@ docker compose -f deploy/compose.dev.yaml up -d --build
 
 ```bash
 pnpm --filter extension build && pnpm --filter e2e test
+```
+
+Với stack chạy trên cổng khác (ví dụ ở trên), chỉ cho e2e biết địa chỉ mới. `E2E_SITE_A_PORT` và `E2E_SITE_B_PORT` (mặc định 8090, 8091) đổi cổng của hai trang thử nếu cần:
+
+```bash
+E2E_BASE_URL=http://localhost:15173 E2E_API_URL=http://localhost:18080 E2E_MYSQL_CONTAINER=olk-alt-mysql-1 pnpm --filter e2e test
 ```
 
 ## Extension khi phát triển

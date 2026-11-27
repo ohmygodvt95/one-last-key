@@ -3,6 +3,11 @@ import { type Page, expect } from '@playwright/test';
 
 export const MASTER = 'correct horse battery 9';
 
+/** The two test-site origins served by sites/serve.mjs (ports from E2E_SITE_A_PORT / E2E_SITE_B_PORT). */
+export const SITE_A_HOST = `127.0.0.1:${process.env.E2E_SITE_A_PORT ?? '8090'}`;
+export const SITE_A = `http://${SITE_A_HOST}`;
+export const SITE_B = `http://localhost:${process.env.E2E_SITE_B_PORT ?? '8091'}`;
+
 /** Empties the app tables in the dev MySQL (Keycloak users are kept). */
 export function resetDb() {
   execFileSync('docker', ['exec', process.env.E2E_MYSQL_CONTAINER ?? 'my-password-dev-mysql-1', 'mysql', '-uvault', '-pvault', 'vault', '-e', 'DELETE FROM vault_items; DELETE FROM users;'], { stdio: 'ignore' });

@@ -1,6 +1,6 @@
 import { expect as pwExpect, test as webTest } from '@playwright/test';
 import { addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
-import { createVault, resetDb, signIn } from './helpers';
+import { createVault, resetDb, signIn, SITE_A } from './helpers';
 
 webTest('keyboard: "/" focuses search, "n" starts a new item', async ({ page }) => {
   resetDb();
@@ -31,10 +31,10 @@ webTest('phone layout keeps the search box usable', async ({ page }) => {
 
 test('popup "fill" puts the login into the current page', async ({ context }) => {
   resetDb();
-  const popup = await setUpExtension(context, { addItems: (web) => addLogin(web, 'Site A', 'http://127.0.0.1:8090', 'alice', 'pw-A') });
+  const popup = await setUpExtension(context, { addItems: (web) => addLogin(web, 'Site A', SITE_A, 'alice', 'pw-A') });
   await unlockPopup(popup);
   const site = await context.newPage();
-  await site.goto('http://127.0.0.1:8090/login.html');
+  await site.goto(`${SITE_A}/login.html`);
   await expect(site.locator('[data-mp-icon]').first()).toBeVisible();
   const p = await openPopup(context);
   await p.getByRole('button', { name: 'Điền vào trang: Site A' }).click();

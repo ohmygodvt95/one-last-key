@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
-import { resetDb } from './helpers';
+import { resetDb, SITE_A, SITE_A_HOST, SITE_B } from './helpers';
 import { addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
 
-const A = 'http://127.0.0.1:8090';
-const B = 'http://localhost:8091';
+const A = SITE_A;
+const B = SITE_B;
 const menu = (p: Page) => p.frameLocator('iframe[data-mp-menu]');
 
 test.beforeEach(() => resetDb());
@@ -13,7 +13,7 @@ test.beforeEach(async ({ context }) => {
     addItems: async (web) => {
       await addLogin(web, 'Site A', A, 'alice', 'pw-A');
       await addLogin(web, 'Site A admin', A, 'admin', 'pw-admin');
-      await addLogin(web, 'Secure A', 'https://127.0.0.1:8090', 'sec', 'pw-secure');
+      await addLogin(web, 'Secure A', `https://${SITE_A_HOST}`, 'sec', 'pw-secure');
       await addLogin(web, 'Frame site', B, 'frank', 'pw-frame');
     },
   });

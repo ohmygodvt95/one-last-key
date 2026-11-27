@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: 5173,
+    port: Number(process.env.WEB_PORT ?? 5173),
     strictPort: true,
     // Same-origin /api in development, like production behind Caddy.
     proxy: { '/api': process.env.VITE_PROXY_API ?? 'http://localhost:8080' },

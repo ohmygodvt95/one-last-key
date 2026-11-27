@@ -1,4 +1,4 @@
-import { resetDb } from './helpers';
+import { resetDb, SITE_A } from './helpers';
 import { addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
 
 test.beforeEach(() => resetDb());
@@ -7,12 +7,12 @@ test('quick add with a generated password, then quick edit, from the popup', asy
   const popup = await setUpExtension(context, { addItems: (web) => addLogin(web, 'Other', 'https://other.example', 'bob', 'pw') });
   await unlockPopup(popup);
   const site = await context.newPage();
-  await site.goto('http://127.0.0.1:8090/login.html');
+  await site.goto(`${SITE_A}/login.html`);
 
   const p = await openPopup(context);
   await p.getByRole('button', { name: 'Thêm tài khoản' }).click();
   await expect(p.getByLabel('Tên', { exact: true })).toHaveValue('127.0.0.1');
-  await expect(p.getByLabel('Địa chỉ trang')).toHaveValue('http://127.0.0.1:8090');
+  await expect(p.getByLabel('Địa chỉ trang')).toHaveValue(SITE_A);
   await p.getByLabel('Username').fill('carol');
   await p.getByRole('button', { name: 'Tạo mật khẩu' }).click();
   await expect(p.getByLabel('Mật khẩu', { exact: true })).toHaveValue(/^.{20}$/);

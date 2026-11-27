@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { addLogin, expect, setUpExtension, test, unlockPopup } from './extension';
-import { resetDb } from './helpers';
+import { resetDb, SITE_A } from './helpers';
 
 const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // base32("12345678901234567890")
 /** Independent RFC 6238 implementation for checking the app's codes. */
@@ -21,7 +21,7 @@ test.beforeEach(() => resetDb());
 test('2FA: the web vault shows the code and the extension fills it into an OTP field', async ({ context }) => {
   const popup = await setUpExtension(context, {
     addItems: async (web) => {
-      await addLogin(web, 'Bank', 'http://127.0.0.1:8090', 'me', 'pw');
+      await addLogin(web, 'Bank', SITE_A, 'me', 'pw');
       await web.getByRole('button', { name: 'Sửa' }).click();
       await web.getByLabel('Khóa 2FA (TOTP)').fill('not a secret');
       await web.getByRole('button', { name: 'Lưu' }).click();
@@ -35,7 +35,7 @@ test('2FA: the web vault shows the code and the extension fills it into an OTP f
   });
   await unlockPopup(popup);
   const page = await context.newPage();
-  await page.goto('http://127.0.0.1:8090/otp.html');
+  await page.goto(`${SITE_A}/otp.html`);
   await page.locator('[data-mp-icon]').first().click();
   await page.frameLocator('iframe[data-mp-menu]').getByRole('button', { name: /Bank/ }).click();
   await expect(page.locator('#code')).toHaveValue(/^\d{6}$/);

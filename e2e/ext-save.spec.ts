@@ -1,8 +1,8 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { resetDb } from './helpers';
+import { resetDb, SITE_A, SITE_A_HOST } from './helpers';
 import { addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
 
-const A = 'http://127.0.0.1:8090';
+const A = SITE_A;
 const bar = (p: Page) => p.frameLocator('iframe[data-mp-savebar]');
 
 test.beforeEach(() => resetDb());
@@ -33,7 +33,7 @@ async function passwordInPopup(context: BrowserContext, search: string) {
 
 test('offers to save a new login after submit and saves it', async ({ context }) => {
   const page = await submitLogin(context, 'newuser', 'new-pass-1');
-  await expect(bar(page).getByText('Lưu tài khoản cho 127.0.0.1:8090?')).toBeVisible();
+  await expect(bar(page).getByText(`Lưu tài khoản cho ${SITE_A_HOST}?`)).toBeVisible();
   await expect(bar(page).getByText('newuser')).toBeVisible();
   await bar(page).getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
@@ -42,7 +42,7 @@ test('offers to save a new login after submit and saves it', async ({ context })
 
 test('offers to update when the password changed', async ({ context }) => {
   const page = await submitLogin(context, 'alice', 'pw-A-changed');
-  await expect(bar(page).getByText('Cập nhật mật khẩu cho 127.0.0.1:8090?')).toBeVisible();
+  await expect(bar(page).getByText(`Cập nhật mật khẩu cho ${SITE_A_HOST}?`)).toBeVisible();
   await bar(page).getByRole('button', { name: 'Cập nhật' }).click();
   await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
   expect(await passwordInPopup(context, 'alice')).toBe('pw-A-changed');
@@ -76,7 +76,7 @@ test('generates a password on a sign-up form and saves it after submit', async (
   await expect(page.locator('#np')).toHaveValue(generated);
   await expect(page.locator('#np2')).toHaveValue(generated);
   await page.locator('#submit').click();
-  await expect(bar(page).getByText('Lưu tài khoản cho 127.0.0.1:8090?')).toBeVisible();
+  await expect(bar(page).getByText(`Lưu tài khoản cho ${SITE_A_HOST}?`)).toBeVisible();
   await bar(page).getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
   expect(await passwordInPopup(context, 'fresh@example.com')).toBe(generated);

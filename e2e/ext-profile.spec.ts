@@ -1,4 +1,4 @@
-import { resetDb } from './helpers';
+import { resetDb, SITE_A } from './helpers';
 import { expect, setUpExtension, test, unlockPopup } from './extension';
 
 test.beforeEach(() => resetDb());
@@ -24,7 +24,7 @@ test('profile created in the web vault fills an address form', async ({ context 
   await unlockPopup(popup);
 
   const page = await context.newPage();
-  await page.goto('http://127.0.0.1:8090/address.html');
+  await page.goto(`${SITE_A}/address.html`);
   await page.locator('[data-mp-icon]').first().click();
   const menu = page.frameLocator('iframe[data-mp-menu]');
   await menu.getByRole('button', { name: /Nhà riêng/ }).click();
