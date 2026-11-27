@@ -1,5 +1,5 @@
 import { type CardData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, TotpError, type VaultStore, fieldsOf, formatCardNumber, normalizeCardNumber, parseTotp, registrableDomain, tagsOf, withExtras } from '@my-password/core';
-import { Plus, WandSparkles, X } from 'lucide-react';
+import { Plus, QrCode, WandSparkles, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, DetailHeader, DetailShell, Field, IconButton, Input, PasswordInput, Select, cx, inputClass } from '../components/ui';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
@@ -8,6 +8,7 @@ import { saveErrorText } from '../saveError';
 import { EntryIcon } from './EntryIcon';
 import { FieldsEditor, TagsInput } from './FormExtras';
 import { type KindId, KINDS, type ListData } from './kinds';
+import { QrScanError, imageFromClipboard, scanTotpQr } from './qr';
 
 type Category = { id: string; name: string };
 
@@ -42,6 +43,22 @@ function LoginForm({ d, set, categories, store }: FieldsProps<LoginData>) {
   const t = useT();
   const [genOpen, setGenOpen] = useState(false);
   const [pwKey, setPwKey] = useState(0);
+  const qrFile = useRef<HTMLInputElement>(null);
+  const [qr, setQr] = useState<{ error: string | null; done: boolean; busy?: boolean }>({ error: null, done: false });
+  /** Reads a 2FA setup QR code from a chosen or pasted picture, here in the page, and fills the key. */
+  async function scan(file: Blob | undefined | null) {
+    if (!file) return;
+    setQr({ error: null, done: false, busy: true });
+    try {
+      set('totp', await scanTotpQr(file));
+      setQr({ error: null, done: true });
+    } catch (e) {
+      const code = e instanceof QrScanError ? e.code : 'not_found';
+      setQr({ error: code === 'too_large' ? t.qrTooLarge : code === 'not_totp' ? t.qrNotTotp : t.qrNotFound, done: false });
+    } finally {
+      if (qrFile.current) qrFile.current.value = '';
+    }
+  }
   return (
     <>
       <Card>
@@ -59,8 +76,42 @@ function LoginForm({ d, set, categories, store }: FieldsProps<LoginData>) {
             </div>
           )}
         </Field>
-        <Field label={t.totp} hint={t.totpHint}>
-          {(id) => <Input id={id} autoComplete="off" spellCheck={false} className="font-mono" value={d.totp ?? ''} onChange={(e) => set('totp', e.target.value)} />}
+        <Field
+          label={t.totp}
+          error={qr.error}
+          hint={
+            <>
+              {t.totpHint} {t.scanQrHint}
+              {qr.done && <span className="mt-1 block font-medium text-success-text">{t.qrFound}</span>}
+            </>
+          }
+        >
+          {(id) => (
+            <div className="flex gap-2">
+              <Input
+                id={id}
+                autoComplete="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 font-mono"
+                value={d.totp ?? ''}
+                onChange={(e) => {
+                  setQr({ error: null, done: false });
+                  set('totp', e.target.value);
+                }}
+                onPaste={(e) => {
+                  // A pasted picture is scanned; pasted text goes into the field as usual.
+                  const image = imageFromClipboard(e.clipboardData);
+                  if (!image) return;
+                  e.preventDefault();
+                  void scan(image);
+                }}
+              />
+              <input ref={qrFile} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="totp-qr-file" onChange={(e) => void scan(e.target.files?.[0])} />
+              <Button type="button" variant="secondary" disabled={qr.busy} onClick={() => qrFile.current?.click()} className="shrink-0 px-3">
+                <QrCode size={16} /> <span className="max-sm:sr-only">{t.scanQr}</span>
+              </Button>
+            </div>
+          )}
         </Field>
       </Card>
       <Card>
