@@ -22,20 +22,25 @@ export function TooltipProvider({ delay = 350, native = false, children }: { del
   );
 }
 
-// True while a Tab or arrow key press is being handled: focus that moves now was moved by the person.
-let movingByKey = false;
+// Whether the person's last input was a key that moves focus (Tab, an arrow key). Any other key
+// and any press of a pointer says no. Deliberately not a timer: under load the browser handles
+// the next key before a timer set by the previous one.
+let movedByKey = false;
 let listening = false;
-function watchKeys() {
+function watchInput() {
   if (listening || typeof document === 'undefined') return;
   listening = true;
   document.addEventListener(
     'keydown',
     (e) => {
-      if (e.key !== 'Tab' && !e.key.startsWith('Arrow')) return;
-      movingByKey = true;
-      setTimeout(() => {
-        movingByKey = false;
-      }, 0);
+      movedByKey = e.key === 'Tab' || e.key.startsWith('Arrow');
+    },
+    true,
+  );
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      movedByKey = false;
     },
     true,
   );
@@ -43,11 +48,30 @@ function watchKeys() {
 
 /**
  * Only focus that the person moved here with the keyboard shows the tooltip. Focus set by a click
- * or by code does not: a dialog that focuses its Close button would otherwise open a tooltip that
- * swallows the first Esc.
+ * or by code does not: a dialog that focuses its Close button when it opens would otherwise greet
+ * everyone with "Close".
  */
 function onlyKeyboardFocus(e: FocusEvent<HTMLElement>) {
-  if (!movingByKey) e.preventDefault();
+  if (!movedByKey) e.preventDefault();
+}
+
+/**
+ * Radix hands Esc to its topmost layer only, and an open tooltip is one: with a tooltip showing,
+ * the first Esc would close just the tooltip and leave the dialog or menu under it open. So once
+ * the tooltip is really gone (it is still the top layer until React has removed it), the key
+ * press is passed on to whatever is below.
+ */
+let passing = false;
+function passEscapeOn() {
+  if (passing) return;
+  passing = true;
+  let tries = 0;
+  const attempt = () => {
+    if (document.querySelector('[data-olk-tooltip]') && ++tries < 30) return void setTimeout(attempt, 10);
+    passing = false;
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+  };
+  setTimeout(attempt, 0);
 }
 
 export type TooltipProps = {
@@ -77,7 +101,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps & Omit<HTMLAttribute
   ref,
 ) {
   const mode = useContext(Mode);
-  watchKeys();
+  watchInput();
   if (mode === 'native') {
     return cloneElement(children as ReactElement<Record<string, unknown>>, { ...rest, ...(onFocus ? { onFocus } : {}), ...(ref ? { ref } : {}), ...(typeof label === 'string' ? { title: label } : {}) });
   }
@@ -102,6 +126,12 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps & Omit<HTMLAttribute
           sideOffset={6}
           collisionPadding={8}
           arrowPadding={8}
+          data-olk-tooltip=""
+          onEscapeKeyDown={(e) => {
+            // Nothing else sees this press; everything sees the one that is passed on.
+            e.stopImmediatePropagation();
+            passEscapeOn();
+          }}
           className="pointer-events-none z-[80] flex max-w-64 animate-overlay-in items-center gap-2 rounded-control bg-surface-inverse px-2.5 py-1.5 text-ui font-medium text-fg-inverse shadow-overlay select-none"
         >
           <span className="min-w-0 break-words">{label}</span>

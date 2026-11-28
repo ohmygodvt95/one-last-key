@@ -7,6 +7,7 @@ import {
   AVATAR_COLORS,
   Button,
   ConfirmDialog,
+  Dialog,
   Drawer,
   IconButton,
   ItemAvatar,
@@ -268,6 +269,28 @@ describe('Tooltip', () => {
     await user.unhover(screen.getByRole('button', { name: 'a' }));
     await user.hover(screen.getByRole('button', { name: 'b' }));
     expect(screen.getByRole('tooltip').textContent).toBe('Hai'); // no second wait
+  });
+
+  it('does not hold Escape back from the dialog under it', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <TooltipProvider delay={0}>
+          <Dialog open={open} onOpenChange={setOpen} title="Phím tắt" closeLabel="Đóng">
+            <Tooltip label="Sao chép">
+              <button>copy</button>
+            </Tooltip>
+          </Dialog>
+        </TooltipProvider>
+      );
+    }
+    render(<Harness />);
+    await user.hover(screen.getByRole('button', { name: 'copy' }));
+    await screen.findByRole('tooltip');
+    await user.keyboard('{Escape}'); // one press closes the tooltip and the dialog
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('does not open for a touch pointer', async () => {

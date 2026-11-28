@@ -112,7 +112,8 @@ function TourRun({ steps, labels, onClose }: { steps: readonly TourStep[]; label
   const last = index >= active.length - 1;
 
   const opener = useRef<HTMLElement | null>(typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  const panel = useRef<HTMLDivElement>(null);
+  // State, not a ref: the popover mounts a moment after the tour (Radix portals it), and placing has to wait for its size.
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const [rect, setRect] = useState<TourRect | null>(null);
   const [place, setPlace] = useState<TourPlacement | null>(null);
@@ -134,10 +135,11 @@ function TourRun({ steps, labels, onClose }: { steps: readonly TourStep[]; label
       : null;
     const visible = lit && lit.width > 0 && lit.height > 0 ? lit : null;
     setRect((prev) => (same(prev, visible) ? prev : visible));
-    const box = panel.current?.getBoundingClientRect();
-    const next = placeTour(visible, { width: box?.width ?? 320, height: box?.height ?? 180 }, { width: vw, height: vh }, { prefer: step.side });
+    if (!panel) return;
+    const box = panel.getBoundingClientRect();
+    const next = placeTour(visible, { width: box.width, height: box.height }, { width: vw, height: vh }, { prefer: step.side });
     setPlace((prev) => (prev && prev.top === next.top && prev.left === next.left && prev.side === next.side ? prev : next));
-  }, [step]);
+  }, [step, panel]);
 
   // Bring the target into view, then follow it: the page may scroll, resize or re-lay out under the tour.
   useLayoutEffect(() => {
@@ -153,7 +155,7 @@ function TourRun({ steps, labels, onClose }: { steps: readonly TourStep[]; label
     window.addEventListener('scroll', later, true);
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later);
     ro?.observe(document.documentElement);
-    if (panel.current) ro?.observe(panel.current);
+    if (panel) ro?.observe(panel);
     const settle = setTimeout(measure, 250); // after fonts and entrance animations
     return () => {
       cancelAnimationFrame(frame);
@@ -162,7 +164,7 @@ function TourRun({ steps, labels, onClose }: { steps: readonly TourStep[]; label
       window.removeEventListener('scroll', later, true);
       ro?.disconnect();
     };
-  }, [step, measure]);
+  }, [step, measure, panel]);
 
   // Each step starts with focus on its main button, so Enter moves on.
   useEffect(() => {
@@ -195,7 +197,7 @@ function TourRun({ steps, labels, onClose }: { steps: readonly TourStep[]; label
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[60] bg-overlay" />
         )}
         <RDialog.Content
-          ref={panel}
+          ref={setPanel}
           data-tour-step={step.id}
           data-side={place?.side}
           onKeyDown={onKeyDown}
@@ -212,7 +214,8 @@ function TourRun({ steps, labels, onClose }: { steps: readonly TourStep[]; label
           onInteractOutside={(e) => e.preventDefault()}
           className={cx(
             'fixed z-[61] w-80 max-w-[calc(100vw-1.5rem)] rounded-card border bg-surface-raised p-4 text-fg shadow-overlay transition-[top,left] duration-200 ease-out-quick focus:outline-none',
-            !place && 'invisible',
+            // Not `invisible`: until it is placed it must still be able to take focus.
+            !place && 'opacity-0',
           )}
           style={{ top: place?.top ?? 0, left: place?.left ?? 0 }}
         >
