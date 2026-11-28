@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>Busy login</title>
+    <style>
+      body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+      form { display: grid; gap: 12px; width: 320px; }
+      input, button { height: 36px; padding: 0 10px; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <!-- A login page whose own scripts keep the main thread busy, as heavy sites do: anything the
+         page's thread has to do for the extension (such as resizing the menu frame) comes late. -->
+    <form method="post" action="/welcome">
+      <h1>Đăng nhập</h1>
+      <input id="user" name="username" type="text" autocomplete="username" placeholder="Tên đăng nhập" />
+      <input id="pass" name="password" type="password" autocomplete="current-password" placeholder="Mật khẩu" />
+      <button type="submit">Đăng nhập</button>
+      <p id="ticker">0</p>
+    </form>
+    <script>
+      const ticker = document.getElementById('ticker');
+      let n = 0;
+      setInterval(() => {
+        ticker.textContent = String(++n); // also wakes any MutationObserver on the page
+        const until = performance.now() + 220;
+        while (performance.now() < until);
+      }, 250);
+    </script>
+  </body>
+</html>
