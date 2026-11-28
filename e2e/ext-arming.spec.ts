@@ -91,7 +91,7 @@ test('on a page that keeps its thread busy, the menu arms once, stays armed and 
 });
 
 for (const zoom of [0.67, 1.1, 1.25]) {
-  test(`at ${zoom * 100}% zoom the menu arms once and fills`, async ({ context }) => {
+  test(`at ${Math.round(zoom * 100)}% zoom the menu arms once and fills`, async ({ context }) => {
     const page = await context.newPage();
     await page.goto(`${A}/login.html`);
     await setZoom(context, zoom);
