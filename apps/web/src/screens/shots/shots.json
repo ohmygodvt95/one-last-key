@@ -1,0 +1,22 @@
+{
+  "autofill": {
+    "width": 720,
+    "height": 480
+  },
+  "generator": {
+    "width": 448,
+    "height": 638
+  },
+  "health": {
+    "width": 960,
+    "height": 694
+  },
+  "popup": {
+    "width": 360,
+    "height": 560
+  },
+  "vault": {
+    "width": 1200,
+    "height": 750
+  }
+}

@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node deploy/sync-prod-realm.mjs --check && pnpm -r --filter=!e2e test",
     "typecheck": "pnpm -r typecheck",
-    "build": "pnpm -r build"
+    "build": "pnpm -r build",
+    "screenshots": "pnpm --filter e2e screenshots"
   }
 }

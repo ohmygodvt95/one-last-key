@@ -1,0 +1,87 @@
+{
+  "encrypted": false,
+  "folders": [
+    { "id": "f-1", "name": "Cá nhân" },
+    { "id": "f-2", "name": "Công việc" },
+    { "id": "f-3", "name": "Tài chính" }
+  ],
+  "items": [
+    {
+      "id": "d-1", "folderId": "f-3", "type": 1, "name": "Ngân hàng", "favorite": true,
+      "notes": "Tài khoản thanh toán chính. Hạn mức chuyển khoản: 50 triệu/ngày.",
+      "fields": [{ "name": "Mã khách hàng", "value": "KH-204518", "type": 0, "linkedId": null }],
+      "login": {
+        "uris": [{ "match": null, "uri": "https://nganhang.example/dang-nhap" }],
+        "username": "minhanh88", "password": "Hoa-Sua-Thang-10-Ve-Pho!", "totp": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+      }
+    },
+    {
+      "id": "d-2", "folderId": "f-1", "type": 1, "name": "Email", "favorite": true, "notes": "Hộp thư chính. Dùng để khôi phục các tài khoản khác.",
+      "login": {
+        "uris": [{ "match": null, "uri": "https://thu.example" }],
+        "username": "minh.anh@example.com", "password": "k7#Vq9!mZ2@pLx4&Rw8t", "totp": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+      }
+    },
+    {
+      "id": "d-3", "folderId": "f-1", "type": 1, "name": "Cửa hàng trực tuyến", "favorite": false, "notes": null,
+      "login": {
+        "uris": [{ "match": null, "uri": "https://hoamai.example/dang-nhap" }],
+        "username": "minh.anh@example.com", "password": "Gio-Hang-Day-Ap-2026#"
+      }
+    },
+    {
+      "id": "d-4", "folderId": "f-2", "type": 1, "name": "Cửa hàng (công ty)", "favorite": false, "notes": null,
+      "login": {
+        "uris": [{ "match": null, "uri": "https://hoamai.example/dang-nhap" }],
+        "username": "mua-hang@congty.example", "password": "Van-Phong-Pham-Q4-7731"
+      }
+    },
+    {
+      "id": "d-5", "folderId": "f-1", "type": 1, "name": "Mạng xã hội", "favorite": false, "notes": null,
+      "login": { "uris": [{ "match": null, "uri": "https://mangxahoi.example" }], "username": "minhanh", "password": "abc123" }
+    },
+    {
+      "id": "d-6", "folderId": "f-1", "type": 1, "name": "Điện, nước", "favorite": false, "notes": null,
+      "login": { "uris": [{ "match": null, "uri": "https://diennuoc.example" }], "username": "PE-0100-204518", "password": "Hoa-Don-Hang-Thang-55" }
+    },
+    {
+      "id": "d-7", "folderId": "f-1", "type": 1, "name": "Học trực tuyến", "favorite": false, "notes": null,
+      "login": { "uris": [{ "match": null, "uri": "https://hoc.example" }], "username": "minh.anh@example.com", "password": "Hoa-Don-Hang-Thang-55" }
+    },
+    {
+      "id": "d-8", "folderId": "f-2", "type": 1, "name": "Cổng nhân viên", "favorite": true, "notes": null,
+      "login": {
+        "uris": [{ "match": null, "uri": "https://noibo.congty.example" }],
+        "username": "anh.nm", "password": "Lich-Hop-Sang-Thu-Hai-09!", "totp": "MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK"
+      }
+    },
+    {
+      "id": "d-9", "folderId": "f-2", "type": 1, "name": "Quản lý dự án", "favorite": false, "notes": null,
+      "login": { "uris": [{ "match": null, "uri": "https://duan.congty.example" }], "username": "anh.nm@congty.example", "password": "Bang-Viec-Tuan-Nay-4412" }
+    },
+    {
+      "id": "d-10", "folderId": "f-1", "type": 1, "name": "Xem phim", "favorite": false, "notes": null,
+      "login": { "uris": [{ "match": null, "uri": "https://phim.example" }], "username": "minh.anh@example.com", "password": "phim2020" }
+    },
+    {
+      "id": "d-11", "folderId": "f-1", "type": 1, "name": "Đặt vé máy bay", "favorite": false, "notes": null,
+      "login": { "uris": [{ "match": null, "uri": "https://vemaybay.example" }], "username": "minh.anh@example.com", "password": "Cat-Canh-Luc-Binh-Minh-27" }
+    },
+    {
+      "id": "d-12", "folderId": "f-3", "type": 3, "name": "Thẻ ghi nợ", "favorite": false, "notes": null,
+      "card": { "cardholderName": "NGUYEN MINH ANH", "brand": "Visa", "number": "4111 1111 1111 1111", "expMonth": "8", "expYear": "2030", "code": "123" }
+    },
+    {
+      "id": "d-13", "folderId": "f-1", "type": 2, "name": "Wi-Fi nhà", "favorite": false,
+      "notes": "Tên mạng: NhaMinhAnh\nMật khẩu: ca-phe-sua-da-2026", "secureNote": { "type": 0 }
+    },
+    {
+      "id": "d-14", "folderId": "f-1", "type": 4, "name": "Hồ sơ cá nhân", "favorite": false, "notes": null,
+      "identity": {
+        "title": null, "firstName": "Anh", "middleName": "Minh", "lastName": "Nguyễn", "address1": "12 Đường Hoa Sữa", "address2": null, "address3": null,
+        "city": "Đà Nẵng", "state": "Đà Nẵng", "postalCode": "550000", "country": "VN", "company": null, "email": "minh.anh@example.com", "phone": "0900 000 001",
+        "ssn": null, "username": null, "passportNumber": null, "licenseNumber": null
+      }
+    }
+  ]
+}
