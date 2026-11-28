@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type Route, parseRoute, routePath, sameRoute } from './route';
+import { GUIDE_SECTIONS, type Route, parseRoute, routePath, sameRoute } from './route';
 import { useRoute } from './useRoute';
 
 const list = (filter: Extract<Route, { view: 'list' }>['filter'], itemId: string | null = null): Route => ({ view: 'list', filter, itemId });
@@ -59,6 +59,23 @@ describe('route', () => {
   it('sameRoute compares by value', () => {
     expect(sameRoute(list({ type: 'category', id: 'a' }, 'x'), list({ type: 'category', id: 'a' }, 'x'))).toBe(true);
     expect(sameRoute(list({ type: 'all' }), list({ type: 'all' }, 'x'))).toBe(false);
+  });
+});
+
+describe('guide routes', () => {
+  it('round-trips the guide and each of its sections', () => {
+    expect(routePath({ view: 'guide', section: null })).toBe('/guide');
+    expect(parseRoute('/guide')).toEqual({ view: 'guide', section: null });
+    for (const section of GUIDE_SECTIONS) {
+      const r: Route = { view: 'guide', section };
+      expect(parseRoute(routePath(r))).toEqual(r);
+    }
+    expect(routePath({ view: 'guide', section: 'import-export' })).toBe('/guide/import-export');
+  });
+
+  it('an unknown section falls back to the top of the guide', () => {
+    expect(parseRoute('/guide/nope')).toEqual({ view: 'guide', section: null });
+    expect(parseRoute('/guide/health/extra')).toEqual({ view: 'guide', section: null });
   });
 });
 

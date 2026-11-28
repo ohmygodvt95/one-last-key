@@ -1,5 +1,5 @@
 import { type VaultItem, isArchived, parseTotp, totpCode } from '@my-password/core';
-import { Copy, ExternalLink, Hash, KeyRound, Keyboard, Lock, Pencil, RefreshCw, Settings, ShieldCheck, User, WandSparkles } from 'lucide-react';
+import { BookOpen, Copy, ExternalLink, Hash, KeyRound, Keyboard, Lock, Pencil, RefreshCw, Settings, ShieldCheck, User, WandSparkles } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type CommandAction, type CommandGroup, type CommandItem, CommandPalette, Kbd } from '../components/ui';
 import { useCopy } from '../copy';
@@ -27,6 +27,7 @@ export type QuickFindProps = {
   onSettings: () => void;
   onShortcuts: () => void;
   onLock: () => void;
+  onGuide: () => void;
 };
 
 function CommandIcon({ children }: { children: ReactNode }) {
@@ -120,6 +121,7 @@ export function QuickFind(p: QuickFindProps) {
       { id: 'sync', text: t.sync, icon: <RefreshCw size={16} />, onSelect: p.onSync },
       { id: 'settings', text: t.settings, icon: <Settings size={16} />, onSelect: p.onSettings },
       { id: 'shortcuts', text: t.shortcuts, icon: <Keyboard size={16} />, trailing: <Keys keys={shortcutKeys('help')} />, onSelect: p.onShortcuts },
+      { id: 'guide', text: t.guide.title, icon: <BookOpen size={16} />, onSelect: p.onGuide },
       { id: 'lock', text: t.lock, icon: <Lock size={16} />, onSelect: p.onLock },
     ].map((c) => ({ ...c, icon: <CommandIcon>{c.icon}</CommandIcon>, title: <Highlight text={c.text} query={query} /> }));
 

@@ -1,10 +1,12 @@
-import { ApiError, type HealthCheckId, type LoginItem, allTags, duplicateItem, healthIgnores, isLogin, withExtras, withPasswordChange } from '@my-password/core';
+import { ApiError, type HealthCheckId, type LoginItem, allTags, duplicateItem, healthIgnores, isLogin, saveTourSeen, tourSeen, withExtras, withPasswordChange } from '@my-password/core';
 import { ChevronDown, ChevronLeft, CircleUserRound, Menu as MenuIcon, Plus, WandSparkles } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Drawer, IconButton, Menu, MenuItem, MenuSeparator, SearchInput, Tooltip, cx, useConfirm, useToast } from '../components/ui';
+import { Alert, Button, Drawer, IconButton, Menu, MenuItem, MenuSeparator, SearchInput, Tooltip, Tour, cx, useConfirm, useToast } from '../components/ui';
 import { useCopy } from '../copy';
 import { friendlyError } from '../errors';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
+import { GuideView } from '../guide/GuideView';
+import { pageIsClear, tourLabels, tourSteps } from '../guide/tour';
 import { useT } from '../i18n';
 import { touchRecent, usePref } from '../prefs';
 import { useSession } from '../session';
@@ -39,6 +41,8 @@ export function VaultScreen() {
 type Editing = { at: string; id: string | null; kind: KindId; draft: ListData; baseRevision: number; /** A fresh form each time one is opened. */ nonce: number };
 
 const ALL: Filter = { type: 'all' };
+/** A moment for the vault to settle (first sync toast, focus) before the tour takes the screen. */
+const TOUR_START_DELAY_MS = 600;
 
 /**
  * The unlocked vault: sidebar, search + add, list, detail. This component only wires things
@@ -271,6 +275,36 @@ function Vault() {
   };
   const openTag = (tag: string) => void go({ view: 'list', filter: { type: 'tag', tag }, itemId: null });
 
+  // --- Guided tour ---------------------------------------------------------
+  const [tourOpen, setTourOpen] = useState(false);
+  // It starts by itself once, for a person who has not seen it: after unlocking (never over the
+  // setup, recovery-key or lock screens, which are not this component) and with no form, dialog or
+  // menu open. On a screen without the list (a deep link to Settings, say) the list step is left out.
+  useEffect(() => {
+    if (tourSeen(store.items())) return;
+    const id = setTimeout(() => {
+      if (!editingRef.current && pageIsClear()) setTourOpen(true);
+    }, TOUR_START_DELAY_MS);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** Skip, Done and Esc all count as seen; it is remembered in the vault, so on every device. */
+  const endTour = () => {
+    setTourOpen(false);
+    saveTourSeen(store).catch((e) => {
+      if (e instanceof ApiError && e.status === 401) s.expire(); // otherwise it is simply offered again next time
+    });
+  };
+  /** Replays the tour from wherever it was asked for: it runs over the list, so go there first. */
+  const startTour = async () => {
+    setNavOpen(false);
+    if (!(await go(HOME))) return;
+    setQuery('');
+    // Let the menu or drawer that asked for it close and the list render before measuring targets.
+    setTimeout(() => pageIsClear() && setTourOpen(true), 250);
+  };
+  const tour = useMemo(() => ({ steps: tourSteps(t), labels: tourLabels(t) }), [t]);
+
   /** Moves the selection through the visible list (arrow keys, Home/End). */
   function move(where: 'next' | 'prev' | 'first' | 'last') {
     if (route.view !== 'list' || activeEditing || entries.length === 0) return false;
@@ -366,6 +400,7 @@ function Vault() {
         setNavOpen(false);
         setHelpOpen(true);
       }}
+      onTour={() => void startTour()}
     />
   );
 
@@ -402,12 +437,12 @@ function Vault() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-surface-raised px-3 sm:px-4">
-          <IconButton label={t.categories} className="md:hidden" onClick={() => setNavOpen(true)}>
+          <IconButton label={t.categories} data-tour="nav-toggle" className="md:hidden" onClick={() => setNavOpen(true)}>
             <MenuIcon size={18} />
           </IconButton>
-          <SearchInput ref={searchRef} value={query} onValueChange={onSearch} onKeyDown={onSearchKey} placeholder={t.search} aria-label={t.search} shortcut="/" clearLabel={t.clearSearch} className="max-w-xl min-w-0 flex-1" />
+          <SearchInput ref={searchRef} value={query} onValueChange={onSearch} onKeyDown={onSearchKey} placeholder={t.search} aria-label={t.search} shortcut="/" clearLabel={t.clearSearch} data-tour="search" className="max-w-xl min-w-0 flex-1" />
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <div className="flex">
+            <div className="flex" data-tour="add">
               <Tooltip label={t.shortcutNew} shortcut={shortcutKeys('new')}>
                 <Button size="sm" aria-label={t.newItem} onClick={() => void startNew()} className="rounded-r-none pr-2.5">
                   <Plus size={15} /> <span className="hidden sm:inline">{t.newItem}</span>
@@ -441,8 +476,10 @@ function Vault() {
               onSync={syncNow}
               onShortcuts={() => setHelpOpen(true)}
               onSettings={() => void go({ view: 'settings', section: null })}
+              onGuide={() => void go({ view: 'guide', section: null })}
+              onTour={() => void startTour()}
               trigger={
-                <IconButton label={t.moreActions} className="md:hidden">
+                <IconButton label={t.moreActions} data-tour="account" className="md:hidden">
                   <CircleUserRound size={19} />
                 </IconButton>
               }
@@ -460,6 +497,15 @@ function Vault() {
           {route.view === 'settings' ? (
             <main className="min-w-0 flex-1 overflow-y-auto">
               <SettingsView store={store} section={route.section} onSection={(section) => navigate({ view: 'settings', section }, { replace: true, force: true })} onBack={() => void go(HOME)} />
+            </main>
+          ) : route.view === 'guide' ? (
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <GuideView
+                section={route.section}
+                onSection={(section) => navigate({ view: 'guide', section }, { force: true })}
+                onBack={() => void go(HOME)}
+                actions={{ go: (r) => void go(r), startTour: () => void startTour(), quickFind: () => setQuickOpen(true), generator: () => setGenOpen(true), sync: syncNow }}
+              />
             </main>
           ) : route.view === 'sites' ? (
             <main className="min-w-0 flex-1 overflow-y-auto">
@@ -559,7 +605,14 @@ function Vault() {
 
       <GeneratorDialog open={genOpen} onOpenChange={setGenOpen} store={store} />
       <CategoryManager open={manageOpen} onOpenChange={setManageOpen} store={store} categories={cats} />
-      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <ShortcutsDialog
+        open={helpOpen}
+        onOpenChange={setHelpOpen}
+        onGuide={() => {
+          setHelpOpen(false);
+          void go({ view: 'guide', section: 'shortcuts' });
+        }}
+      />
       <QuickFind
         open={quickOpen}
         onOpenChange={setQuickOpen}
@@ -573,7 +626,9 @@ function Vault() {
         onSettings={() => void go({ view: 'settings', section: null })}
         onShortcuts={() => setHelpOpen(true)}
         onLock={s.lock}
+        onGuide={() => void go({ view: 'guide', section: null })}
       />
+      <Tour open={tourOpen} steps={tour.steps} labels={tour.labels} onClose={endTour} />
       {confirmDialog}
     </div>
   );

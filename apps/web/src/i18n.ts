@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { guideEn, guideVi, tourEn, tourVi } from './guide/content';
 
 const vi = {
   appName: 'One Last Key',
@@ -449,6 +450,9 @@ const vi = {
   qrNotFound: 'Không tìm thấy mã QR trong ảnh.',
   qrNotTotp: 'Mã QR này không phải mã thiết lập xác thực hai bước (otpauth://totp).',
   qrTooLarge: 'Ảnh quá lớn (tối đa 10 MB).',
+  // User guide and guided tour: the words live in guide/content.ts
+  guide: guideVi,
+  tour: tourVi,
 };
 
 export type Dict = typeof vi;
@@ -900,6 +904,8 @@ const en: Dict = {
   qrNotFound: 'No QR code found in the image.',
   qrNotTotp: 'This QR code is not a two-factor setup code (otpauth://totp).',
   qrTooLarge: 'The image is too large (10 MB at most).',
+  guide: guideEn,
+  tour: tourEn,
 };
 
 export type Lang = 'vi' | 'en';

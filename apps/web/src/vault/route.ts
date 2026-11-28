@@ -3,6 +3,10 @@ import type { Filter } from './filters';
 export const SETTINGS_SECTIONS = ['security', 'import', 'export', 'account'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
+/** The sections of the user guide, in reading order; each is a linkable address (/guide/health). */
+export const GUIDE_SECTIONS = ['start', 'items', 'organize', 'search', 'shortcuts', 'generator', 'health', '2fa', 'archive', 'import-export', 'extension', 'security', 'sync'] as const;
+export type GuideSection = (typeof GUIDE_SECTIONS)[number];
+
 /**
  * Where the vault is: which screen, which filter, which item is open.
  * It lives in the address bar (History API, no router library), so Back and reload keep the place.
@@ -15,6 +19,7 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
  *   /cards                 payment cards        /archive    archived items
  *   /tag/<name>            items with a tag
  *   /trash                 the trash
+ *   /guide[/<section>]     the user guide (sections: GUIDE_SECTIONS)
  *   …/i/<itemId>           any list above with an item open
  *
  * /callback, /silent and /privacy belong to sign-in and the terms page and are never produced here.
@@ -24,7 +29,8 @@ export type Route =
   | { view: 'list'; filter: Filter; itemId: string | null }
   | { view: 'sites' }
   | { view: 'health' }
-  | { view: 'settings'; section: SettingsSection | null };
+  | { view: 'settings'; section: SettingsSection | null }
+  | { view: 'guide'; section: GuideSection | null };
 
 export const HOME: Route = { view: 'list', filter: { type: 'all' }, itemId: null };
 
@@ -53,6 +59,7 @@ export function routePath(r: Route): string {
   if (r.view === 'sites') return '/sites';
   if (r.view === 'health') return '/health';
   if (r.view === 'settings') return r.section ? `/settings/${r.section}` : '/settings';
+  if (r.view === 'guide') return r.section ? `/guide/${r.section}` : '/guide';
   const segs = filterSegments(r.filter);
   if (r.itemId) segs.push('i', enc(r.itemId));
   return `/${segs.join('/')}`;
@@ -71,6 +78,10 @@ export function parseRoute(pathname: string): Route {
   if (head === 'settings') {
     const section = rest.length === 1 ? SETTINGS_SECTIONS.find((s) => s === rest[0]) : undefined;
     return { view: 'settings', section: section ?? null };
+  }
+  if (head === 'guide') {
+    const section = rest.length === 1 ? GUIDE_SECTIONS.find((s) => s === rest[0]) : undefined;
+    return { view: 'guide', section: section ?? null };
   }
 
   let filter: Filter;

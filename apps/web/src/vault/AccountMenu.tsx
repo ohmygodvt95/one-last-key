@@ -1,4 +1,4 @@
-import { Keyboard, Lock, LogOut, RefreshCw, Settings } from 'lucide-react';
+import { BookOpen, Keyboard, Lock, LogOut, RefreshCw, Settings, Sparkles } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui';
 import { getLang, setLang, useT } from '../i18n';
@@ -7,9 +7,25 @@ import { type Theme, getTheme, setTheme } from '../theme';
 
 /**
  * Everything about the signed-in person and this device in one menu: who is signed in, sync,
- * theme, language, shortcuts, settings, lock and sign out.
+ * theme, language, shortcuts, the user guide and its tour, settings, lock and sign out.
  */
-export function AccountMenu({ trigger, align = 'start', onSync, onShortcuts, onSettings }: { trigger: ReactElement; align?: 'start' | 'end'; onSync: () => void; onShortcuts: () => void; onSettings: () => void }) {
+export function AccountMenu({
+  trigger,
+  align = 'start',
+  onSync,
+  onShortcuts,
+  onSettings,
+  onGuide,
+  onTour,
+}: {
+  trigger: ReactElement;
+  align?: 'start' | 'end';
+  onSync: () => void;
+  onShortcuts: () => void;
+  onSettings: () => void;
+  onGuide: () => void;
+  onTour: () => void;
+}) {
   const t = useT();
   const s = useSession();
   const [theme, setThemeState] = useState<Theme>(getTheme());
@@ -30,6 +46,12 @@ export function AccountMenu({ trigger, align = 'start', onSync, onShortcuts, onS
       </MenuItem>
       <MenuItem icon={<Keyboard size={15} />} shortcut="?" onSelect={onShortcuts}>
         {t.shortcuts}
+      </MenuItem>
+      <MenuItem icon={<BookOpen size={15} />} onSelect={onGuide}>
+        {t.guide.title}
+      </MenuItem>
+      <MenuItem icon={<Sparkles size={15} />} onSelect={onTour}>
+        {t.tour.replay}
       </MenuItem>
       <MenuItem icon={<Settings size={15} />} onSelect={onSettings}>
         {t.settings}

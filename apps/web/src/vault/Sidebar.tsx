@@ -1,4 +1,4 @@
-import { Archive, ChevronsUpDown, FolderClosed, FolderOpen, Globe, Inbox, Lock, Settings, Settings2, ShieldCheck, Star, Tag, Trash2, WandSparkles } from 'lucide-react';
+import { Archive, BookOpen, ChevronsUpDown, FolderClosed, FolderOpen, Globe, Inbox, Lock, Settings, Settings2, ShieldCheck, Star, Tag, Trash2, WandSparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { IconButton, LogoTile, Tooltip, cx } from '../components/ui';
 import { useT } from '../i18n';
@@ -20,12 +20,14 @@ export type SidebarProps = {
   onGenerator: () => void;
   onSync: () => void;
   onShortcuts: () => void;
+  onTour: () => void;
 };
 
-function Row({ active, icon, label, count, onClick }: { active?: boolean; icon: ReactNode; label: string; count?: number; onClick: () => void }) {
+function Row({ active, icon, label, count, onClick, tour }: { active?: boolean; icon: ReactNode; label: string; count?: number; onClick: () => void; /** The guided tour's name for this row. */ tour?: string }) {
   return (
     <button
       type="button"
+      data-tour={tour}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cx(
@@ -71,8 +73,10 @@ export function Sidebar(p: SidebarProps) {
           onSync={p.onSync}
           onShortcuts={p.onShortcuts}
           onSettings={() => p.onNavigate({ view: 'settings', section: null })}
+          onGuide={() => p.onNavigate({ view: 'guide', section: null })}
+          onTour={p.onTour}
           trigger={
-            <button type="button" aria-label={`${t.accountMenu}: ${s.account?.email ?? ''}`} className="focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-control p-1.5 text-left transition-colors hover:bg-surface-hover">
+            <button type="button" data-tour="account" aria-label={`${t.accountMenu}: ${s.account?.email ?? ''}`} className="focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-control p-1.5 text-left transition-colors hover:bg-surface-hover">
               <LogoTile size={30} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm leading-tight font-semibold tracking-tight">{t.appName}</span>
@@ -88,10 +92,10 @@ export function Sidebar(p: SidebarProps) {
       </div>
 
       <nav aria-label={t.navigation} className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-3">
+        <div data-tour="nav" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-3">
           {list({ type: 'all' }, <Inbox size={16} />, t.all, p.counts.all)}
           {list({ type: 'favorites' }, <Star size={16} />, t.favorites, p.counts.favorites)}
-          <Row active={route.view === 'health'} icon={<ShieldCheck size={16} />} label={t.health} onClick={() => p.onNavigate({ view: 'health' })} />
+          <Row active={route.view === 'health'} icon={<ShieldCheck size={16} />} label={t.health} tour="health" onClick={() => p.onNavigate({ view: 'health' })} />
 
           <Heading>{t.itemTypes}</Heading>
           {KIND_ORDER.map((k) => {
@@ -130,6 +134,7 @@ export function Sidebar(p: SidebarProps) {
 
         <div className="shrink-0 space-y-0.5 border-t p-2">
           <Row icon={<WandSparkles size={16} />} label={t.generator} onClick={p.onGenerator} />
+          <Row active={route.view === 'guide'} icon={<BookOpen size={16} />} label={t.guide.title} tour="guide" onClick={() => p.onNavigate({ view: 'guide', section: null })} />
           <Row active={route.view === 'settings'} icon={<Settings size={16} />} label={t.settings} onClick={() => p.onNavigate({ view: 'settings', section: null })} />
         </div>
       </nav>
