@@ -74,7 +74,22 @@
 .pf-v5-c-login__header {
   padding: 0 0 1.5rem;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The slogan of the landing page, under the brand. Written here because the header template only
+   prints the realm's name; the page's language is on <html>. */
+.pf-v5-c-login__header::after {
+  content: 'Chiếc chìa khóa cuối cùng bạn cần.';
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--mp-muted);
+  text-align: center;
+}
+html[lang='en'] .pf-v5-c-login__header::after {
+  content: 'The last key you’ll ever need.';
 }
 
 #kc-header-wrapper {

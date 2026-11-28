@@ -64,6 +64,7 @@ export function SetupScreen() {
   return (
     <AuthLayout title={t.setupTitle} footer={s.account && `${t.signedInAs} ${s.account.email}`}>
       <form onSubmit={submit} className="space-y-4" noValidate>
+        <p className="font-medium">{t.setupLead}</p>
         <p className="text-sm text-fg-muted">{t.setupBody}</p>
         <Field label={t.masterPassword} error={touched && tooShort ? t.passwordTooShort : null} hint={<StrengthMeter password={pw} />}>
           {(id) => (

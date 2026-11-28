@@ -58,7 +58,7 @@ export type TourText = {
 
 export const guideVi: GuideText = {
   title: 'Hướng dẫn sử dụng',
-  intro: 'Mọi việc bạn có thể làm với One Last Key, từng bước một. Chọn một chủ đề hoặc gõ điều bạn cần tìm.',
+  intro: 'Nhớ một. Quên phần còn lại. Mọi việc bạn có thể làm với One Last Key, từng bước một. Chọn một chủ đề hoặc gõ điều bạn cần tìm.',
   sectionsLabel: 'Chủ đề',
   search: 'Tìm trong hướng dẫn…',
   clearSearch: 'Xóa tìm kiếm',
@@ -83,7 +83,7 @@ export const guideVi: GuideText = {
             'Màn hình tiếp theo hiện khóa khôi phục. Bấm Sao chép hoặc In, rồi cất nó ở nơi an toàn, tách khỏi máy tính này.',
             'Đánh dấu “Tôi đã cất khóa khôi phục ở nơi an toàn” rồi bấm Tiếp tục.',
           ],
-          note: 'Mất cả master password lẫn khóa khôi phục thì không ai lấy lại được dữ liệu, kể cả người vận hành máy chủ.',
+          note: 'Mất cả master password lẫn khóa khôi phục thì không ai lấy lại được dữ liệu, kể cả chúng tôi.',
         },
         {
           title: 'Mở khóa kho',
@@ -359,7 +359,7 @@ export const guideVi: GuideText = {
             'Mở chrome://extensions, bật Developer mode, chọn Load unpacked và trỏ tới thư mục vừa giải nén.',
             'Bấm biểu tượng One Last Key trên thanh công cụ, đăng nhập, rồi nhập master password để mở khóa.',
           ],
-          note: 'Kho phải được tạo trong web vault trước. Nếu dùng máy chủ riêng, bấm “Đổi máy chủ” ở màn hình đăng nhập của extension.',
+          note: 'Kho phải được tạo trong web vault trước.',
         },
         {
           title: 'Điền tài khoản',
@@ -435,7 +435,7 @@ export const guideVi: GuideText = {
           steps: [
             'Thấy: email đăng nhập của bạn, số lượng mục, thời điểm thay đổi, và bản mã của từng mục.',
             'Không thấy: master password, mật khẩu, tên mục, ghi chú, mã 2FA hay bất cứ nội dung nào trong kho.',
-            'Mọi thứ được mã hóa ngay trên máy bạn trước khi gửi đi, kể cả người vận hành máy chủ cũng chỉ thấy dữ liệu vô nghĩa.',
+            'Mọi thứ được mã hóa ngay trên máy bạn trước khi gửi đi, kể cả chúng tôi cũng chỉ thấy dữ liệu vô nghĩa.',
           ],
           note: 'Vì máy chủ không có master password, không ai đặt lại nó giúp bạn được. Hãy giữ khóa khôi phục.',
         },
@@ -462,7 +462,7 @@ export const guideVi: GuideText = {
 
 export const guideEn: GuideText = {
   title: 'User guide',
-  intro: 'Everything you can do with One Last Key, one step at a time. Pick a topic or type what you are looking for.',
+  intro: 'Remember one. Forget the rest. Everything you can do with One Last Key, one step at a time. Pick a topic or type what you are looking for.',
   sectionsLabel: 'Topics',
   search: 'Search the guide…',
   clearSearch: 'Clear search',
@@ -487,7 +487,7 @@ export const guideEn: GuideText = {
             'The next screen shows your recovery key. Press Copy or Print, then keep it somewhere safe, away from this computer.',
             'Tick “I have stored my recovery key somewhere safe” and press Continue.',
           ],
-          note: 'If you lose both the master password and the recovery key, nobody can get your data back, not even the people who run the server.',
+          note: 'If you lose both the master password and the recovery key, nobody can get your data back, not even us.',
         },
         {
           title: 'Unlocking',
@@ -760,7 +760,7 @@ export const guideEn: GuideText = {
             'Open chrome://extensions, turn on Developer mode, choose Load unpacked and point it at the unpacked folder.',
             'Press the One Last Key icon in the toolbar, sign in, then type your master password to unlock.',
           ],
-          note: 'The vault has to be created in the web vault first. If you use your own server, press “Change server” on the extension’s sign-in screen.',
+          note: 'The vault has to be created in the web vault first.',
         },
         {
           title: 'Filling a login',
@@ -836,7 +836,7 @@ export const guideEn: GuideText = {
           steps: [
             'It sees: your sign-in email, how many items you have, when they changed, and the ciphertext of each item.',
             'It does not see: your master password, passwords, item names, notes, 2FA codes or anything else inside the vault.',
-            'Everything is encrypted on your device before it is sent; even the people who run the server see only meaningless data.',
+            'Everything is encrypted on your device before it is sent; even we see only meaningless data.',
           ],
           note: 'Because the server does not have your master password, nobody can reset it for you. Keep your recovery key.',
         },

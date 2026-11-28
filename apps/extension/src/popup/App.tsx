@@ -148,7 +148,12 @@ function SignInScreen({ state, onChangeServer }: { state: StateInfo; onChangeSer
       <Step
         top={<BigTile />}
         title={t.signInTitle}
-        body={t.signInBody}
+        body={
+          <>
+            <span className="block font-medium text-fg">{t.sloganKey}</span>
+            <span className="mt-1 block">{t.signInBody}</span>
+          </>
+        }
         footer={
           <>
             <span className="block truncate">{state.serverUrl?.replace(/^https?:\/\//, '')}</span>
@@ -226,7 +231,12 @@ function UnlockScreen({ state, onDone, onSignedOut }: { state: StateInfo; onDone
       <Step
         top={email ? <ItemAvatar name={email} size={48} className="!rounded-full" /> : <BigTile />}
         title={t.unlockTitle}
-        body={email ? <span className="block truncate">{email}</span> : undefined}
+        body={
+          <>
+            {email && <span className="block truncate">{email}</span>}
+            <span className="mt-1 block text-fg-subtle">{t.sloganRemember}</span>
+          </>
+        }
         shaking={shaking}
         onShakeEnd={() => setShaking(false)}
         footer={

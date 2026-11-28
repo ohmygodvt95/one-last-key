@@ -36,7 +36,8 @@ export function FirstRun({ onAdd, onImport }: { onAdd: () => void; onImport: () 
   return (
     <div className="flex min-h-full flex-col items-center justify-center px-6 py-10 text-center">
       <VaultIllustration />
-      <h2 className="mt-6 text-xl font-semibold tracking-tight">{t.firstRunTitle}</h2>
+      <p className="mt-6 text-sm font-medium text-accent-text">{t.firstRunLead}</p>
+      <h2 className="mt-1.5 text-xl font-semibold tracking-tight">{t.firstRunTitle}</h2>
       <p className="mt-2 max-w-md text-sm leading-relaxed text-fg-muted">{t.firstRunBody}</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         <Button onClick={onAdd}>

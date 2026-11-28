@@ -91,7 +91,7 @@ export function UnlockScreen() {
   }
 
   return (
-    <AuthLayout title={t.unlockTitle} footer={footer} top={who} shaking={shaking} onShakeEnd={() => setShaking(false)}>
+    <AuthLayout title={t.unlockTitle} lead={t.sloganRemember} footer={footer} top={who} shaking={shaking} onShakeEnd={() => setShaking(false)}>
       <form
         className="space-y-4"
         onSubmit={(e: FormEvent) => {
