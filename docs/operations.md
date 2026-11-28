@@ -207,6 +207,8 @@ Ghi chú:
 
 ## Extension trình duyệt
 
+Trang web tự phát file extension: image web (`apps/web/Dockerfile`) build extension và đặt ở `https://<tên miền>/downloads/one-last-key-extension.zip`. Trang chủ, màn hình kho trống và Hướng dẫn sử dụng đều trỏ tới file này, nên người dùng không cần truy cập GitHub. Mỗi lần build lại image web là file được cập nhật theo.
+
 Mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-extension-vX.Y.Z.zip`. Ngoài ra, mỗi lần `main` có thay đổi liên quan tới extension, GitHub Actions (`.github/workflows/extension.yml`) tự build và cập nhật bản phát hành thử `extension-edge` với file `one-last-key-extension-edge.zip` (bản mới nhất, chưa gắn phiên bản); pull request thì có file zip trong mục *Artifacts* của lần chạy.
 
 1. Giải nén file.
