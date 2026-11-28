@@ -234,9 +234,11 @@ function LoginFields({ d, itemId }: { d: LoginData; itemId: string }) {
               copyLabel={`${t.copy}: ${u.url}`}
               actions={
                 /^https?:\/\//i.test(u.url) ? (
-                  <a href={u.url} target="_blank" rel="noopener noreferrer" title={t.open} aria-label={t.open} className="focus-ring inline-flex size-8 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-sunken hover:text-fg">
-                    <ExternalLink size={15} />
-                  </a>
+                  <Tooltip label={t.open}>
+                    <a href={u.url} target="_blank" rel="noopener noreferrer" aria-label={t.open} className="focus-ring inline-flex size-8 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-sunken hover:text-fg">
+                      <ExternalLink size={15} />
+                    </a>
+                  </Tooltip>
                 ) : undefined
               }
             />
@@ -331,9 +333,11 @@ function CustomFields({ fields }: { fields: CustomField[] }) {
             copyLabel={`${t.copy}: ${f.label}`}
             actions={
               f.type === 'url' && /^https?:\/\//i.test(f.value) ? (
-                <a href={f.value} target="_blank" rel="noopener noreferrer" title={t.openLink} aria-label={t.openLink} className="focus-ring inline-flex size-8 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-sunken hover:text-fg">
-                  <ExternalLink size={15} />
-                </a>
+                <Tooltip label={t.openLink}>
+                  <a href={f.value} target="_blank" rel="noopener noreferrer" aria-label={t.openLink} className="focus-ring inline-flex size-8 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-sunken hover:text-fg">
+                    <ExternalLink size={15} />
+                  </a>
+                </Tooltip>
               ) : undefined
             }
           >

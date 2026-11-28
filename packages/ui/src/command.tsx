@@ -2,6 +2,7 @@ import { Dialog as RDialog } from 'radix-ui';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cx } from './cx';
+import { Tooltip } from './tooltip';
 import { Kbd } from './display';
 
 export type CommandAction = { id: string; label: string; icon?: ReactNode; onSelect: () => void };
@@ -189,20 +190,21 @@ export function CommandPalette({ open, onOpenChange, label, placeholder, query, 
                           </span>
                           {item.trailing}
                           {item.actions?.length ? (
-                            <button
-                              type="button"
-                              tabIndex={-1}
-                              aria-label={actionsLabel}
-                              title={actionsLabel}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActive(i);
-                                openActions(item);
-                              }}
-                              className={cx('flex size-6 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg', !selected && 'opacity-0')}
-                            >
-                              <ChevronRight size={15} aria-hidden="true" />
-                            </button>
+                            <Tooltip label={actionsLabel} side="left">
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                aria-label={actionsLabel}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActive(i);
+                                  openActions(item);
+                                }}
+                                className={cx('flex size-6 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg', !selected && 'opacity-0')}
+                              >
+                                <ChevronRight size={15} aria-hidden="true" />
+                              </button>
+                            </Tooltip>
                           ) : null}
                         </div>
                       );

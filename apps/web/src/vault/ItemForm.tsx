@@ -1,7 +1,7 @@
 import { type CardData, type LoginData, type NoteData, PROFILE_FIELDS, type ProfileData, TotpError, type VaultStore, fieldsOf, formatCardNumber, normalizeCardNumber, parseTotp, registrableDomain, tagsOf, withExtras } from '@my-password/core';
 import { Plus, QrCode, WandSparkles, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Alert, Button, DetailHeader, DetailShell, Field, IconButton, Input, PasswordInput, Select, cx, inputClass } from '../components/ui';
+import { Alert, Button, DetailHeader, DetailShell, Field, IconButton, Input, PasswordInput, Select, Tooltip, cx, inputClass } from '../components/ui';
 import { GeneratorDialog } from '../generator/GeneratorDialog';
 import { useT } from '../i18n';
 import { saveErrorText } from '../saveError';
@@ -70,9 +70,11 @@ function LoginForm({ d, set, categories, store }: FieldsProps<LoginData>) {
               <div className="min-w-0 flex-1">
                 <PasswordInput key={pwKey} id={id} autoComplete="new-password" value={d.password} onChange={(e) => set('password', e.target.value)} showLabel={t.show} hideLabel={t.hide} />
               </div>
-              <Button type="button" variant="secondary" onClick={() => setGenOpen(true)} aria-label={t.generator} title={t.generator} className="px-3">
-                <WandSparkles size={16} />
-              </Button>
+              <Tooltip label={t.generator}>
+                <Button type="button" variant="secondary" onClick={() => setGenOpen(true)} aria-label={t.generator} className="px-3">
+                  <WandSparkles size={16} />
+                </Button>
+              </Tooltip>
             </div>
           )}
         </Field>

@@ -1,5 +1,5 @@
 import { registrableDomain } from '@my-password/core';
-import { Button, DetailHeader, DetailShell, FieldGroup, FieldRow, IconButton, ItemAvatar, PasswordText } from '@my-password/ui';
+import { Button, DetailHeader, DetailShell, FieldGroup, FieldRow, IconButton, ItemAvatar, PasswordText, Tooltip } from '@my-password/ui';
 import { ChevronLeft, CreditCard, Eye, EyeOff, MousePointerClick, Pencil, TriangleAlert } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -53,13 +53,15 @@ function useTotp(id: string, enabled: boolean, onError: (e: unknown) => void) {
 /** Seconds left as a ring and a number, as in the web vault. Not a live region: it changes every second. */
 function Countdown({ left, period }: { left: number; period: number }) {
   return (
-    <span data-testid="popup-totp-left" className="flex items-center gap-1.5 px-1.5 text-xs text-fg-subtle tabular-nums" title={t.totpSeconds.replace('{n}', String(left))}>
-      <svg viewBox="0 0 20 20" className="size-5 -rotate-90" aria-hidden="true">
-        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="2.5" className="stroke-border" />
-        <circle cx="10" cy="10" r="8" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${(left / period) * 50.3} 50.3`} className={left <= 5 ? 'stroke-danger' : 'stroke-accent'} />
-      </svg>
-      <span className="w-4 text-right">{left}</span>
-    </span>
+    <Tooltip label={t.totpSeconds.replace('{n}', String(left))} side="top" align="end">
+      <span data-testid="popup-totp-left" className="flex items-center gap-1.5 px-1.5 text-xs text-fg-subtle tabular-nums">
+        <svg viewBox="0 0 20 20" className="size-5 -rotate-90" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" fill="none" strokeWidth="2.5" className="stroke-border" />
+          <circle cx="10" cy="10" r="8" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${(left / period) * 50.3} 50.3`} className={left <= 5 ? 'stroke-danger' : 'stroke-accent'} />
+        </svg>
+        <span className="w-4 text-right">{left}</span>
+      </span>
+    </Tooltip>
   );
 }
 

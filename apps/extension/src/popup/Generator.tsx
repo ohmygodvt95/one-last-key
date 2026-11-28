@@ -1,5 +1,5 @@
 import { type GeneratorOptions, LENGTH_MIN, WORDS_MAX, WORDS_MIN, clampGeneratorOptions, estimateEntropyBits, generate } from '@my-password/core';
-import { Button, Skeleton, cx } from '@my-password/ui';
+import { Button, Skeleton, Tooltip, cx } from '@my-password/ui';
 import { Check, Copy, MousePointerClick, Plus, RefreshCw } from 'lucide-react';
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -24,23 +24,24 @@ const deps: GeneratorDeps = {
 
 function Chip({ label, title, on, disabled, onChange }: { label: string; title: string; on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      aria-label={title}
-      title={title}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      className={cx(
-        'flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border font-mono text-ui disabled:cursor-not-allowed',
-        on
-          ? 'border-accent bg-accent-soft text-accent-text'
-          : 'border-border text-fg-subtle hover:border-border-strong hover:text-fg',
-      )}
-    >
-      <span aria-hidden className={cx('size-1.5 rounded-full transition-colors', on ? 'bg-accent' : 'bg-border-strong')} />
-      {label}
-    </button>
+    <Tooltip label={title} side="top">
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={title}
+        disabled={disabled}
+        onClick={() => onChange(!on)}
+        className={cx(
+          'flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border font-mono text-ui disabled:cursor-not-allowed',
+          on
+            ? 'border-accent bg-accent-soft text-accent-text'
+            : 'border-border text-fg-subtle hover:border-border-strong hover:text-fg',
+        )}
+      >
+        <span aria-hidden className={cx('size-1.5 rounded-full transition-colors', on ? 'bg-accent' : 'bg-border-strong')} />
+        {label}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -157,6 +158,12 @@ export function Generator({
       () => setCopied(false),
     );
 
+  const fillButton = (
+    <Button variant="secondary" className="shrink-0 px-2.5" disabled={!canFill} onClick={() => void fill()}>
+      <MousePointerClick size={15} className="shrink-0" />
+      {t.fillPage}
+    </Button>
+  );
   return (
     <div className="mp-rise space-y-3.5" data-testid="popup-generator">
       <div className="relative overflow-hidden rounded-card border bg-surface-sunken">
@@ -168,15 +175,16 @@ export function Generator({
               </span>
             ))}
           </div>
-          <button
-            type="button"
-            aria-label={t.regenerate}
-            title={t.regenerate}
-            onClick={() => (setNonce((n) => n + 1), setCopied(false))}
-            className="-mt-1 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg"
-          >
-            <RefreshCw key={nonce} size={15} className={nonce ? 'mp-spin-once' : undefined} />
-          </button>
+          <Tooltip label={t.regenerate} side="left">
+            <button
+              type="button"
+              aria-label={t.regenerate}
+              onClick={() => (setNonce((n) => n + 1), setCopied(false))}
+              className="-mt-1 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg"
+            >
+              <RefreshCw key={nonce} size={15} className={nonce ? 'mp-spin-once' : undefined} />
+            </button>
+          </Tooltip>
         </div>
         <div className="flex items-center justify-between px-3.5 pb-2.5 text-xs">
           <span className={cx('font-medium transition-colors', LEVEL_TEXT[level])}>{t.strengthLevels[level]}</span>
@@ -194,13 +202,19 @@ export function Generator({
           </span>
           <span className="truncate">{copied ? t.copied : t.copy}</span>
         </Button>
-        <Button variant="secondary" className="shrink-0 px-2.5" disabled={!canFill} title={canFill ? undefined : t.errors.no_page} onClick={() => void fill()}>
-          <MousePointerClick size={15} className="shrink-0" />
-          {t.fillPage}
-        </Button>
-        <Button variant="secondary" onClick={() => onSave(password)} title={t.saveAsLogin} aria-label={t.saveAsLogin} className="shrink-0 px-2.5">
-          <Plus size={15} />
-        </Button>
+        {canFill ? (
+          fillButton
+        ) : (
+          // A disabled button takes no pointer events, so the reason hangs on a wrapper.
+          <Tooltip label={t.errors.no_page} side="top">
+            <span className="flex shrink-0">{fillButton}</span>
+          </Tooltip>
+        )}
+        <Tooltip label={t.saveAsLogin} side="top" align="end">
+          <Button variant="secondary" onClick={() => onSave(password)} aria-label={t.saveAsLogin} className="shrink-0 px-2.5">
+            <Plus size={15} />
+          </Button>
+        </Tooltip>
       </div>
 
       <div role="radiogroup" aria-label={t.generate} className="relative grid grid-cols-2 rounded-lg bg-surface-sunken p-0.5">

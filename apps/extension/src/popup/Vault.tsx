@@ -409,16 +409,12 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
         lead={<AccountMenu state={state} onSync={() => void sync()} onSignOut={() => setTimeout(() => void signOut())} />}
         actions={
           <>
-            <Tooltip label={t.addLogin}>
-              <IconButton label={t.addLogin} title={undefined} onClick={() => openAdd()}>
-                <Plus size={17} />
-              </IconButton>
-            </Tooltip>
-            <Tooltip label={t.lock}>
-              <IconButton label={t.lock} title={undefined} onClick={async () => (await rpc({ type: 'lock' }).catch(fail), onLocked())}>
-                <Lock size={15} />
-              </IconButton>
-            </Tooltip>
+            <IconButton label={t.addLogin} onClick={() => openAdd()}>
+              <Plus size={17} />
+            </IconButton>
+            <IconButton label={t.lock} tooltipAlign="end" onClick={async () => (await rpc({ type: 'lock' }).catch(fail), onLocked())}>
+              <Lock size={15} />
+            </IconButton>
           </>
         }
       >
@@ -442,14 +438,13 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
           <div role="tablist" className="flex gap-1 rounded-control bg-surface-sunken p-0.5">
             {TABS.map(([id, label, Icon]) => {
               const selected = tab === id;
-              return (
+              const button = (
                 <button
                   key={id}
                   type="button"
                   role="tab"
                   aria-selected={selected}
                   aria-label={label}
-                  title={label}
                   onClick={() => pick(id)}
                   className={cx(
                     'focus-ring flex h-7 min-w-9 items-center justify-center gap-1.5 overflow-hidden rounded-md px-2 text-xs font-medium whitespace-nowrap transition-[flex-grow,background-color,color,box-shadow] duration-200 ease-out-quick active:!scale-100',
@@ -459,6 +454,14 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
                   <Icon size={14} className={cx('shrink-0', selected && 'text-accent-text')} />
                   {selected && <span className="mp-fade truncate">{label}</span>}
                 </button>
+              );
+              // The selected tab shows its name; the others are icons and get it as a tooltip.
+              return selected ? (
+                button
+              ) : (
+                <Tooltip key={id} label={label}>
+                  {button}
+                </Tooltip>
               );
             })}
           </div>

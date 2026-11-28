@@ -8,6 +8,7 @@ import {
   Button,
   ConfirmDialog,
   Drawer,
+  IconButton,
   ItemAvatar,
   Menu,
   MenuItem,
@@ -15,6 +16,7 @@ import {
   Select,
   ToastProvider,
   Tooltip,
+  TooltipProvider,
   avatarColor,
   useConfirm,
   useToast,
@@ -232,7 +234,7 @@ describe('Menu', () => {
 });
 
 describe('Tooltip', () => {
-  it('shows the label and shortcut keys on focus', async () => {
+  it('shows the label and shortcut keys on keyboard focus and closes on Escape', async () => {
     const user = userEvent.setup();
     render(
       <Tooltip label="Tìm nhanh" shortcut={['Ctrl', 'K']} delay={0}>
@@ -244,6 +246,94 @@ describe('Tooltip', () => {
     expect(tip.textContent).toContain('Tìm nhanh');
     expect(tip.textContent).toContain('Ctrl');
     expect(tip.textContent).toContain('K');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  });
+
+  it('opens on hover after the delay and at once on the neighbour (one shared provider)', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider delay={150}>
+        <Tooltip label="Một">
+          <button>a</button>
+        </Tooltip>
+        <Tooltip label="Hai">
+          <button>b</button>
+        </Tooltip>
+      </TooltipProvider>,
+    );
+    await user.hover(screen.getByRole('button', { name: 'a' }));
+    expect(screen.queryByRole('tooltip')).toBeNull(); // not before the delay
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Một');
+    await user.unhover(screen.getByRole('button', { name: 'a' }));
+    await user.hover(screen.getByRole('button', { name: 'b' }));
+    expect(screen.getByRole('tooltip').textContent).toBe('Hai'); // no second wait
+  });
+
+  it('does not open for a touch pointer', async () => {
+    render(
+      <Tooltip label="Khóa" delay={0}>
+        <button>lock</button>
+      </Tooltip>,
+    );
+    const b = screen.getByRole('button', { name: 'lock' });
+    fireEvent.pointerMove(b, { pointerType: 'touch' });
+    fireEvent.pointerDown(b, { pointerType: 'touch' });
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
+
+describe('IconButton', () => {
+  it('is named by aria-label, has no native title, and shows its label as a tooltip', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <TooltipProvider delay={0}>
+        <IconButton label="Khóa" shortcut={['Ctrl', 'L']} onClick={onClick}>
+          <svg />
+        </IconButton>
+      </TooltipProvider>,
+    );
+    const b = screen.getByRole('button', { name: 'Khóa' });
+    expect(b.getAttribute('aria-label')).toBe('Khóa');
+    expect(b.hasAttribute('title')).toBe(false);
+    await user.tab();
+    const tip = await screen.findByRole('tooltip');
+    expect(tip.textContent).toContain('Khóa');
+    expect(tip.textContent).toContain('Ctrl');
+    await user.click(b);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('can go without a tooltip and still keeps its name', async () => {
+    const user = userEvent.setup();
+    render(
+      <IconButton label="Đóng" tooltip={false}>
+        <svg />
+      </IconButton>,
+    );
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Đóng' })).toBe(document.activeElement);
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('works as the trigger of a menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <Menu
+        trigger={
+          <IconButton label="Tùy chọn khác">
+            <svg />
+          </IconButton>
+        }
+      >
+        <MenuItem>Nhân bản</MenuItem>
+      </Menu>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Tùy chọn khác' }));
+    expect(screen.getByRole('menuitem', { name: 'Nhân bản' })).toBeTruthy();
   });
 });
 

@@ -1,6 +1,6 @@
 import { Archive, ChevronsUpDown, FolderClosed, FolderOpen, Globe, Inbox, Lock, Settings, Settings2, ShieldCheck, Star, Tag, Trash2, WandSparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { IconButton, LogoTile, cx } from '../components/ui';
+import { IconButton, LogoTile, Tooltip, cx } from '../components/ui';
 import { useT } from '../i18n';
 import { useSession } from '../session';
 import { AccountMenu } from './AccountMenu';
@@ -103,9 +103,11 @@ export function Sidebar(p: SidebarProps) {
 
           <Heading
             action={
-              <button type="button" onClick={p.onManageCategories} className="focus-ring flex size-6 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg" aria-label={t.manageCategories} title={t.manageCategories}>
-                <Settings2 size={14} />
-              </button>
+              <Tooltip label={t.manageCategories}>
+                <button type="button" onClick={p.onManageCategories} className="focus-ring flex size-6 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg" aria-label={t.manageCategories}>
+                  <Settings2 size={14} />
+                </button>
+              </Tooltip>
             }
           >
             {t.categories}

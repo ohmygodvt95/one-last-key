@@ -51,9 +51,18 @@ export function Badge({ tone = 'neutral', className, ...rest }: HTMLAttributes<H
   return <span className={cx('inline-flex h-5 min-w-5 items-center justify-center gap-1 rounded-full px-1.5 text-2xs font-medium tabular-nums', badgeTones[tone], className)} {...rest} />;
 }
 
-/** A keyboard key, e.g. <Kbd>Ctrl</Kbd><Kbd>K</Kbd>. */
-export function Kbd({ className, ...rest }: HTMLAttributes<HTMLElement>) {
-  return <kbd className={cx('inline-flex h-5 min-w-5 items-center justify-center rounded border border-b-2 bg-surface-raised px-1 font-sans text-2xs font-medium text-fg-muted', className)} {...rest} />;
+/** A keyboard key, e.g. <Kbd>Ctrl</Kbd><Kbd>K</Kbd>. `tone="inverse"` is for keys on an inverse surface (tooltips). */
+export function Kbd({ className, tone = 'default', ...rest }: HTMLAttributes<HTMLElement> & { tone?: 'default' | 'inverse' }) {
+  return (
+    <kbd
+      className={cx(
+        'inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-2xs font-medium',
+        tone === 'inverse' ? 'border-fg-inverse/30 bg-fg-inverse/10 text-fg-inverse' : 'border-b-2 bg-surface-raised text-fg-muted',
+        className,
+      )}
+      {...rest}
+    />
+  );
 }
 
 /** Backgrounds for ItemAvatar; white text reaches AA on each (see display.test.tsx). */

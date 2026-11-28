@@ -1,6 +1,6 @@
 import './index.css';
 import { ApiClient } from '@my-password/core';
-import { ToastProvider } from '@my-password/ui';
+import { ToastProvider, TooltipProvider } from '@my-password/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -32,9 +32,11 @@ async function start() {
   createRoot(root).render(
     <StrictMode>
       <SessionProvider auth={auth} api={api}>
-        <ToastProvider>
-          <App googleLogin={config.googleLogin} />
-        </ToastProvider>
+        <TooltipProvider>
+          <ToastProvider>
+            <App googleLogin={config.googleLogin} />
+          </ToastProvider>
+        </TooltipProvider>
       </SessionProvider>
     </StrictMode>,
   );

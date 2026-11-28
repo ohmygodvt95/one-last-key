@@ -415,9 +415,11 @@ function Vault() {
               </Tooltip>
               <Menu
                 trigger={
-                  <Button size="sm" aria-label={t.newItemKind} title={t.newItemKind} className="rounded-l-none border-l border-on-primary/25 px-1.5">
-                    <ChevronDown size={15} />
-                  </Button>
+                  <Tooltip label={t.newItemKind}>
+                    <Button size="sm" aria-label={t.newItemKind} className="rounded-l-none border-l border-on-primary/25 px-1.5">
+                      <ChevronDown size={15} />
+                    </Button>
+                  </Tooltip>
                 }
               >
                 {KIND_ORDER.map((k) => {

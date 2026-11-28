@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from './cx';
+import { Tooltip } from './tooltip';
 
 export type ToastOptions = {
   /** Reusing an id replaces that toast and restarts its timer (e.g. repeated "copied"). */
@@ -64,9 +65,11 @@ function ToastItem({ toast, closeLabel, onDismiss }: { toast: ToastEntry; closeL
         </button>
       )}
       {closeLabel && (
-        <button type="button" aria-label={closeLabel} title={closeLabel} onClick={() => onDismiss(toast.id)} className="focus-ring flex size-6 shrink-0 items-center justify-center rounded-md opacity-70 hover:opacity-100">
-          <X size={14} />
-        </button>
+        <Tooltip label={closeLabel} side="top">
+          <button type="button" aria-label={closeLabel} onClick={() => onDismiss(toast.id)} className="focus-ring flex size-6 shrink-0 items-center justify-center rounded-md opacity-70 hover:opacity-100">
+            <X size={14} />
+          </button>
+        </Tooltip>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { registrableDomain } from '@my-password/core';
-import { Button, DetailHeader, Field, IconButton, Input, PasswordInput, Spinner } from '@my-password/ui';
+import { Button, DetailHeader, Field, IconButton, Input, PasswordInput, Spinner, Tooltip } from '@my-password/ui';
 import { ChevronLeft, WandSparkles } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { errorText, t } from '../i18n';
@@ -53,24 +53,25 @@ export function EditLogin({ initial, onCancel, onSaved }: { initial: LoginForm; 
                   <div className="min-w-0 flex-1">
                     <PasswordInput key={pwKey} id={id} autoComplete="off" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} showLabel={t.show} hideLabel={t.hide} />
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="px-3"
-                    aria-label={t.generate}
-                    title={t.generate}
-                    onClick={async () => {
-                      try {
-                        const { password } = await rpc<{ password: string }>({ type: 'generate' });
-                        setF((x) => ({ ...x, password }));
-                        setPwKey((k) => k + 1);
-                      } catch (err) {
-                        setError(errorText(err));
-                      }
-                    }}
-                  >
-                    <WandSparkles size={15} />
-                  </Button>
+                  <Tooltip label={t.generate} align="end">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="px-3"
+                      aria-label={t.generate}
+                      onClick={async () => {
+                        try {
+                          const { password } = await rpc<{ password: string }>({ type: 'generate' });
+                          setF((x) => ({ ...x, password }));
+                          setPwKey((k) => k + 1);
+                        } catch (err) {
+                          setError(errorText(err));
+                        }
+                      }}
+                    >
+                      <WandSparkles size={15} />
+                    </Button>
+                  </Tooltip>
                 </div>
               )}
             </Field>

@@ -1,8 +1,7 @@
-import { AlertDialog as RAlert, Dialog as RDialog, DropdownMenu as RMenu, Tooltip as RTooltip } from 'radix-ui';
+import { AlertDialog as RAlert, Dialog as RDialog, DropdownMenu as RMenu } from 'radix-ui';
 import { Check, X } from 'lucide-react';
 import { type ReactElement, type ReactNode, useCallback, useRef, useState } from 'react';
 import { cx } from './cx';
-import { Kbd } from './display';
 import { Button, IconButton, dialogContentClass } from './index';
 
 export type ConfirmDialogProps = {
@@ -127,44 +126,6 @@ export function Drawer({
         </RDialog.Content>
       </RDialog.Portal>
     </RDialog.Root>
-  );
-}
-
-/** Hover/focus hint for a control, with an optional shortcut: <Tooltip label="Tìm" shortcut={['Ctrl', 'K']}>. It never takes clicks, so it cannot cover a neighbouring control. */
-export function Tooltip({
-  label,
-  shortcut,
-  side = 'bottom',
-  delay = 400,
-  children,
-}: {
-  label: ReactNode;
-  /** One key or a chord; each entry renders as a <Kbd>. */
-  shortcut?: string | readonly string[];
-  side?: 'top' | 'right' | 'bottom' | 'left';
-  delay?: number;
-  /** A single element that accepts a ref (Button, IconButton, a DOM element). */
-  children: ReactElement;
-}) {
-  const keys = shortcut === undefined ? [] : typeof shortcut === 'string' ? [shortcut] : shortcut;
-  return (
-    <RTooltip.Provider delayDuration={delay} disableHoverableContent>
-      <RTooltip.Root>
-        <RTooltip.Trigger asChild>{children}</RTooltip.Trigger>
-        <RTooltip.Portal>
-          <RTooltip.Content side={side} sideOffset={6} className="pointer-events-none z-[60] flex animate-overlay-in items-center gap-2 rounded-md bg-surface-inverse px-2 py-1 text-xs font-medium text-fg-inverse shadow-raised">
-            {label}
-            {keys.length > 0 && (
-              <span className="flex items-center gap-0.5">
-                {keys.map((k) => (
-                  <Kbd key={k}>{k}</Kbd>
-                ))}
-              </span>
-            )}
-          </RTooltip.Content>
-        </RTooltip.Portal>
-      </RTooltip.Root>
-    </RTooltip.Provider>
   );
 }
 

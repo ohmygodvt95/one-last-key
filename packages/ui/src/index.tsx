@@ -3,6 +3,7 @@ import { Check, Eye, EyeOff, X } from 'lucide-react';
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, forwardRef, useId, useState } from 'react';
 
 import { cx } from './cx';
+import { Tooltip, type TooltipProps } from './tooltip';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -31,22 +32,39 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
   },
 );
 
-export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { label: string }>(function IconButton(
-  { label, className, ...rest },
+export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  /** The accessible name, and the tooltip text unless `tooltip` says otherwise. */
+  label: string;
+  /** Tooltip text when it should differ from the name; `false` for no tooltip. */
+  tooltip?: ReactNode | false;
+  /** Key caps shown in the tooltip. */
+  shortcut?: string | readonly string[];
+  tooltipSide?: TooltipProps['side'];
+  tooltipAlign?: TooltipProps['align'];
+};
+
+/** An icon-only button. Its name is `aria-label`; the same text shows as a tooltip on hover and keyboard focus. */
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { label, tooltip, shortcut, tooltipSide, tooltipAlign, className, ...rest },
   ref,
 ) {
-  return (
+  const button = (
     <button
       ref={ref}
       type="button"
       aria-label={label}
-      title={label}
       className={cx(
         'focus-ring inline-flex size-8 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-55',
         className,
       )}
       {...rest}
     />
+  );
+  if (tooltip === false) return button;
+  return (
+    <Tooltip label={tooltip ?? label} shortcut={shortcut} side={tooltipSide} align={tooltipAlign}>
+      {button}
+    </Tooltip>
   );
 });
 
@@ -174,6 +192,7 @@ export { cx };
 export * from './display';
 export * from './inputs';
 export * from './overlays';
+export * from './tooltip';
 export * from './toast';
 export * from './detail';
 export * from './command';
