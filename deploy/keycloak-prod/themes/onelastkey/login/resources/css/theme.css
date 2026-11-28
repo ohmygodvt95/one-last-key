@@ -94,7 +94,7 @@
   width: 2rem;
   height: 2rem;
   flex: none;
-  background: url('../img/logo.svg') center / contain no-repeat;
+  background: url('../img/logo.png') center / contain no-repeat;
 }
 
 /* Card */

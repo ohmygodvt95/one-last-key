@@ -1,8 +1,10 @@
 // The in-page icon (closed shadow root) and the menu iframe (extension origin).
-import { tileSvg } from '@my-password/ui/brand';
+// The dark logo tile at 48 px (18 CSS px on a 2.67× screen), inlined: a closed shadow root in someone
+// else's page cannot load extension files without making them web-accessible.
+import ICON_URL from '@my-password/ui/assets/field-icon.webp?inline';
 import { type Box, ICON_SIZE, MENU_MAX_HEIGHT, MENU_WIDTH, iconInset, menuPlacement } from './place';
 
-const ICON_SVG = tileSvg('width="18" height="18" aria-hidden="true"', 0.84);
+const ICON_PX = 18;
 const Z = '2147483646';
 const FRAME_SHADOW = '0 10px 30px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.08)';
 
@@ -35,7 +37,12 @@ export class FieldIcon {
     btn.title = label;
     btn.setAttribute('aria-label', label);
     btn.tabIndex = -1; // the field itself opens the menu with ArrowDown; the page's Tab order stays as it is
-    btn.innerHTML = ICON_SVG;
+    const img = document.createElement('img');
+    img.src = ICON_URL;
+    img.alt = '';
+    img.draggable = false;
+    Object.assign(img.style, { all: 'unset', display: 'block', width: `${ICON_PX}px`, height: `${ICON_PX}px` });
+    btn.append(img);
     Object.assign(btn.style, { all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px` });
     btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the field
     btn.addEventListener('click', (e) => {

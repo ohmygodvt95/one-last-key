@@ -1,28 +1,21 @@
 import { LoaderCircle } from 'lucide-react';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
-import { BRAND_GOLD, BRAND_INK, MARK_BOW, MARK_SHAFT } from './brand';
+import tileDark from './assets/tile-dark.webp';
+import tileLight from './assets/tile-light.webp';
 import { cx } from './cx';
 
-/** The bare key mark in the current text colour (`text-accent` for the brass key). */
-export function LogoMark({ size = 24, className, title }: { size?: number; className?: string; title?: string }) {
+/**
+ * The app icon: the key on its tile, the owner's artwork. `tone="auto"` follows the theme (the dark
+ * tile on light surfaces, the light tile on dark ones) through tokens in theme.css, so it is right
+ * on first paint; a fixed tone is for surfaces that do not change with the theme.
+ */
+export function LogoTile({ size = 24, className, title, tone = 'auto' }: { size?: number; className?: string; title?: string; tone?: 'auto' | 'dark' | 'light' }) {
+  const img = (src: string, which: 'dark' | 'light') => (tone === 'auto' || tone === which) && <img src={src} alt="" width={size} height={size} draggable={false} className={tone === 'auto' ? `olk-logo-${which}` : undefined} />;
   return (
-    <svg viewBox="0 0 32 32" width={size} height={size} className={cx('shrink-0', className)} fill="currentColor" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <path fillRule="evenodd" d={MARK_BOW} />
-      <path d={MARK_SHAFT} />
-    </svg>
-  );
-}
-
-/** The app icon: brass key on an ink tile. Looks the same in both themes. */
-export function LogoTile({ size = 24, className, title }: { size?: number; className?: string; title?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" width={size} height={size} className={cx('shrink-0', className)} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <rect width="32" height="32" rx="7" fill={BRAND_INK} />
-      <g fill={BRAND_GOLD} transform="translate(4.16 4.16) scale(0.74)">
-        <path fillRule="evenodd" d={MARK_BOW} />
-        <path d={MARK_SHAFT} />
-      </g>
-    </svg>
+    <span role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true} className={cx('olk-logo', className)} style={{ width: size, height: size }}>
+      {img(tileDark, 'dark')}
+      {img(tileLight, 'light')}
+    </span>
   );
 }
 

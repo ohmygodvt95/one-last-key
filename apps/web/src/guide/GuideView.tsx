@@ -28,7 +28,7 @@ import {
   WandSparkles,
 } from 'lucide-react';
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, EmptyState, IconButton, ItemAvatar, Kbd, LogoMark, PasswordText, SearchInput, Select, StrengthBar, cx } from '../components/ui';
+import { Badge, Button, EmptyState, IconButton, ItemAvatar, Kbd, LogoTile, PasswordText, SearchInput, Select, StrengthBar, cx } from '../components/ui';
 import { type Dict, useT } from '../i18n';
 import { EXTENSION_URL } from '../links';
 import { ShortcutList } from '../vault/ShortcutsDialog';
@@ -138,7 +138,7 @@ function Illustration({ id, t }: { id: GuideSection; t: Dict }) {
           </Chip>
           <Then />
           <span className="inline-flex items-center gap-2 text-xs font-medium text-fg">
-            <LogoMark size={22} className="text-accent" /> {g.vault}
+            <LogoTile size={22} /> {g.vault}
           </span>
         </Picture>
       );
@@ -242,7 +242,7 @@ function Illustration({ id, t }: { id: GuideSection; t: Dict }) {
         <Picture>
           <span className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-control border border-border-strong bg-surface-raised pr-2 pl-3 text-sm text-fg-subtle">
             <span className="min-w-0 flex-1 truncate">{t.username}</span>
-            <LogoMark size={18} className="text-accent" title={g.fieldIcon} />
+            <LogoTile size={18} tone="dark" title={g.fieldIcon} />
           </span>
           <span className="flex min-w-0 items-center gap-2 rounded-control border bg-surface-raised px-2 py-1.5">
             <ItemAvatar name={g.exampleSite} size={24} />
