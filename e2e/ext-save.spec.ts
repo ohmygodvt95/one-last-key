@@ -26,7 +26,9 @@ async function passwordInPopup(context: BrowserContext, search: string) {
   const popup = await openPopup(context);
   await popup.getByRole('searchbox').fill(search);
   await popup.getByRole('button', { name: new RegExp(`^Sao chép mật khẩu`) }).first().click();
-  const v = await popup.evaluate(() => navigator.clipboard.readText());
+  // The copy is asynchronous: wait for it rather than read the clipboard at once.
+  let v = '';
+  await expect.poll(async () => (v = await popup.evaluate(() => navigator.clipboard.readText()))).not.toBe('');
   await popup.close();
   return v;
 }
@@ -80,6 +82,32 @@ test('generates a password on a sign-up form and saves it after submit', async (
   await bar(page).getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.locator('iframe[data-mp-savebar]')).toHaveCount(0);
   expect(await passwordInPopup(context, 'fresh@example.com')).toBe(generated);
+});
+
+test("a login form's password field also offers a new password: copy it, then fill that field only", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto(`${A}/login.html`);
+  const menu = page.frameLocator('iframe[data-mp-menu]');
+  // The username field: saved logins only.
+  await page.locator('[data-mp-icon]').nth(0).click();
+  await expect(menu.getByText('Site A')).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Tạo mật khẩu mạnh' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // The password field: saved logins first, then the generator.
+  await page.locator('[data-mp-icon]').nth(1).click();
+  await expect(menu.getByText('Site A')).toBeVisible();
+  await menu.getByRole('button', { name: 'Tạo mật khẩu mạnh' }).click();
+  const generated = (await menu.getByTestId('inpage-generated').textContent())!;
+  expect(generated).toHaveLength(20);
+  await menu.getByRole('button', { name: 'Sao chép mật khẩu' }).click();
+  await expect(menu.getByRole('button', { name: 'Đã sao chép' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Dùng mật khẩu này' }).click();
+  await expect(page.locator('#pass')).toHaveValue(generated);
+  await expect(page.locator('#user')).toHaveValue('');
+  await expect(page.locator('iframe[data-mp-menu]')).toHaveCount(0);
+  const popup = await openPopup(context);
+  expect(await popup.evaluate(() => navigator.clipboard.readText())).toBe(generated);
+  await popup.close();
 });
 
 test('locked vault: the bar asks to unlock, then saves', async ({ context }) => {

@@ -78,7 +78,7 @@ async function openMenu(input: HTMLInputElement) {
   closeMenu();
   opening = true;
   try {
-    const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode });
+    const opened = await send<{ token: string }>({ type: 'cs:openMenu', mode, passwordField: input.type === 'password' });
     if (opened) menu = new MenuFrame(input, chrome.runtime.getURL(`frame.html?frame=${frameId}&token=${encodeURIComponent(opened.token)}&mode=${mode}`), APP_NAME);
   } finally {
     opening = false;
@@ -137,9 +137,17 @@ const scheduleScan = () => {
   scanTimer = setTimeout(scan, 250);
 };
 
-chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; password?: string; target?: 'login' | 'signup' }, sender, reply) => {
+chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; password?: string; target?: 'login' | 'signup' | 'field' }, sender, reply) => {
   // Only the service worker talks to content scripts, and never on the web vault itself.
   if (disabled || sender.id !== chrome.runtime.id || sender.tab) return false;
+  if (msg.type === 'fill' && msg.target === 'field') {
+    // A generated password into the password field that opened the menu, and nowhere else.
+    const anchor = menu?.anchor;
+    closeMenu();
+    const ok = !!anchor && anchor.isConnected && anchor.type === 'password' && msg.password !== undefined;
+    if (ok) setFieldValue(anchor, msg.password!);
+    return reply({ filledPassword: ok });
+  }
   if (msg.type === 'fill') {
     const anchor = menu?.anchor;
     const form = (anchor && formOf(anchor)) ?? forms[0];

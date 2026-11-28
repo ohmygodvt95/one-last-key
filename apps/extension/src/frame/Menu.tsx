@@ -1,5 +1,5 @@
 import { ItemAvatar, Kbd, LogoTile, PasswordText, Spinner, cx } from '@my-password/ui';
-import { CreditCard, IdCard, Lock, LogIn, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
+import { Check, Copy, CreditCard, IdCard, Lock, LogIn, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FrameList } from '../background/content';
 import { errorText, t } from '../i18n';
@@ -20,6 +20,33 @@ function ModeIcon({ mode }: { mode: FrameList['mode'] }) {
   );
 }
 
+/**
+ * Copies from inside the menu frame (a click there is the user activation). The async clipboard API
+ * can be refused by the page's permissions policy; the older copy command is the fallback.
+ */
+async function copyFromFrame(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const onCopy = (e: ClipboardEvent) => {
+      e.clipboardData?.setData('text/plain', text);
+      e.preventDefault();
+    };
+    const field = document.createElement('textarea');
+    field.value = ' ';
+    document.body.append(field);
+    field.select();
+    document.addEventListener('copy', onCopy);
+    try {
+      return document.execCommand('copy');
+    } finally {
+      document.removeEventListener('copy', onCopy);
+      field.remove();
+    }
+  }
+}
+
 function Hint({ keys, children }: { keys: string[]; children: ReactNode }) {
   return (
     <span className="flex items-center gap-1">
@@ -35,6 +62,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
   const [data, setData] = useState<FrameList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generated, setGenerated] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [state, setState] = useState(initialMenuState);
   const [nudged, setNudged] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -51,17 +79,33 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
   const options = useMemo<Option[]>(() => {
     if (!data) return [];
     if (!unlocked) return [{ id: 'unlock', kind: 'unlock' }];
-    const first: Option[] = data.mode === 'signup' ? [generated === null ? { id: 'generate', kind: 'generate' } : { id: 'use', kind: 'use' }] : [];
-    return [...first, ...data.items.map((i): Option => ({ id: i.id, kind: 'item', insecure: i.insecure }))];
+    const gen: Option[] = data.mode === 'signup' || data.canGenerate ? [generated === null ? { id: 'generate', kind: 'generate' } : { id: 'use', kind: 'use' }] : [];
+    const items = data.items.map((i): Option => ({ id: i.id, kind: 'item', insecure: i.insecure }));
+    // A sign-up form wants a new password first; a login form wants its saved logins first.
+    return data.mode === 'signup' ? [...gen, ...items] : [...items, ...gen];
   }, [data, unlocked, generated]);
 
   const generate = async () => {
     try {
       setGenerated((await rpc<{ password: string }>({ type: 'frame:generate', frameId, token })).password);
+      setCopied(false);
     } catch (e) {
       setError(errorText(e));
     }
   };
+  const copy = async () => {
+    if (generated === null) return;
+    setError(null);
+    if (!(await copyFromFrame(generated))) return setError(t.copyFailed);
+    setCopied(true);
+    // Like every copied secret: gone from the clipboard 30 seconds later.
+    void rpc({ type: 'frame:copied', frameId, token }).catch(() => {});
+  };
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const busy = useRef(false);
   const run = async (o: Option) => {
     if (busy.current) return; // a second Enter while the first is on its way
@@ -116,6 +160,57 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
     onMouseMove: () => !active(id) && act({ type: 'hover', index: indexOf(id) }),
   });
   const enterLabel = !unlocked ? t.hintOpen : options[state.index]?.kind === 'generate' ? t.hintGenerate : options[state.index]?.kind === 'use' ? t.hintUse : t.hintFill;
+
+  const generatePanel = (where: 'top' | 'bottom') => (
+    <div className={where === 'top' ? 'border-b p-1.5' : 'border-t p-1.5'}>
+      {generated === null ? (
+        <button
+          type="button"
+          {...option('generate')}
+          className="flex h-row w-full items-center gap-3 rounded-control px-2 text-left disabled:pointer-events-none disabled:opacity-60 data-[active=true]:bg-accent-soft"
+        >
+          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-text">
+            <WandSparkles size={16} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{t.generateStrong}</span>
+            <span aria-hidden className="block truncate text-xs text-fg-subtle">{t.generateStrongHint}</span>
+          </span>
+        </button>
+      ) : (
+        <div className="space-y-2 p-1.5">
+          <div data-testid="inpage-generated" className="rounded-control border bg-surface-sunken px-2.5 py-2 text-ui leading-5">
+            <PasswordText value={generated} />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              {...option('use')}
+              className={cx(
+                'flex h-8 flex-1 items-center justify-center gap-2 rounded-control bg-primary px-3 text-ui font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60',
+                active('use') && armed && 'ring-2 ring-ring ring-offset-2 ring-offset-surface-raised',
+              )}
+            >
+              {t.useThis}
+            </button>
+            <button
+              type="button"
+              aria-label={copied ? t.copied : t.copyPassword}
+              title={copied ? t.copied : t.copyPassword}
+              disabled={!armed}
+              className={cx('focus-ring flex size-8 items-center justify-center rounded-control border border-border-strong hover:bg-surface-hover hover:text-fg disabled:pointer-events-none disabled:opacity-60', copied ? 'text-success-text' : 'text-fg-muted')}
+              onClick={() => void copy()}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+            </button>
+            <button type="button" aria-label={t.regenerate} title={t.regenerate} className="focus-ring flex size-8 items-center justify-center rounded-control border border-border-strong text-fg-muted hover:bg-surface-hover hover:text-fg" onClick={() => void generate()}>
+              <RefreshCw size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -173,46 +268,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
         </div>
       )}
 
-      {unlocked && data.mode === 'signup' && (
-        <div className="border-b p-1.5">
-          {generated === null ? (
-            <button
-              type="button"
-              {...option('generate')}
-              className="flex h-row w-full items-center gap-3 rounded-control px-2 text-left disabled:pointer-events-none disabled:opacity-60 data-[active=true]:bg-accent-soft"
-            >
-              <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-text">
-                <WandSparkles size={16} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{t.generateStrong}</span>
-                <span aria-hidden className="block truncate text-xs text-fg-subtle">{t.generateStrongHint}</span>
-              </span>
-            </button>
-          ) : (
-            <div className="space-y-2 p-1.5">
-              <div data-testid="inpage-generated" className="rounded-control border bg-surface-sunken px-2.5 py-2 text-ui leading-5">
-                <PasswordText value={generated} />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  {...option('use')}
-                  className={cx(
-                    'flex h-8 flex-1 items-center justify-center gap-2 rounded-control bg-primary px-3 text-ui font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60',
-                    active('use') && armed && 'ring-2 ring-ring ring-offset-2 ring-offset-surface-raised',
-                  )}
-                >
-                  {t.useThis}
-                </button>
-                <button type="button" aria-label={t.regenerate} title={t.regenerate} className="focus-ring flex size-8 items-center justify-center rounded-control border border-border-strong text-fg-muted hover:bg-surface-hover hover:text-fg" onClick={() => void generate()}>
-                  <RefreshCw size={14} />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {unlocked && data.mode === 'signup' && generatePanel('top')}
 
       {unlocked && (data.items.length > 0 || data.mode !== 'signup') && (
         <ul className={cx('max-h-64 space-y-px overflow-y-auto p-1.5 transition-opacity duration-150', !armed && 'opacity-60')}>
@@ -236,6 +292,8 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
           ))}
         </ul>
       )}
+
+      {unlocked && data.mode !== 'signup' && data.canGenerate && generatePanel('bottom')}
 
       {data && (
         // One fixed height for every state: arming must not resize the frame.

@@ -82,6 +82,7 @@ export class MenuFrame {
   constructor(public anchor: HTMLInputElement, src: string, title: string) {
     this.frame = document.createElement('iframe');
     this.frame.setAttribute('data-mp-menu', '');
+    this.frame.allow = 'clipboard-write'; // the menu's copy button for a generated password
     this.frame.src = src;
     this.frame.title = title;
     this.frame.tabIndex = -1; // driven by keys forwarded from the field; focus never leaves the page
