@@ -178,8 +178,14 @@ Keycloak chỉ nạp file realm ở lần khởi động đầu tiên; realm đ�
    kc() { sudo docker compose --env-file .env exec -T keycloak "$@"; }
    kc sh -c '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"'
 
-   # Tên realm (bỏ qua nếu realm đã là onelastkey), tên hiển thị, giao diện đăng nhập.
-   kc /opt/keycloak/bin/kcadm.sh update realms/my-password -s realm=onelastkey
+   # Tên realm. Lần khởi động sau `mp update`, Keycloak thấy chưa có realm `onelastkey` nên đã nạp một
+   # realm `onelastkey` MỚI, TRỐNG (không có người dùng) cạnh realm cũ. Phải xóa realm trống đó rồi mới
+   # đổi tên realm cũ; nếu bỏ qua, mọi người đăng nhập vào realm trống và thấy một kho rỗng.
+   # Chỉ chạy khi realm `my-password` còn tồn tại (lệnh đầu in ra tên realm):
+   kc /opt/keycloak/bin/kcadm.sh get realms/my-password --fields realm \
+     && kc /opt/keycloak/bin/kcadm.sh delete realms/onelastkey \
+     && kc /opt/keycloak/bin/kcadm.sh update realms/my-password -s realm=onelastkey
+   # Tên hiển thị, giao diện đăng nhập.
    kc /opt/keycloak/bin/kcadm.sh update realms/onelastkey -s 'displayName=One Last Key' -s loginTheme=onelastkey
 
    # Chỉ web vault được nhúng trang đăng nhập trong iframe (đăng nhập ngầm).
