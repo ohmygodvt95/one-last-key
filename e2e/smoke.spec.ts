@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { MASTER, resetDb, moveToTrash } from './helpers';
+import { MASTER, resetDb, moveToTrash, skipTour } from './helpers';
 
 test.beforeEach(() => resetDb());
 
@@ -28,6 +28,7 @@ test('web vault: sign in, set up, add, lock, unlock, trash, restore', async ({ p
   await expect(page.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled();
   await page.getByLabel('Tôi đã cất khóa khôi phục ở nơi an toàn').click();
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await skipTour(page); // a new account is greeted by the guided tour (tour.spec.ts covers it)
 
   // Create a category
   await page.getByRole('button', { name: 'Quản lý danh mục' }).click();
