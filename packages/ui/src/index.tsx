@@ -193,6 +193,7 @@ export * from './display';
 export * from './inputs';
 export * from './overlays';
 export * from './tooltip';
+export * from './tour';
 export * from './toast';
 export * from './detail';
 export * from './command';
