@@ -105,7 +105,6 @@ for (const size of [16, 32]) out(`apps/extension/public/icons/icon-locked-${size
 const favicon = ico([16, 32, 48].map((s) => [s, small[s]]));
 out('apps/web/public/favicon.ico', favicon);
 out('apps/web/public/icon-192.png', await png('dark', 192));
-out('apps/web/public/icon-512.png', await png('dark', 512));
 // iOS wants an opaque square and rounds it itself: the tile's own colour runs to the edges.
 const ink = await sharp(masters.dark).extract({ left: MASTER / 2, top: 40, width: 1, height: 1 }).raw().toBuffer();
 const inkBg = { r: ink[0], g: ink[1], b: ink[2] };
