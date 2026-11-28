@@ -21,7 +21,7 @@ export function App({ googleLogin = false, initialView = 'app' }: { googleLogin?
   const privacy = window.location.pathname === PRIVACY_PATH;
   const landing = !privacy && (s.state === 'signedOut' || (s.state === 'loading' && initialView === 'landing'));
   useEffect(() => {
-    document.title = landing ? `${t.appName} — ${t.landing.title}` : t.appName;
+    document.title = landing ? `${t.appName} — ${t.landing.metaTitle}` : t.appName;
   }, [landing, t]);
   // Readable whether or not someone is signed in (there is no router: Caddy serves index.html everywhere).
   if (privacy) return <Privacy />;

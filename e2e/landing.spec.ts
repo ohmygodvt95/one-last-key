@@ -5,7 +5,7 @@ test.beforeEach(() => resetDb());
 
 test('landing explains the app, signs in, and the terms page is always reachable', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Mật khẩu của bạn, chỉ bạn đọc được.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Chiếc chìa khóa cuối cùng bạn cần.' })).toBeVisible();
   await expect(page.getByText(/Nếu quên master password/)).toBeVisible();
 
   await page.getByRole('link', { name: 'Điều khoản & quyền riêng tư' }).click();
@@ -14,7 +14,7 @@ test('landing explains the app, signs in, and the terms page is always reachable
   await page.getByRole('link', { name: 'Quay lại' }).click();
 
   // The hero button leads to Keycloak's login, then into the app.
-  await page.getByRole('main').getByRole('button', { name: 'Đăng nhập' }).first().click();
+  await page.getByRole('main').getByRole('button', { name: 'Nhận chìa khóa của bạn' }).first().click();
   await page.locator('#username').fill('dev@example.com');
   await page.locator('#password').fill('devpassword');
   await page.locator('#kc-login').click();
@@ -24,7 +24,7 @@ test('landing explains the app, signs in, and the terms page is always reachable
   await page.goto('/privacy');
   await expect(page.getByRole('heading', { level: 1, name: 'Điều khoản & quyền riêng tư' })).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Mật khẩu của bạn, chỉ bạn đọc được.' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Chiếc chìa khóa cuối cùng bạn cần.' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Mở khóa kho' })).toBeVisible(); // locked vault after reload
 });
 

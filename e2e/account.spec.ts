@@ -67,7 +67,7 @@ test('delete account requires the master password and typed email', async ({ pag
   await expect(del).toBeDisabled();
   await page.getByLabel('Gõ dev@example.com để xác nhận').fill('dev@example.com');
   await del.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Mật khẩu của bạn, chỉ bạn đọc được.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Chiếc chìa khóa cuối cùng bạn cần.' })).toBeVisible();
   // Signing in again starts from an empty account
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Tạo master password' })).toBeVisible();

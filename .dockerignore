@@ -4,6 +4,5 @@
 .git
 .superpowers
 e2e
-apps/extension
 backend
 deploy/backups

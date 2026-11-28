@@ -24,6 +24,59 @@ html[data-view='app'] [data-static='splash'] {
   display: contents;
 }
 
+/*
+ * Landing page.
+ * Screenshots come in a light and a dark picture; the theme tokens that pick the logo tile pick
+ * the screenshot too, so it is right before any script runs and without JavaScript.
+ */
+.olk-shot-light {
+  display: var(--olk-logo-dark, block);
+}
+.olk-shot-dark {
+  display: var(--olk-logo-light, none);
+}
+/*
+ * Motion on the landing page is tied to the scroll position or the pointer, never to the moment
+ * the page is mounted: the app re-renders this page when it takes over from the ready-made HTML,
+ * and nothing may play twice or move then. Browsers without scroll-driven animations, and people
+ * who ask for less motion, get the page at rest.
+ */
+.olk-lift {
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .olk-lift:hover {
+    transform: translateY(-4px);
+  }
+}
+@keyframes olk-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+}
+@keyframes olk-drift {
+  from {
+    transform: translateY(36px);
+  }
+  to {
+    transform: translateY(-36px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .olk-reveal {
+      animation: olk-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+    .olk-drift {
+      animation: olk-drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
 /* Printing a recovery key prints the key and nothing else (mark the block with .print-area). */
 @media print {
   body:has(.print-area) * {

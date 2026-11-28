@@ -131,7 +131,7 @@ if (!process.argv.includes('--no-social')) {
     img{width:300px;height:300px;flex:none;filter:drop-shadow(0 24px 48px rgb(0 0 0/.45))}
     h1{margin:0;font-size:76px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
     p{margin:24px 0 0;font-size:34px;line-height:1.35;color:#b9c0cc}
-  </style><img src="${logo}" alt=""><div><h1>One Last Key</h1><p>Mật khẩu của bạn, chỉ bạn đọc được.<br>Mã hóa đầu cuối · Mã nguồn mở</p></div>`);
+  </style><img src="${logo}" alt=""><div><h1>One Last Key</h1><p>Chiếc chìa khóa cuối cùng bạn cần.<br>Miễn phí · Mã hóa đầu cuối</p></div>`);
   await page.evaluate(() => document.fonts.ready);
   const shot = await page.screenshot({ type: 'png' });
   await browser.close();

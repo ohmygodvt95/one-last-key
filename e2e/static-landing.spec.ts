@@ -6,7 +6,9 @@ import { createVault, resetDb, signIn, unlock } from './helpers';
 // never sees it. These run against whatever E2E_BASE_URL serves: the dev server, or the built
 // site behind the production Caddyfile.
 
-const TITLE = 'Mật khẩu của bạn, chỉ bạn đọc được.';
+const TITLE = 'Chiếc chìa khóa cuối cùng bạn cần.';
+const TITLE_EN = 'The last key you’ll ever need.';
+const CTA = 'Nhận chìa khóa của bạn';
 const APP_BUNDLE = /\/src\/main\.tsx(\?|$)|\/assets\/index-[^/]+\.js$/;
 
 test.beforeEach(() => resetDb());
@@ -22,7 +24,7 @@ async function watch(ctx: BrowserContext) {
     const shown = (el: Element | null) => !!el && (el as HTMLElement).getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
     const tick = () => {
       seen.frames++;
-      if ([...document.querySelectorAll('h1')].some((h) => shown(h) && /chỉ bạn đọc được|readable only by you/.test(h.textContent ?? ''))) seen.landing++;
+      if ([...document.querySelectorAll('h1')].some((h) => shown(h) && /cuối cùng bạn cần|last key you/.test(h.textContent ?? ''))) seen.landing++;
       if ([...document.querySelectorAll('[role="status"]')].some((s) => shown(s) && !!s.querySelector('.olk-logo'))) seen.splash++;
       if ([...document.querySelectorAll('[aria-busy="true"], [role="progressbar"], .animate-spin, .animate-pulse')].some(shown)) seen.busy++;
       requestAnimationFrame(tick);
@@ -45,9 +47,24 @@ async function holdApp(page: Page) {
   return release;
 }
 
+/** The screenshots on screen have arrived (they load lazily; their boxes are reserved either way). */
+const picturesLoaded = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLImageElement>('picture > img')]
+          .filter((i) => {
+            const r = i.getBoundingClientRect();
+            return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
+          })
+          .every((i) => i.complete && i.naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
+
 const boxes = (page: Page) =>
   page.evaluate(() => {
-    const pick = ['header', 'h1', 'main form button', '#features h2', '#features > div > div > div:nth-child(9)', '#security ol', '#extension h2', '#self-host pre', 'details:last-of-type', 'footer'];
+    const pick = ['header', 'h1', 'main form button', 'main section:first-of-type picture img', '#features h2', '#features > div > div:nth-child(3)', '#how ol', '#extension h2', '#security ul', '#free li:nth-child(2)', 'details:last-of-type', 'footer'];
     // The landing page on screen: one of the ready-made blocks before the app starts, #root's own child after.
     const ready = [...document.querySelectorAll('#root > [data-static="landing"]')].find((e) => e.querySelector('h1')!.getClientRects().length > 0);
     const root = ready ?? document.querySelector('#root')!;
@@ -77,13 +94,42 @@ test('without JavaScript the landing page is complete: content, logo, links, met
 
     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1); // the English copy and the splash stay hidden
-    await expect(page.getByRole('heading', { name: 'Mọi thứ bạn cần ở một trình quản lý mật khẩu' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Máy chủ không đọc được mật khẩu của bạn' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chỉ bạn giữ chìa khóa' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cách hoạt động' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Được xây để chúng tôi không bao giờ thấy bí mật của bạn.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Miễn phí, đủ mọi tính năng.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nhớ một. Quên phần còn lại.' })).toBeVisible();
+    await expect(page.getByText('Miễn phí. Không cần thẻ thanh toán.').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Xem cách hoạt động' })).toHaveAttribute('href', '#how');
     await expect(page.getByText('Máy chủ chỉ giữ bản mã').first()).toBeVisible();
     await expect(page.getByText(/Nếu quên master password/)).toBeVisible();
     await expect(page.getByText(/cần bật JavaScript/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Điều khoản & quyền riêng tư' })).toHaveAttribute('href', '/privacy');
-    await expect(page.getByRole('main').getByRole('button', { name: 'Đăng nhập' }).first()).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: CTA }).first()).toBeVisible();
+    // Nothing about source code, running it yourself or teams; every link stays on this site.
+    const body = html.slice(html.indexOf('<body'));
+    expect(body).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|for teams|share access/i);
+    for (const [, href] of body.matchAll(/<a [^>]*href="([^"]*)"/g)) expect(href).toMatch(/^(#|\/)/);
+
+    // Screenshots: files of their own (not inlined), each with its size, in the colour scheme of the page.
+    expect(body).not.toContain('src="data:image');
+    const shots = await page.evaluate(async () => {
+      const all = [...document.querySelectorAll<HTMLImageElement>('[data-static="landing"][lang="vi"] picture > img')];
+      const shown = all.filter((i) => i.getClientRects().length > 0);
+      for (const i of shown) {
+        i.loading = 'eager'; // do not depend on how far the page has been scrolled
+        await i.decode().catch(() => {});
+      }
+      return {
+        sized: all.every((i) => Number(i.getAttribute('width')) > 0 && Number(i.getAttribute('height')) > 0 && !!i.getAttribute('alt') !== !!i.closest('[aria-hidden="true"]')),
+        total: all.length,
+        shown: shown.map((i) => [/-(light|dark)@[12]x\.(avif|webp)/.exec(i.currentSrc)?.[1], i.naturalWidth > 0, Math.abs(i.clientWidth / i.clientHeight - i.naturalWidth / i.naturalHeight) < 0.01]),
+      };
+    });
+    expect(shots.total).toBe(12);
+    expect(shots.sized).toBe(true);
+    expect(shots.shown.length).toBeGreaterThanOrEqual(5);
+    for (const s of shots.shown) expect(s).toEqual([scheme, true, true]);
 
     // Styled (the stylesheet does not wait for the app) and in the system's theme, logo included.
     const look = await page.evaluate(() => {
@@ -111,16 +157,23 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.querySelector('#root > [data-static]') !== null)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 700));
+    await picturesLoaded(page);
     const before = await boxes(page);
+    // Pixels are compared with the scroll-driven motion at rest: an element caught halfway through
+    // its reveal sits on a fraction of a pixel and is not drawn identically twice. Boxes are
+    // compared with the motion on.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const shotBefore = await page.screenshot();
     expect(before.rects.join('\n')).not.toContain('missing');
 
     release();
     await booted(page);
     await page.waitForTimeout(1500); // the silent session check has answered "signed out" by now
+    await picturesLoaded(page);
+    expect((await page.screenshot()).equals(shotBefore)).toBe(true);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const after = await boxes(page);
     expect(after).toEqual(before);
-    expect((await page.screenshot()).equals(shotBefore)).toBe(true);
 
     const s = await seen(page);
     expect(s.frames).toBeGreaterThan(20);
@@ -136,7 +189,7 @@ test('the sign-in button works once the app runs, and is not lost when pressed b
   // Before the app has loaded: the button is a form to /signin, where the app starts the sign-in.
   const release = await holdApp(page);
   await page.goto('/', { waitUntil: 'commit' });
-  await page.getByRole('main').getByRole('button', { name: 'Đăng nhập' }).first().click();
+  await page.getByRole('main').getByRole('button', { name: CTA }).first().click();
   await expect(page).toHaveURL(/\/signin\??$/);
   await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeHidden(); // /signin shows the splash, not the landing page
   release();
@@ -149,7 +202,7 @@ test('the sign-in button works once the app runs, and is not lost when pressed b
   await booted(page);
   const hops: string[] = [];
   page.on('framenavigated', (f) => f === page.mainFrame() && hops.push(new URL(f.url()).pathname));
-  await page.getByRole('main').getByRole('button', { name: 'Đăng nhập' }).first().click();
+  await page.getByRole('main').getByRole('button', { name: CTA }).first().click();
   await expect(page.locator('#username')).toBeVisible();
   expect(hops).not.toContain('/signin');
 });
@@ -249,12 +302,12 @@ test('English and dark are right on the first frame for people who chose them', 
   const page = await ctx.newPage();
   const release = await holdApp(page);
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.getByRole('heading', { level: 1, name: 'Your passwords, readable only by you.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: TITLE_EN })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(13, 17, 23)');
   const before = await page.getByRole('heading', { level: 1 }).boundingBox();
   release();
   await booted(page);
-  expect(await page.getByRole('heading', { level: 1, name: 'Your passwords, readable only by you.' }).boundingBox()).toEqual(before);
+  expect(await page.getByRole('heading', { level: 1, name: TITLE_EN }).boundingBox()).toEqual(before);
   await ctx.close();
 });

@@ -1,41 +1,64 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@my-password/ui';
 import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { setRenderLang } from '../i18n';
 import { Landing } from './Landing';
 import { Privacy } from './Privacy';
+import { landingEn, landingVi } from './landingContent';
+import shotSizes from './shots/shots.json';
 
 const wrap = (node: ReactNode) => render(<TooltipProvider>{node}</TooltipProvider>);
+/** The page as it is written into index.html, in one language. */
+const staticHtml = (lang: 'vi' | 'en') => {
+  setRenderLang(lang);
+  return renderToStaticMarkup(
+    <TooltipProvider>
+      <Landing />
+    </TooltipProvider>,
+  );
+};
+afterEach(() => setRenderLang('vi'));
 
 describe('Landing', () => {
-  it('explains the app and signs in in one click', () => {
+  it('says what it is, signs in in one click, and is free', () => {
     const onLogin = vi.fn();
     wrap(<Landing googleLogin onLogin={onLogin} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/mật khẩu/i);
-    // The label never changes with the server's configuration (nothing may move once it is known):
-    // header first, then the hero and the closing call to action.
-    const ctas = screen.getAllByRole('button', { name: 'Đăng nhập' });
-    expect(ctas).toHaveLength(3);
-    // Password accounts (mp add-user) still need Keycloak's own form: the header button skips the Google hint.
-    fireEvent.click(ctas[0]!);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Chiếc chìa khóa cuối cùng bạn cần.');
+    expect(screen.getByRole('heading', { level: 2, name: 'Nhớ một. Quên phần còn lại.' })).toBeTruthy();
+    // The labels never change with the server's configuration (nothing may move once it is known).
+    // Password accounts still need Keycloak's own form: the header button skips the Google hint.
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     expect(onLogin).toHaveBeenLastCalledWith(false);
-    // The hero button goes straight to Google when the server has it (auth.login ignores the flag otherwise).
-    fireEvent.click(ctas[1]!);
+    // The hero and the closing call to action go straight to Google when the server has it (auth.login ignores the flag otherwise).
+    const ctas = screen.getAllByRole('button', { name: 'Nhận chìa khóa của bạn' });
+    expect(ctas).toHaveLength(2);
+    fireEvent.click(ctas[0]!);
     expect(onLogin).toHaveBeenLastCalledWith(true);
-    expect(screen.getAllByText('Miễn phí. Dùng tài khoản Google, không cần tạo tài khoản mới.').length).toBeGreaterThan(0);
-    // The one thing strangers must know before they start.
-    expect(screen.getByText(/Nếu quên master password/)).toBeTruthy();
+    // "Free" is said next to both, and has a section of its own.
+    expect(screen.getAllByText('Miễn phí. Không cần thẻ thanh toán.')).toHaveLength(2);
+    expect(screen.getByRole('heading', { level: 2, name: 'Miễn phí, đủ mọi tính năng.' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Đăng nhập bằng Google' })).toBeTruthy();
+    // "See how it works" goes to the section of that name.
+    expect(screen.getByRole('link', { name: 'Xem cách hoạt động' }).getAttribute('href')).toBe('#how');
+    expect(document.querySelector('#how h2')?.textContent).toBe('Cách hoạt động');
+    // The one thing strangers must know before they start, in the app's own words for it.
+    expect(screen.getByText(/Nếu quên master password, không ai lấy lại được/)).toBeTruthy();
+    expect(screen.getAllByText(/khóa khôi phục/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/mã khôi phục/)).toBeNull();
     expect(screen.getByRole('link', { name: /điều khoản/i }).getAttribute('href')).toBe('/privacy');
-    const install = screen.getAllByRole('link', { name: /cài extension/i });
-    expect(install.length).toBeGreaterThan(0);
-    for (const link of install) expect(link.getAttribute('href')).toBe('https://github.com/ohmygodvt95/my-password/releases/latest');
+    // The extension is a file this site serves.
+    expect(screen.getByRole('link', { name: 'Tải extension' }).getAttribute('href')).toBe('/downloads/one-last-key-extension.zip');
   });
 
-  it("does not promise free sign-up when the server has no Google login, and keeps the line's place", () => {
+  it('does not promise Google sign-in on a server without it, and nothing changes size', () => {
     const { container } = wrap(<Landing googleLogin={false} onLogin={() => {}} />);
-    // Without Google there is no self-service sign-up: do not promise it.
-    expect(screen.queryByText(/Miễn phí/)).toBeNull();
-    expect(container.querySelectorAll('p.min-h-10').length).toBe(2);
+    expect(screen.queryByText(/Google/)).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: 'Đăng nhập là dùng' })).toBeTruthy();
+    // Still free, and the swapped point sits in a box whose height is reserved.
+    expect(screen.getAllByText('Miễn phí. Không cần thẻ thanh toán.')).toHaveLength(2);
+    expect(container.querySelectorAll('#free li.min-h-44')).toHaveLength(3);
   });
 
   it('works before the app has loaded: every sign-in button is a form that GETs /signin', () => {
@@ -50,9 +73,57 @@ describe('Landing', () => {
     }
     // Only the header button asks for Keycloak's own form.
     expect(forms.map((f) => f.querySelector<HTMLInputElement>('input[name=form]')?.value ?? null)).toEqual(['1', null, null]);
-    // Unknown configuration renders like "no Google": the reserved lines are there, empty.
-    expect(screen.queryByText(/Miễn phí/)).toBeNull();
-    expect(container.querySelectorAll('p.min-h-10').length).toBe(2);
+    // Unknown configuration reads like the published service: free, with Google.
+    expect(screen.getAllByText('Miễn phí. Không cần thẻ thanh toán.')).toHaveLength(2);
+    expect(screen.getByRole('heading', { level: 3, name: 'Đăng nhập bằng Google' })).toBeTruthy();
+  });
+
+  it.each(['vi', 'en'] as const)('the ready-made HTML (%s) claims nothing the product does not do', (lang) => {
+    const html = staticHtml(lang);
+    // Not open source, not self-hosted, no link to the repository or to anything outside this site.
+    expect(html).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|docker|curl /i);
+    const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!);
+    expect(hrefs.length).toBeGreaterThan(5);
+    for (const href of hrefs) expect(href).toMatch(/^(#|\/)/);
+    // No sharing between people, no mobile app, no autofill outside the browser, no unlimited storage.
+    expect(html).not.toMatch(/for teams|your team|share access|cho nhóm|chia sẻ quyền/i);
+    expect(html).not.toMatch(/site and app|every device|mọi thiết bị bạn dùng|unlimited|không giới hạn|forever|mãi mãi|trọn đời/i);
+    // Only brands that are import formats or supported browsers; none of the old illustration's.
+    expect(html).not.toMatch(/gmail|vietcombank|shopee|facebook|zalo/i);
+  });
+
+  it('both languages have the same shape, and name only importers that exist', () => {
+    const shape = (v: unknown): unknown => (Array.isArray(v) ? v.map(shape) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v);
+    expect(shape(landingEn)).toEqual(shape(landingVi));
+    for (const L of [landingVi, landingEn]) {
+      expect(L.benefits).toHaveLength(3);
+      expect(L.how).toHaveLength(3);
+      expect(L.faq).toHaveLength(4);
+      for (const name of ['Chrome', 'Firefox', 'Bitwarden', '1Password', 'KeePass', 'LastPass']) expect(L.how[1]!.body).toContain(name);
+    }
+  });
+
+  it('every screenshot has its size, a description, both colour schemes, and only the first loads eagerly', () => {
+    const { container } = wrap(<Landing />);
+    const imgs = [...container.querySelectorAll<HTMLImageElement>('picture > img')];
+    // vault, popup (beside the hero), autofill, health, generator, popup: light and dark each.
+    expect(imgs).toHaveLength(12);
+    for (const img of imgs) {
+      const name = /\/shots\/([a-z]+)-(light|dark)@1x\.webp/.exec(img.getAttribute('src')!)![1] as keyof typeof shotSizes;
+      expect(Number(img.getAttribute('width'))).toBe(shotSizes[name].width);
+      expect(Number(img.getAttribute('height'))).toBe(shotSizes[name].height);
+      expect(img.getAttribute('srcset')).toMatch(new RegExp(`@1x\\.webp ${shotSizes[name].width}w, .*@2x\\.webp ${shotSizes[name].width * 2}w`));
+      expect(img.getAttribute('sizes')).toBeTruthy();
+      expect(img.parentElement!.className).toMatch(/^olk-shot-(light|dark)$/);
+      expect(img.parentElement!.querySelector('source[type="image/avif"]')!.getAttribute('srcset')).toContain('@2x.avif');
+      expect(img.getAttribute('loading')).toBe(name === 'vault' ? 'eager' : 'lazy');
+      // Described, unless it is decoration (the popup floating beside the hero).
+      if (!img.closest('[aria-hidden="true"]')) expect(img.getAttribute('alt')!.length).toBeGreaterThan(40);
+    }
+    expect(container.querySelectorAll('picture.olk-shot-light')).toHaveLength(6);
+    expect(container.querySelectorAll('picture.olk-shot-dark')).toHaveLength(6);
+    // The descriptions follow the language.
+    expect(staticHtml('en')).toContain('alt="The One Last Key vault:');
   });
 });
 
@@ -63,7 +134,7 @@ describe('Privacy', () => {
     expect(screen.getByText(/chỉ lưu bản mã/i)).toBeTruthy();
     expect(screen.getByText(/không ai khôi phục được/i)).toBeTruthy();
     // Deleting the vault does not remove the sign-in account; say who to ask.
-    expect(screen.getByText(/liên hệ chủ máy chủ/i)).toBeTruthy();
+    expect(screen.getByText(/hãy liên hệ chúng tôi/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /quay lại/i }).getAttribute('href')).toBe('/');
   });
 });

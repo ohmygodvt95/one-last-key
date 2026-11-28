@@ -1,4 +1,5 @@
-export const EXTENSION_URL = 'https://github.com/ohmygodvt95/my-password/releases/latest';
-export const SOURCE_URL = 'https://github.com/ohmygodvt95/my-password';
-/** The one-line installer from README.md (deploy/install.sh). */
-export const INSTALL_COMMAND = 'curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/my-password/main/deploy/install.sh | sudo bash';
+/**
+ * The extension as a zip file, served by this site itself (apps/web/Dockerfile builds it into the
+ * image). It is installed by hand: unpack, then "Load unpacked" at chrome://extensions.
+ */
+export const EXTENSION_URL = '/downloads/one-last-key-extension.zip';
