@@ -32,9 +32,10 @@ const EMPTY: Record<ListTab | 'noResults', [string, string]> = {
 /** What copying did, for the toast. Secrets leave the clipboard again after 30 seconds. */
 export type Copier = (what: string, text: string, secret: boolean) => Promise<void>;
 
-function RowAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+/** A row's icon button. Its name says which item ("Sửa: GitHub"); the tooltip only what it does, since the row is right there. */
+function RowAction({ action, item, onClick, children }: { action: string; item: string; onClick: () => void; children: ReactNode }) {
   return (
-    <IconButton label={label} className="size-7" onClick={onClick}>
+    <IconButton label={`${action}: ${item}`} tooltip={action} tooltipAlign="end" className="size-7" onClick={onClick}>
       {children}
     </IconButton>
   );
@@ -70,11 +71,11 @@ function CardRow({ item, id, active, onActive, onPrimary, onCopyCvv, onDetail }:
         )}
       >
         {item.card?.hasCvv && (
-          <RowAction label={`${t.copyCvv}: ${item.name}`} onClick={onCopyCvv}>
+          <RowAction action={t.copyCvv} item={item.name} onClick={onCopyCvv}>
             <ShieldEllipsis size={15} />
           </RowAction>
         )}
-        <RowAction label={`${t.details}: ${item.name}`} onClick={onDetail}>
+        <RowAction action={t.details} item={item.name} onClick={onDetail}>
           <ChevronRight size={16} />
         </RowAction>
       </div>
@@ -137,24 +138,24 @@ function ItemRow({
         )}
       >
         {item.username && (
-          <RowAction label={`${t.copyUsername}: ${item.name}`} onClick={onCopyUsername}>
+          <RowAction action={t.copyUsername} item={item.name} onClick={onCopyUsername}>
             <User size={15} />
           </RowAction>
         )}
         {fills && (
-          <RowAction label={`${t.copyPassword}: ${item.name}`} onClick={onCopyPassword}>
+          <RowAction action={t.copyPassword} item={item.name} onClick={onCopyPassword}>
             <KeyRound size={15} />
           </RowAction>
         )}
         {item.hasTotp && (
-          <RowAction label={`${t.copyTotp}: ${item.name}`} onClick={onCopyTotp}>
+          <RowAction action={t.copyTotp} item={item.name} onClick={onCopyTotp}>
             <Timer size={15} />
           </RowAction>
         )}
-        <RowAction label={`${t.editLogin}: ${item.name}`} onClick={onEdit}>
+        <RowAction action={t.editLogin} item={item.name} onClick={onEdit}>
           <Pencil size={14} />
         </RowAction>
-        <RowAction label={`${t.details}: ${item.name}`} onClick={onDetail}>
+        <RowAction action={t.details} item={item.name} onClick={onDetail}>
           <ChevronRight size={16} />
         </RowAction>
       </div>

@@ -407,6 +407,12 @@ export function GuideView({ section, onSection, onBack, actions }: { section: Gu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Results always start at the top of the page. */
+  const filter = (value: string) => {
+    setQuery(value);
+    root.current?.closest('main')?.scrollTo?.({ top: 0 });
+  };
+
   const jump = (s: GuideSection) => {
     setQuery('');
     setActive(s);
@@ -416,7 +422,7 @@ export function GuideView({ section, onSection, onBack, actions }: { section: Gu
 
   return (
     <div ref={root} className="mx-auto w-full max-w-5xl px-4 pb-24 sm:px-8">
-      <div className="sticky top-0 z-10 -mx-4 border-b bg-surface/95 px-4 pt-5 pb-3 backdrop-blur-sm sm:-mx-8 sm:px-8 lg:pt-8">
+      <div className="sticky top-0 z-10 -mx-4 border-b bg-surface px-4 pt-5 pb-3 sm:-mx-8 sm:px-8 lg:pt-8">
         <div className="flex items-center gap-1">
           <IconButton label={t.back} className="-ml-2 md:hidden" onClick={onBack}>
             <ArrowLeft size={18} />
@@ -424,7 +430,7 @@ export function GuideView({ section, onSection, onBack, actions }: { section: Gu
           <h1 className="text-xl font-semibold tracking-tight">{g.title}</h1>
         </div>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <SearchInput value={query} onValueChange={setQuery} placeholder={g.search} aria-label={g.search} clearLabel={g.clearSearch} className="min-w-0 flex-1 lg:max-w-md" onKeyDown={(e) => e.key === 'Escape' && query && (e.stopPropagation(), setQuery(''))} />
+          <SearchInput value={query} onValueChange={filter} placeholder={g.search} aria-label={g.search} clearLabel={g.clearSearch} className="min-w-0 flex-1 lg:max-w-md" onKeyDown={(e) => e.key === 'Escape' && query && (e.stopPropagation(), setQuery(''))} />
           <Select
             aria-label={g.sectionsLabel}
             className="sm:w-64 lg:hidden"

@@ -26,7 +26,6 @@ export type GuideText = {
   tourBody: string;
   startTour: string;
   open: (name: string) => string;
-  extensionShortcuts: string;
   sections: Record<GuideSection, GuideSectionText>;
   illus: {
     example: string;
@@ -71,7 +70,6 @@ export const guideVi: GuideText = {
   tourBody: 'Một vòng ngắn chỉ từng phần chính ngay trên màn hình kho của bạn. Mất chưa tới một phút, xem lại bao nhiêu lần cũng được.',
   startTour: 'Bắt đầu vòng giới thiệu',
   open: (name) => `Mở ${name}`,
-  extensionShortcuts: 'Trong extension',
   sections: {
     start: {
       title: 'Bắt đầu: master password và khóa khôi phục',
@@ -476,7 +474,6 @@ export const guideEn: GuideText = {
   tourBody: 'A short tour that points at each main part on your own vault screen. It takes less than a minute and you can replay it as often as you like.',
   startTour: 'Start the tour',
   open: (name) => `Open ${name}`,
-  extensionShortcuts: 'In the extension',
   sections: {
     start: {
       title: 'Getting started: master password and recovery key',
@@ -874,7 +871,7 @@ export const tourVi: TourText = {
   step: (n, total) => `Bước ${n} trên ${total}`,
   steps: {
     welcome: { title: 'Chào mừng bạn đến One Last Key', body: 'Một vòng ngắn qua những phần chính của kho. Bạn có thể bỏ qua bây giờ và xem lại bất cứ lúc nào.' },
-    nav: { title: 'Thanh bên', body: 'Lọc kho theo loại mục, danh mục và nhãn. Yêu thích, Lưu trữ và Thùng rác cũng ở đây. Trên màn hình hẹp, mở thanh bên bằng nút này.' },
+    nav: { title: 'Thanh bên', body: 'Lọc kho theo loại mục, danh mục và nhãn. Yêu thích, Lưu trữ và Thùng rác cũng ở đây. Trên màn hình hẹp, thanh bên mở bằng nút menu ở góc trên bên trái.' },
     add: { title: 'Thêm mục', body: 'Bấm Thêm để lưu một tài khoản. Mũi tên bên cạnh cho bạn chọn thẻ thanh toán, ghi chú, hồ sơ, hoặc mở trình tạo mật khẩu.' },
     search: { title: 'Tìm kiếm và Tìm nhanh', body: 'Gõ vào đây để lọc danh sách. Nhấn {k:quickFind} ở bất cứ đâu để tìm một mục hoặc chạy một lệnh.' },
     list: { title: 'Danh sách và chi tiết', body: 'Chọn một mục để xem chi tiết. Trong trang chi tiết, bấm vào một dòng như username hay mật khẩu để sao chép.' },
@@ -894,7 +891,7 @@ export const tourEn: TourText = {
   step: (n, total) => `Step ${n} of ${total}`,
   steps: {
     welcome: { title: 'Welcome to One Last Key', body: 'A short tour of the main parts of your vault. You can skip it now and replay it whenever you like.' },
-    nav: { title: 'The sidebar', body: 'Filter the vault by kind, category and tag. Favorites, the Archive and the Trash are here too. On a narrow screen, open the sidebar with this button.' },
+    nav: { title: 'The sidebar', body: 'Filter the vault by kind, category and tag. Favorites, the Archive and the Trash are here too. On a narrow screen, the sidebar opens with the menu button in the top left corner.' },
     add: { title: 'Adding items', body: 'Press New to save a login. The arrow next to it lets you pick a payment card, a note or a profile, or open the password generator.' },
     search: { title: 'Search and Quick Find', body: 'Type here to filter the list. Press {k:quickFind} anywhere to find an item or run a command.' },
     list: { title: 'The list and the details', body: 'Pick an item to see its details. On the details page, click a row such as the username or the password to copy it.' },

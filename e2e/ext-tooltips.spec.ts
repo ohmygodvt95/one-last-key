@@ -58,10 +58,10 @@ test('popup tooltips are the shared ones and never leave the 360×560 window', a
   // Row actions sit against the right edge.
   await expect(popup.getByTestId('popup-item')).toHaveCount(1);
   await popup.getByTestId('popup-item').hover();
-  const rowAction = popup.getByTestId('popup-item').locator('button[aria-label]').last();
-  const name = (await rowAction.getAttribute('aria-label'))!;
+  // The name says which item; the tooltip only what the button does.
+  const rowAction = popup.getByRole('button', { name: 'Chi tiết: Hộp thư Sao Mai' });
   await rowAction.hover();
-  await expect(tip(popup)).toHaveText(name);
+  await expect(tip(popup)).toHaveText('Chi tiết');
   await expectInsidePopup(popup);
 
   // Generator: the chips and the corner button, near the bottom and right edges.
