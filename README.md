@@ -124,6 +124,18 @@ VITE_DEFAULT_SERVER_URL=http://localhost:8080 pnpm --filter extension build
 
 Nếu không kết nối được máy chủ mặc định, popup hiện màn hình nhập địa chỉ kèm lỗi. Ở màn hình đăng nhập, "Đổi máy chủ" vẫn cho trỏ sang máy chủ khác.
 
+## Logo và trang chủ
+
+Logo là hai file gốc trong `packages/ui/brand/artwork/` (ô nền tối và ô nền sáng). Mọi kích thước khác (icon extension, favicon, apple-touch-icon, ảnh chia sẻ, logo Keycloak, ảnh dùng trong giao diện) được sinh lại từ hai file đó, không vẽ lại:
+
+```bash
+pnpm --filter @my-password/ui brand
+```
+
+Ảnh chia sẻ (`apps/web/public/social.png`) cần Chromium của Playwright; thêm `-- --no-social` để bỏ qua. Ô nền tối là nhận diện chính (icon, favicon, Keycloak); trong giao diện, `LogoTile` dùng ô tối ở nền sáng và ô sáng ở nền tối.
+
+Trang chủ (`/`) là HTML tĩnh: khi build (và cả trên dev server), `apps/web/vite.config.ts` dựng component `Landing` thành HTML và ghi vào `index.html`, nên khách thấy nội dung ngay, kể cả khi tắt JavaScript. Một script nhỏ trong `<head>` (`apps/web/src/boot/entry.ts`) chọn giao diện sáng/tối, ngôn ngữ và quyết định hiện trang chủ hay màn hình chờ trước khi trình duyệt vẽ khung hình đầu tiên. Open Graph cần URL tuyệt đối: đặt `VITE_SITE_URL` khi build cho tên miền khác `https://onelastkey.com`.
+
 ## Triển khai production
 
 Máy chủ chỉ cần Docker và hai bản ghi DNS trỏ về nó: tên miền chính (web + API, ví dụ `onelastkey.com`) và tên miền đăng nhập cho Keycloak (mặc định `sso.<tên miền>`, ví dụ `sso.onelastkey.com`):
