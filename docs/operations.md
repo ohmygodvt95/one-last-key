@@ -207,7 +207,7 @@ Ghi chú:
 
 ## Extension trình duyệt
 
-Mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-extension-vX.Y.Z.zip`.
+Mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-extension-vX.Y.Z.zip`. Ngoài ra, mỗi lần `main` có thay đổi liên quan tới extension, GitHub Actions (`.github/workflows/extension.yml`) tự build và cập nhật bản phát hành thử `extension-edge` với file `one-last-key-extension-edge.zip` (bản mới nhất, chưa gắn phiên bản); pull request thì có file zip trong mục *Artifacts* của lần chạy.
 
 1. Giải nén file.
 2. Mở `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`), bật *Developer mode*, chọn *Load unpacked* rồi trỏ tới thư mục vừa giải nén.
