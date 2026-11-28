@@ -32,11 +32,20 @@ export function getSettings(items: VaultItem[]): { id: string | null; data: Sett
   const lock = raw.autoLockMinutes;
   const autoLockMinutes = typeof lock === 'number' && Number.isInteger(lock) && lock >= AUTO_LOCK_MIN && lock <= AUTO_LOCK_MAX ? lock : DEFAULT_AUTO_LOCK_MINUTES;
   // The optional keys stay absent when unset, so a settings item no newer client touched keeps its shape.
-  const { breach: rawBreach, breachCheck: rawCheck, ...rest } = raw;
+  const { breach: rawBreach, breachCheck: rawCheck, tourSeen: rawSeen, ...rest } = raw;
   const breach = normalizeBreachRecord(rawBreach);
   return {
     id: found?.id ?? null,
-    data: { ...rest, kind: 'settings', neverSave, generator: normalizeGenerator(raw.generator), autoLockMinutes, ...(rawCheck === false ? { breachCheck: false } : {}), ...(breach ? { breach } : {}) },
+    data: {
+      ...rest,
+      kind: 'settings',
+      neverSave,
+      generator: normalizeGenerator(raw.generator),
+      autoLockMinutes,
+      ...(rawCheck === false ? { breachCheck: false } : {}),
+      ...(breach ? { breach } : {}),
+      ...(rawSeen === true ? { tourSeen: true as const } : {}),
+    },
   };
 }
 
@@ -69,4 +78,17 @@ export async function saveBreachRecord(store: VaultStore, breach: BreachRecord):
   const { id, data } = getSettings(store.items());
   if (data.breachCheck === false) return; // switched off while a run was in flight
   await store.save(id, { ...data, breach });
+}
+
+/** Whether the person has finished or skipped the guided tour (on any device). */
+export const tourSeen = (items: VaultItem[]): boolean => getSettings(items).data.tourSeen === true;
+
+/**
+ * Remembers that the guided tour was finished or skipped. It lives in the encrypted settings
+ * item, so it follows the account; a client that does not know the key carries it through.
+ */
+export async function saveTourSeen(store: VaultStore): Promise<void> {
+  const { id, data } = getSettings(store.items());
+  if (data.tourSeen === true) return;
+  await store.save(id, { ...data, tourSeen: true });
 }

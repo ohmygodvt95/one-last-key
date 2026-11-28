@@ -3,7 +3,7 @@ import { ApiClient } from './api';
 import { generateKey } from './crypto';
 import { DEFAULT_GENERATOR } from './generator';
 import type { VaultItem } from './items';
-import { getSettings, saveAutoLockMinutes, saveGeneratorOptions } from './settings';
+import { getSettings, saveAutoLockMinutes, saveBreachCheckEnabled, saveGeneratorOptions, saveTourSeen, tourSeen } from './settings';
 import { VaultStore } from './sync';
 import { FakeServer } from './testing/fakeServer';
 
@@ -83,6 +83,65 @@ describe('settings', () => {
     await saveGeneratorOptions(b, { ...DEFAULT_GENERATOR, mode: 'words' }); // device B, stale copy: generator
     await a.sync();
     expect(getSettings(a.items()).data).toMatchObject({ neverSave: ['example.com'], generator: { mode: 'words' } });
+  });
+
+  it('tour seen: absent until saved, then kept by every other settings save', async () => {
+    const store = newStore();
+    expect(tourSeen(store.items())).toBe(false);
+    expect('tourSeen' in getSettings(store.items()).data).toBe(false); // no key while unset
+    await saveGeneratorOptions(store, DEFAULT_GENERATOR);
+    expect(tourSeen(store.items())).toBe(false);
+    await saveTourSeen(store);
+    expect(tourSeen(store.items())).toBe(true);
+    const revision = store.items()[0]!.revision;
+    await saveTourSeen(store); // already seen: nothing is written
+    expect(store.items()[0]!.revision).toBe(revision);
+    await saveAutoLockMinutes(store, 30);
+    await saveBreachCheckEnabled(store, false);
+    await saveBreachCheckEnabled(store, true);
+    await saveGeneratorOptions(store, { ...DEFAULT_GENERATOR, mode: 'words' });
+    expect(getSettings(store.items()).data).toMatchObject({ tourSeen: true, autoLockMinutes: 30, generator: { mode: 'words' } });
+    expect(store.items().filter((i) => i.data.kind === 'settings')).toHaveLength(1);
+  });
+
+  it('tour seen: only a real true counts', () => {
+    const mk = (v: unknown): VaultItem[] => [{ id: 'a', revision: 1, deletedAt: null, data: { kind: 'settings', tourSeen: v } }];
+    for (const v of ['yes', 1, {}, null, false]) {
+      expect(tourSeen(mk(v))).toBe(false);
+      expect('tourSeen' in getSettings(mk(v)).data).toBe(false);
+    }
+    expect(tourSeen(mk(true))).toBe(true);
+    expect(tourSeen([{ id: 'a', revision: 1, deletedAt: '2026-01-01T00:00:00Z', data: { kind: 'settings', tourSeen: true } }])).toBe(false);
+  });
+
+  it('tour seen survives a client that does not know the key', async () => {
+    // What a client from before the tour does: read the raw record, change one setting it knows, write everything back.
+    const srv = new FakeServer();
+    const key = generateKey();
+    const api = new ApiClient('http://api.test', async () => 'tok', srv.fetch);
+    const now = new VaultStore(api, 'u1', key);
+    await saveTourSeen(now);
+    const old = new VaultStore(api, 'u1', key);
+    await old.sync();
+    const item = old.items().find((i) => i.data.kind === 'settings')!;
+    const { ...carried } = item.data as Record<string, unknown>;
+    await old.save(item.id, { ...carried, kind: 'settings', autoLockMinutes: 45 });
+    await now.sync();
+    expect(getSettings(now.items()).data).toMatchObject({ tourSeen: true, autoLockMinutes: 45 });
+  });
+
+  it('tour seen and another device\'s change to a different setting are both kept', async () => {
+    const srv = new FakeServer();
+    const key = generateKey();
+    const api = new ApiClient('http://api.test', async () => 'tok', srv.fetch);
+    const a = new VaultStore(api, 'u1', key);
+    const b = new VaultStore(api, 'u1', key);
+    await saveGeneratorOptions(a, DEFAULT_GENERATOR);
+    await b.sync();
+    await saveAutoLockMinutes(a, 60);
+    await saveTourSeen(b); // stale copy
+    await a.sync();
+    expect(getSettings(a.items()).data).toMatchObject({ tourSeen: true, autoLockMinutes: 60 });
   });
 
   it('picks lowest id when two exist', () => {

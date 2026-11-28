@@ -82,6 +82,8 @@ export type SettingsData = {
   /** Automatic breach check; absent means on. */
   breachCheck?: boolean;
   breach?: BreachRecord;
+  /** The guided tour of the web vault was finished or skipped; absent means not yet. */
+  tourSeen?: true;
 };
 
 /** Item kinds this client does not understand are carried through untouched. */
