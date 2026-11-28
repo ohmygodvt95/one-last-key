@@ -3,6 +3,7 @@ import { ApiClient, WrongPasswordError } from '@my-password/core';
 import { FakeServer } from '@my-password/core/testing';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SESSION_HINT_KEY } from './boot/hint';
 import { type AuthLike, SessionProvider, useSession } from './session';
 
 const FAST = { memoryKiB: 1024, iterations: 1, parallelism: 1 };
@@ -41,6 +42,29 @@ function harness(opts: { signedIn?: boolean; srv?: FakeServer; forbid?: boolean;
 afterEach(() => vi.useRealTimers());
 
 describe('session', () => {
+  it('keeps the "this browser has a session" hint in step with what it learns', async () => {
+    // A stale hint (the identity session ended since the last visit) is cleared once that is known…
+    localStorage.setItem(SESSION_HINT_KEY, '1');
+    const out = harness({ signedIn: false });
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe('1'); // …but not while still loading
+    await waitFor(() => expect(out.result.current.state).toBe('signedOut'));
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBeNull();
+    out.unmount();
+
+    // …a missing one is set as soon as the session is restored, and signing out removes it before leaving.
+    const { result, auth } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe('1'); // the flag alone: no email, no token
+    (auth.logout as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      expect(localStorage.getItem(SESSION_HINT_KEY)).toBeNull();
+    });
+    await act(async () => {
+      await result.current.signOut();
+    });
+    expect(auth.logout).toHaveBeenCalled();
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBeNull();
+  });
+
   it('signedOut when there is no OIDC session', async () => {
     const { result } = harness({ signedIn: false });
     await waitFor(() => expect(result.current.state).toBe('signedOut'));

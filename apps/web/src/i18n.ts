@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { guideEn, guideVi, tourEn, tourVi } from './guide/content';
+import { landingEn, landingVi } from './screens/landingContent';
 
 const vi = {
   appName: 'One Last Key',
@@ -7,34 +8,7 @@ const vi = {
   signIn: 'Đăng nhập',
   signInGoogle: 'Đăng nhập bằng Google',
   itemLimit: 'Kho đã đạt giới hạn số mục của máy chủ này. Hãy xóa hẳn bớt mục trong thùng rác hoặc mục không dùng nữa.',
-  landing: {
-    eyebrow: 'Mã nguồn mở · Mã hóa đầu cuối',
-    title: 'Mật khẩu của bạn, chỉ bạn đọc được.',
-    lead: 'One Last Key nhớ mọi mật khẩu, tự điền khi bạn đăng nhập và tạo mật khẩu mạnh cho tài khoản mới. Mọi thứ được mã hóa ngay trên máy bạn trước khi gửi đi.',
-    free: 'Miễn phí. Không cần tạo tài khoản mới.',
-    getExtension: 'Cài extension cho Chrome',
-    featuresTitle: 'Mọi thứ bạn cần ở một trình quản lý mật khẩu',
-    features: [
-      { title: 'Tự điền thông minh', body: 'Chọn tài khoản là cả tên đăng nhập lẫn mật khẩu được điền, đúng trang, đúng tên miền.' },
-      { title: 'Tự hỏi lưu tài khoản mới', body: 'Đăng ký hay đổi mật khẩu ở đâu, extension đề nghị lưu ngay tại đó.' },
-      { title: 'Sinh mật khẩu mạnh', body: 'Chọn độ dài, loại ký tự hoặc cụm từ dễ nhớ; một chạm để điền và lưu.' },
-      { title: 'Mã 2FA có sẵn', body: 'Lưu khóa xác thực hai bước cạnh mật khẩu và điền mã 6 số tự động.' },
-      { title: 'Kiểm tra sức khỏe', body: 'Tìm mật khẩu yếu, dùng lại, quá cũ hoặc đã lộ trong các vụ rò rỉ dữ liệu.' },
-      { title: 'Chuyển từ LastPass dễ dàng', body: 'Nhập file từ LastPass, Bitwarden hay Chrome, giữ cả ghi chú bảo mật và mã 2FA.' },
-    ],
-    howTitle: 'Máy chủ không đọc được mật khẩu của bạn',
-    how: [
-      { title: 'Bạn đặt master password', body: 'Nó chỉ nằm trong đầu bạn và không bao giờ được gửi đi.' },
-      { title: 'Mã hóa ngay trên máy', body: 'Mỗi mục được khóa bằng AES-256 trước khi rời trình duyệt.' },
-      { title: 'Máy chủ chỉ giữ bản mã', body: 'Kể cả người vận hành máy chủ cũng chỉ thấy dữ liệu vô nghĩa.' },
-    ],
-    warningTitle: 'Điều cần biết trước khi bắt đầu',
-    warning: 'Nếu quên master password, không ai lấy lại được dữ liệu giúp bạn — kể cả chúng tôi. Khi tạo kho, bạn sẽ nhận một mã khôi phục: hãy cất nó ở nơi an toàn.',
-    ctaTitle: 'Bắt đầu trong chưa đầy một phút',
-    terms: 'Điều khoản & quyền riêng tư',
-    source: 'Mã nguồn',
-    vaultPreview: 'Xem trước kho mật khẩu',
-  },
+  landing: landingVi,
   privacy: {
     title: 'Điều khoản & quyền riêng tư',
     back: 'Quay lại',
@@ -463,34 +437,7 @@ const en: Dict = {
   signIn: 'Sign in',
   signInGoogle: 'Sign in with Google',
   itemLimit: 'Your vault has reached this server\'s item limit. Permanently delete items from the trash or ones you no longer need.',
-  landing: {
-    eyebrow: 'Open source · End-to-end encrypted',
-    title: 'Your passwords, readable only by you.',
-    lead: 'One Last Key remembers every password, fills them in when you sign in, and creates strong ones for new accounts. Everything is encrypted on your device before it leaves.',
-    free: 'Free. No new account to create.',
-    getExtension: 'Get the Chrome extension',
-    featuresTitle: 'Everything you expect from a password manager',
-    features: [
-      { title: 'Smart autofill', body: 'Pick an account and both username and password are filled — on the right page, for the right domain.' },
-      { title: 'Saves new logins for you', body: 'Sign up or change a password anywhere and the extension offers to save it right there.' },
-      { title: 'Strong password generator', body: 'Choose length, character sets or a memorable passphrase; fill and save in one click.' },
-      { title: 'Built-in 2FA codes', body: 'Keep two-factor keys next to passwords and fill the 6-digit code automatically.' },
-      { title: 'Password health', body: 'Find weak, reused, old or breached passwords.' },
-      { title: 'Easy move from LastPass', body: 'Import from LastPass, Bitwarden or Chrome, secure notes and 2FA keys included.' },
-    ],
-    howTitle: 'The server cannot read your passwords',
-    how: [
-      { title: 'You choose a master password', body: 'It stays in your head and is never sent anywhere.' },
-      { title: 'Encrypted on your device', body: 'Every item is locked with AES-256 before it leaves the browser.' },
-      { title: 'The server keeps ciphertext only', body: 'Even whoever runs the server sees nothing but noise.' },
-    ],
-    warningTitle: 'Know this before you start',
-    warning: 'If you forget your master password, nobody can recover your data for you — not even us. When you create your vault you get a recovery key: keep it somewhere safe.',
-    ctaTitle: 'Get started in under a minute',
-    terms: 'Terms & privacy',
-    source: 'Source code',
-    vaultPreview: 'Vault preview',
-  },
+  landing: landingEn,
   privacy: {
     title: 'Terms & privacy',
     back: 'Go back',
@@ -935,6 +882,11 @@ export function setLang(l: Lang) {
 
 export const getLang = () => lang;
 
+/** For rendering outside a browser (prerender.tsx): picks the dictionary without touching storage or the document. */
+export function setRenderLang(l: Lang) {
+  lang = l;
+}
+
 export function useT(): Dict {
   const l = useSyncExternalStore(
     (f) => {
@@ -942,6 +894,7 @@ export function useT(): Dict {
       return () => listeners.delete(f);
     },
     () => lang,
+    () => lang, // the build-time render of the landing page (prerender.tsx)
   );
   return dicts[l];
 }

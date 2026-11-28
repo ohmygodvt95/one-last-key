@@ -14,6 +14,7 @@ import {
   saveAutoLockMinutes,
   unlockVault,
 } from '@my-password/core';
+import { writeSessionHint } from './boot/hint';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 export type AuthLike = {
@@ -106,6 +107,12 @@ export function SessionProvider(props: {
       cancelled = true;
     };
   }, [auth, api, classify, attempt]);
+
+  // Remember, for the next page load only, whether this browser is signed in (see boot/hint.ts).
+  // Nothing is written while that is still unknown, so a slow or failed start keeps the old answer.
+  useEffect(() => {
+    if (state !== 'loading' && state !== 'error') writeSessionHint(state !== 'signedOut');
+  }, [state]);
 
   const openStore = useCallback(
     async (acct: Account, vaultKey: Uint8Array, { sync = true } = {}) => {
@@ -219,6 +226,7 @@ export function SessionProvider(props: {
       async signOut() {
         setStore(null);
         setAccount(null);
+        writeSessionHint(false); // the redirect to Keycloak may unload the page before the state changes
         await auth.logout();
         setState('signedOut');
       },
@@ -244,6 +252,7 @@ export function SessionProvider(props: {
           await api.deleteAccount(await deleteProof(current, password));
           setStore(null);
           setAccount(null);
+          writeSessionHint(false);
           await auth.logout();
           setState('signedOut');
         }),
