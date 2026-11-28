@@ -238,7 +238,8 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
       )}
 
       {data && (
-        <div aria-live="polite" className="flex min-h-8 items-center gap-3 border-t bg-surface px-3 py-1.5 text-2xs text-fg-subtle">
+        // One fixed height for every state: arming must not resize the frame.
+        <div aria-live="polite" className="flex h-8 items-center gap-3 overflow-hidden border-t bg-surface px-3 text-2xs whitespace-nowrap text-fg-subtle">
           {armed ? (
             <>
               {options.length > 1 && <Hint keys={['↑', '↓']}>{t.hintMove}</Hint>}
@@ -248,9 +249,9 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
               </span>
             </>
           ) : blocked ? (
-            <span className="flex items-start gap-1.5 text-warning-text">
-              <TriangleAlert size={13} className="mt-px shrink-0" />
-              {t.armingBlocked}
+            <span className="flex min-w-0 items-center gap-1.5 text-warning-text" title={t.armingBlocked}>
+              <TriangleAlert size={13} className="shrink-0" />
+              <span className="truncate">{t.armingBlocked}</span>
             </span>
           ) : (
             <span className={cx('flex items-center gap-1.5', nudged && 'font-medium text-accent-text')}>

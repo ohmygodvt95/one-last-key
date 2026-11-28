@@ -4,7 +4,8 @@ export type Box = { top: number; bottom: number; left: number; right: number };
 
 export const MENU_WIDTH = 320;
 export const MENU_MAX_HEIGHT = 380;
-const MENU_MIN_HEIGHT = 96;
+/** The least that is left of a menu in a short window. The frame's own guard accepts nothing smaller (useVisibleGuard.ts). */
+export const MENU_MIN_HEIGHT = 96;
 const GAP = 4;
 const MARGIN = 8;
 

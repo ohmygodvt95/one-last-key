@@ -25,3 +25,18 @@ button:active:not(:disabled) {
 .mp-arming {
   animation: mp-arming 0.5s linear both;
 }
+
+/*
+ * In-page frames (frame.html). The document is exactly the frame's viewport and never larger, so
+ * the visibility guard (useVisibleGuard.ts) watches the frame itself, not content that may be a
+ * pixel taller than the frame until the page resizes it. Content that does not fit scrolls in the body.
+ */
+html.mp-frame {
+  height: 100%;
+  overflow: hidden;
+}
+html.mp-frame > body {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
