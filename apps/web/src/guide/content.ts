@@ -376,7 +376,7 @@ export const guideVi: GuideText = {
             'Sau khi bạn đăng nhập hoặc đăng ký ở một trang, thanh “Lưu tài khoản cho …?” hiện ra.',
             'Bấm Lưu, “Để sau”, hoặc “Không bao giờ với trang này”.',
             'Khi bạn đổi mật khẩu ở một trang đã lưu, thanh này đề nghị Cập nhật.',
-            'Khi đăng ký tài khoản mới, bấm biểu tượng trong ô mật khẩu và chọn “Tạo mật khẩu mạnh”.',
+            'Khi đăng ký tài khoản mới hoặc đổi mật khẩu, bấm biểu tượng trong ô mật khẩu và chọn “Tạo mật khẩu mạnh”, rồi “Dùng mật khẩu này” để điền, hoặc nút sao chép để dán ở chỗ khác.',
           ],
         },
         {
@@ -777,7 +777,7 @@ export const guideEn: GuideText = {
             'After you sign in or sign up on a site, the bar “Save login for …?” appears.',
             'Press Save, “Not now”, or “Never for this site”.',
             'When you change the password of a saved site, the bar offers to Update it.',
-            'When signing up, press the icon in the password field and choose “Generate a strong password”.',
+            'When signing up or changing a password, press the icon in any password field and choose “Generate a strong password”, then “Use this password” to fill it, or the copy button to paste it elsewhere.',
           ],
         },
         {

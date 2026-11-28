@@ -49,6 +49,35 @@ describe('content and menu frame messages', () => {
     expect(chromeFake.tabs.sent).toEqual([{ tabId: 7, frameId: 0, msg: { type: 'fill', username: 'Mine-user', password: 'Mine-pw' } }]);
   });
 
+  it('offers a new password on any password field, filling only that field', async () => {
+    const { content } = await setup();
+    const open = async (mode: 'fill' | 'signup' | 'otp', passwordField?: boolean) => (await content.handleContent({ type: 'cs:openMenu', mode, passwordField }, tab('https://bank.example/login'))) as { token: string };
+
+    // A username field of a login form: logins only, no password to generate or copy.
+    let { token } = await open('fill', false);
+    expect(await content.handleFrame({ type: 'frame:list', frameId: 0, token }, framePage)).toMatchObject({ canGenerate: false });
+    await expect(content.handleFrame({ type: 'frame:useGenerated', frameId: 0, token, password: 'x' }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+    await expect(content.handleFrame({ type: 'frame:copied', frameId: 0, token }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+    // A forged flag cannot turn a one-time-code menu into a generator.
+    ({ token } = await open('otp', true));
+    await expect(content.handleFrame({ type: 'frame:useGenerated', frameId: 0, token, password: 'x' }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+
+    // The password field of a login form: its logins, and a generator that fills that field alone.
+    ({ token } = await open('fill', true));
+    expect(await content.handleFrame({ type: 'frame:list', frameId: 0, token }, framePage)).toMatchObject({ canGenerate: true, items: [{ name: 'Mine' }] });
+    const { password } = (await content.handleFrame({ type: 'frame:generate', frameId: 0, token }, framePage)) as { password: string };
+    await content.handleFrame({ type: 'frame:copied', frameId: 0, token }, framePage);
+    expect(chromeFake.alarms.all['clipboard-clear']).toBeDefined();
+    await content.handleFrame({ type: 'frame:useGenerated', frameId: 0, token, password }, framePage);
+    expect(chromeFake.tabs.sent.at(-1)).toEqual({ tabId: 7, frameId: 0, msg: { type: 'fill', target: 'field', password } });
+
+    // A sign-up form still fills every new-password field.
+    ({ token } = await open('signup'));
+    expect(await content.handleFrame({ type: 'frame:list', frameId: 0, token }, framePage)).toMatchObject({ canGenerate: true });
+    await content.handleFrame({ type: 'frame:useGenerated', frameId: 0, token, password }, framePage);
+    expect(chromeFake.tabs.sent.at(-1)).toMatchObject({ msg: { type: 'fill', target: 'signup', password } });
+  });
+
   it('rejects a menu frame without the token the content script was given', async () => {
     const { content } = await setup();
     await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://login.bank.example/'));

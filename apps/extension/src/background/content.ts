@@ -1,6 +1,7 @@
 import { type CardData, type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isArchived, isCard, isCategory, isLogin, isProfile, maskCard, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
 import { MENU_KEYS, type MenuKey } from '../content/keys';
 import { RpcError } from '../shared/messages';
+import { scheduleClipboardClear } from './clipboard';
 import { getLocal, getSession, setSession } from './storage';
 import { brandName, flushPersist, getState, getStore, list, localStatus, markUsed, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
 
@@ -14,7 +15,8 @@ const key = (tabId: number, frameId: number) => `${tabId}:${frameId}`;
 type Sender = chrome.runtime.MessageSender;
 type ContentMsg =
   | { type: 'cs:hello' }
-  | { type: 'cs:openMenu'; mode: 'fill' | 'signup' | 'profile' | 'otp' | 'card' }
+  /** `passwordField`: the field that opened the menu is a password field (a login form's too), so the menu offers a new password. */
+  | { type: 'cs:openMenu'; mode: 'fill' | 'signup' | 'profile' | 'otp' | 'card'; passwordField?: boolean }
   | { type: 'cs:menuKey'; key: MenuKey }
   | { type: 'cs:pending' }
   | { type: 'cs:capture'; username: string; password: string }
@@ -29,6 +31,8 @@ export type FrameMsg =
   | ({ type: 'frame:close' } & Slot)
   | ({ type: 'frame:generate' } & Slot)
   | ({ type: 'frame:useGenerated'; password: string } & Slot)
+  /** The menu copied its generated password: clear the clipboard in 30 s. */
+  | ({ type: 'frame:copied' } & Slot)
   | ({ type: 'frame:saveInfo' } & Slot)
   | ({ type: 'frame:save'; categoryId: string | null; name?: string; username?: string } & Slot)
   | ({ type: 'frame:revealPending' } & Slot)
@@ -54,7 +58,8 @@ type Decision = { kind: 'save' } | { kind: 'update'; id: string } | { kind: 'non
 
 /** `seed` picks the avatar colour, the same way the popup and the web vault do (the login's site). */
 export type FrameItem = { id: string; name: string; username: string; insecure: boolean; seed: string };
-export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp' | 'card'; items: FrameItem[] };
+/** `canGenerate`: the menu offers to generate a password (a sign-up form, or any password field). */
+export type FrameList = { status: string; host: string; mode: 'fill' | 'signup' | 'save' | 'profile' | 'otp' | 'card'; items: FrameItem[]; canGenerate?: boolean };
 /** What the content script gets to fill a card form: sent only to the document that opened the menu. */
 export type CardFill = { cardholder: string; number: string; expMonth: string; expYear: string; cvv: string };
 
@@ -89,7 +94,9 @@ export async function handleContent(msg: ContentMsg, sender: Sender): Promise<un
     case 'cs:openMenu': {
       await update('frames', (f) => (f[key(tabId, frameId)] = url));
       const token = b64urlEncode(randomBytes(16));
-      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, documentId: sender.documentId, mode: (MENU_MODES as readonly string[]).includes(msg.mode) ? msg.mode : 'fill', until: Date.now() + MENU_TTL_MS }));
+      const mode = (MENU_MODES as readonly string[]).includes(msg.mode) ? (msg.mode as (typeof MENU_MODES)[number]) : 'fill';
+      const generate = mode === 'signup' || (mode === 'fill' && msg.passwordField === true);
+      await update('menus', (m) => (m[`${tabId}:menu`] = { token, frameId, documentId: sender.documentId, mode, generate, until: Date.now() + MENU_TTL_MS }));
       return { token };
     }
     case 'cs:menuKey': {
@@ -262,7 +269,7 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
         const items = current.filter((i) => i.hasTotp).map((i) => ({ id: i.id, name: i.name, username: i.username, insecure: i.insecure, seed: avatarSeed(i) }));
         return { status, host, mode: menu.mode, items } satisfies FrameList;
       }
-      return { status, host, mode: menu.mode, items: current.map((i) => ({ id: i.id, name: i.name, username: i.username, insecure: i.insecure, seed: avatarSeed(i) })) } satisfies FrameList;
+      return { status, host, mode: menu.mode, canGenerate: menu.generate === true, items: current.map((i) => ({ id: i.id, name: i.name, username: i.username, insecure: i.insecure, seed: avatarSeed(i) })) } satisfies FrameList;
     }
     case 'frame:fill': {
       await touch();
@@ -319,9 +326,14 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
       return { password: generate(options) };
     }
     case 'frame:useGenerated':
-      if (menu.mode !== 'signup' || !msg.password) throw new RpcError('bad_menu');
-      await chrome.tabs.sendMessage(tabId, { type: 'fill', target: 'signup', password: msg.password }, target(menu));
+      if (!menu.generate || typeof msg.password !== 'string' || !msg.password) throw new RpcError('bad_menu');
+      // A sign-up form gets it in every new-password field; any other password field only in itself.
+      await chrome.tabs.sendMessage(tabId, { type: 'fill', target: menu.mode === 'signup' ? 'signup' : 'field', password: msg.password }, target(menu));
       await update('menus', (m) => delete m[slotKey]);
+      return { ok: true };
+    case 'frame:copied':
+      if (!menu.generate) throw new RpcError('bad_menu');
+      await scheduleClipboardClear();
       return { ok: true };
     case 'frame:saveInfo': {
       const { decision, pending, username } = await decide(tabId, url);
