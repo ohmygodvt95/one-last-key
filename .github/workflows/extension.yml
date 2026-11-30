@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       zip: ${{ steps.pack.outputs.zip }}
+      store: ${{ steps.pack.outputs.store }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -57,13 +58,17 @@ jobs:
           zip="one-last-key-extension-$version-$short.zip"
           (cd apps/extension/dist && zip -qr "../../../$zip" .)
           sha256sum "$zip" > "$zip.sha256"
+          # The same build without the manifest "key", which the browser stores refuse.
+          apps/extension/scripts/store-zip.sh "one-last-key-extension-$version-$short-store.zip"
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "store=one-last-key-extension-$version-$short-store.zip" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: one-last-key-extension
           path: |
             ${{ steps.pack.outputs.zip }}
             ${{ steps.pack.outputs.zip }}.sha256
+            ${{ steps.pack.outputs.store }}
           if-no-files-found: error
 
   publish-edge:
@@ -81,11 +86,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ZIP: ${{ needs.build.outputs.zip }}
+          STORE: ${{ needs.build.outputs.store }}
         run: |
           # A stable file name too, so the download link never changes.
           cp "$ZIP" one-last-key-extension-edge.zip
+          cp "$STORE" one-last-key-extension-edge-store.zip
           gh release delete extension-edge --cleanup-tag --yes || true
           gh release create extension-edge --prerelease --target "$GITHUB_SHA" \
             --title "Extension (bản mới nhất từ main)" \
-            --notes "Tự động build từ commit $GITHUB_SHA. Giải nén rồi nạp ở chrome://extensions (Developer mode → Load unpacked), hoặc Reload nếu đã cài." \
-            "$ZIP" "$ZIP.sha256" one-last-key-extension-edge.zip
+            --notes "Tự động build từ commit $GITHUB_SHA. Giải nén rồi nạp ở chrome://extensions (Developer mode → Load unpacked), hoặc Reload nếu đã cài. File có đuôi -store.zip là bản để tải lên cửa hàng extension (manifest không có trường key)." \
+            "$ZIP" "$ZIP.sha256" one-last-key-extension-edge.zip one-last-key-extension-edge-store.zip

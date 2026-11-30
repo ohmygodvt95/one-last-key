@@ -66,6 +66,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile && pnpm --filter extension build
       - run: cd apps/extension/dist && zip -r "../../../one-last-key-extension-${GITHUB_REF_NAME}.zip" .
+      # The same build without the manifest "key", which the browser stores refuse.
+      - run: apps/extension/scripts/store-zip.sh "one-last-key-extension-${GITHUB_REF_NAME}-store.zip"
       - uses: softprops/action-gh-release@v2
         with:
           files: one-last-key-extension-*.zip

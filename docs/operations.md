@@ -223,6 +223,16 @@ Mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-ext
 
 ID của extension cố định (`nppnocpnpddidnhpgpbjkmmcnmoooohk`) và đã được khai báo sẵn trong Keycloak.
 
+### Tải lên cửa hàng extension (Chrome Web Store, Edge Add-ons)
+
+Cửa hàng từ chối manifest có trường `key`, nên dùng file `…-store.zip` (cùng bản build, đã bỏ `key`): có sẵn trong mỗi bản phát hành và trong `extension-edge`, hoặc tự tạo:
+
+```bash
+pnpm --filter extension build && apps/extension/scripts/store-zip.sh one-last-key-extension-store.zip
+```
+
+Bản cài từ cửa hàng được cửa hàng ký bằng khóa riêng nên có **ID khác** với bản nạp thủ công. Sau lần tải lên đầu tiên, lấy ID ở trang quản lý của cửa hàng rồi thêm vào client `vault-extension` trong Keycloak (*Valid redirect URIs*: `chrome-extension://<ID>/callback.html`, *Valid post logout redirect URIs*: như trên, *Web origins*: `chrome-extension://<ID>`), đồng thời thêm vào `deploy/keycloak/realm-onelastkey.json`. Chưa thêm thì bản cài từ cửa hàng không đăng nhập được. Mỗi lần tải bản mới lên cửa hàng phải tăng `version` trong `apps/extension/public/manifest.json`.
+
 Bản phát hành tự kết nối tới `https://onelastkey.com` ở lần mở đầu tiên. Người dùng máy chủ riêng bấm "Đổi máy chủ" ở màn hình đăng nhập rồi nhập địa chỉ của mình. Nếu bạn tự host và muốn phát cho người dùng một bản trỏ sẵn về máy chủ của mình, tự build extension với biến `VITE_DEFAULT_SERVER_URL` (đặt rỗng thì popup hỏi địa chỉ trước):
 
 ```bash
