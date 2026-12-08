@@ -37,13 +37,14 @@ type accountResponse struct {
 	ProtectedVaultKey         string     `json:"protectedVaultKey"`
 	RecoveryProtectedVaultKey string     `json:"recoveryProtectedVaultKey"`
 	KeyRevision               int64      `json:"keyRevision"`
+	RecoveryTotp              bool       `json:"recoveryTotp"`
 }
 
 func toAccount(u *store.User) accountResponse {
 	r := accountResponse{
 		ID: u.ID, Email: u.Email, Initialized: u.Initialized(),
 		ProtectedVaultKey: u.ProtectedVaultKey, RecoveryProtectedVaultKey: u.RecoveryProtectedVaultKey,
-		KeyRevision: u.KeyRevision,
+		KeyRevision: u.KeyRevision, RecoveryTotp: u.TOTPSecret != "",
 	}
 	if u.Initialized() {
 		var k kdfParams
@@ -65,6 +66,10 @@ func (s *server) accountRoutes(r fiber.Router) {
 	r.Get("/account", s.getAccount)
 	r.Post("/account/setup", s.setupAccount)
 	r.Put("/account/keys", s.changeKeys)
+	r.Put("/account/keys/device", s.changeKeysWithDevice)
+	r.Post("/account/recovery-totp/setup", s.recoveryTotpSetup)
+	r.Post("/account/recovery-totp/confirm", s.recoveryTotpConfirm)
+	r.Delete("/account/recovery-totp", s.recoveryTotpDisable)
 	r.Delete("/account", s.deleteAccount)
 }
 
@@ -118,15 +123,22 @@ func (s *server) setupAccount(c fiber.Ctx) error {
 // checkProof verifies a base64url proof against either stored proof hash in
 // constant time.
 func checkProof(u *store.User, proof string) bool {
+	if !u.Initialized() {
+		return false
+	}
+	m := matchProof(proof, u.MasterProofHash)
+	r := matchProof(proof, u.RecoveryProofHash)
+	return m || r
+}
+
+// matchProof reports, in constant time, whether a base64url proof hashes to hash.
+func matchProof(proof, hash string) bool {
 	raw, err := base64.RawURLEncoding.DecodeString(proof)
-	if err != nil || len(raw) != 32 || !u.Initialized() {
+	if err != nil || len(raw) != 32 || hash == "" {
 		return false
 	}
 	sum := sha256.Sum256(raw)
-	got := []byte(hex.EncodeToString(sum[:]))
-	m := subtle.ConstantTimeCompare(got, []byte(u.MasterProofHash))
-	r := subtle.ConstantTimeCompare(got, []byte(u.RecoveryProofHash))
-	return m|r == 1
+	return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(hash)) == 1
 }
 
 type changeKeysRequest struct {

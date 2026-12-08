@@ -5,6 +5,7 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useM
 import { errorText, t } from '../i18n';
 import { type ItemSummary, type ListResult, type LoginForm, type StateInfo, rpc } from '../shared/messages';
 import { AccountMenu, useSignOut } from './AccountMenu';
+import { ResetPasswordDialog } from './ResetPassword';
 import { Shell } from './App';
 import { copyText } from './clipboard';
 import { EditLogin } from './EditLogin';
@@ -170,6 +171,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
   const [offline, setOffline] = useState(state.offline);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<LoginForm | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [picked, setPicked] = useState<TabId | null>(null);
   // In "All": undefined = the list of categories, null = uncategorized, otherwise a category id.
@@ -407,7 +409,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
   return (
     <div onKeyDown={onKeyDown}>
       <Shell
-        lead={<AccountMenu state={state} onSync={() => void sync()} onSignOut={() => setTimeout(() => void signOut())} />}
+        lead={<AccountMenu state={state} onSync={() => void sync()} onSignOut={() => setTimeout(() => void signOut())} onForgot={() => setTimeout(() => setResetOpen(true))} />}
         actions={
           <>
             <IconButton label={t.addLogin} onClick={() => openAdd()}>
@@ -524,6 +526,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
           </footer>
         )}
         {dialog}
+        <ResetPasswordDialog state={state} open={resetOpen} onOpenChange={setResetOpen} onDone={() => {}} />
       </Shell>
     </div>
   );

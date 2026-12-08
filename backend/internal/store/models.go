@@ -16,6 +16,15 @@ type User struct {
 	RecoveryProofHash         string `gorm:"size:64"`
 	KeyRevision               int64  `gorm:"not null;default:0"`
 	VaultRevision             int64  `gorm:"not null;default:0"`
+	// The recovery authenticator (internal/totp): a gate before a still-unlocked device may set a
+	// new master password. VaultProofHash is SHA-256 of a proof derived from the vault key; it
+	// lets such a device show it holds the key without ever sending it.
+	TOTPSecret        string     `gorm:"column:totp_secret;size:64"`
+	TOTPPendingSecret string     `gorm:"column:totp_pending_secret;size:64"`
+	TOTPLastStep      int64      `gorm:"column:totp_last_step;not null;default:0"`
+	TOTPFailures      int        `gorm:"column:totp_failures;not null;default:0"`
+	TOTPLockedUntil   *time.Time `gorm:"column:totp_locked_until"`
+	VaultProofHash    string     `gorm:"size:64"`
 	CreatedAt                 time.Time
 	UpdatedAt                 time.Time
 }

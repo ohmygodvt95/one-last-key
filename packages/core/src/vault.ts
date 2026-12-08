@@ -1,4 +1,4 @@
-import { DecryptError, type KdfParams, decrypt, deriveMasterKey, deriveProof, encrypt, generateKey, newKdfParams, proofHash } from './crypto';
+import { DecryptError, type KdfParams, decrypt, deriveMasterKey, deriveProof, deriveVaultProof, encrypt, generateKey, newKdfParams, proofHash } from './crypto';
 
 export type Account = {
   id: string;
@@ -8,6 +8,8 @@ export type Account = {
   protectedVaultKey: string;
   recoveryProtectedVaultKey: string;
   keyRevision: number;
+  /** The recovery authenticator is on: an unlocked device may set a new master password with a code. */
+  recoveryTotp?: boolean;
 };
 
 export type SetupRequest = {
@@ -26,6 +28,16 @@ export type ChangeKeysRequest = {
   masterProofHash: string;
   recoveryProtectedVaultKey?: string;
   recoveryProofHash?: string;
+};
+
+/** PUT /account/keys/device: a new master password set from a device that holds the vault key. */
+export type DeviceKeysRequest = {
+  vaultProof: string;
+  code: string;
+  keyRevision: number;
+  kdf: KdfParams;
+  protectedVaultKey: string;
+  masterProofHash: string;
 };
 
 export class WrongPasswordError extends Error {
@@ -101,6 +113,21 @@ export async function recoverVault(account: Account, recoveryKey: string, newPas
   const next = await wrapWithPassword(account.id, vaultKey, newPassword, kdfOverrides);
   const request: ChangeKeysRequest = { proof: await deriveProof(rk), keyRevision: account.keyRevision, ...next };
   return { vaultKey, request };
+}
+
+/** The hash the server keeps of the vault-key proof (registered when the authenticator is turned on). */
+export async function vaultProofHash(vaultKey: Uint8Array): Promise<string> {
+  return proofHash(await deriveVaultProof(vaultKey));
+}
+
+/**
+ * Sets a new master password with only the vault key (a device that is still unlocked). The
+ * recovery wrap is not touched, so the recovery key keeps working. The caller adds the
+ * authenticator code.
+ */
+export async function rekeyFromVaultKey(account: Account, vaultKey: Uint8Array, newPassword: string, kdfOverrides?: KdfOverrides): Promise<Omit<DeviceKeysRequest, 'code'>> {
+  const next = await wrapWithPassword(account.id, vaultKey, newPassword, kdfOverrides);
+  return { vaultProof: await deriveVaultProof(vaultKey), keyRevision: account.keyRevision, ...next };
 }
 
 /** Proof for destructive operations (account deletion). */

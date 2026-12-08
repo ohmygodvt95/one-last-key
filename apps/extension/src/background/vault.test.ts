@@ -1,4 +1,4 @@
-import { ApiClient, DEFAULT_GENERATOR, type LoginData, createVault } from '@my-password/core';
+import { ApiClient, DEFAULT_GENERATOR, type LoginData, createVault, deleteProof, unlockVault, vaultProofHash } from '@my-password/core';
 import { FakeServer } from '@my-password/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from '../test/fakeChrome';
@@ -311,5 +311,42 @@ describe('staying unlocked on this device', () => {
     }) as typeof fetch;
     expect((await v.getState()).status).toBe('signedOut');
     expect(chromeFake.storage.local.data.kept).toBeUndefined();
+  });
+});
+
+describe('forgot master password: a new one from this unlocked device, with the recovery authenticator', () => {
+  const api = () => new ApiClient('http://api.test', async () => 'tok', srv.fetch);
+  async function turnOnAuthenticator() {
+    const acct = await api().getAccount();
+    const proof = await deleteProof(acct, PASSWORD);
+    await api().recoveryTotpSetup(proof);
+    await api().recoveryTotpConfirm(proof, srv.totpCode, await vaultProofHash(await unlockVault(acct, PASSWORD)));
+  }
+
+  it('sets the new password with the vault key it holds, and stays unlocked', async () => {
+    await turnOnAuthenticator();
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    expect((await v.getState()).recoveryTotp).toBe(true);
+    await v.resetMasterPassword(srv.totpCode, 'brand new pass 2', FAST);
+    const fresh = await api().getAccount();
+    expect(fresh.keyRevision).toBe(2);
+    await expect(unlockVault(fresh, PASSWORD)).rejects.toThrow();
+    expect(await unlockVault(fresh, 'brand new pass 2')).toBeInstanceOf(Uint8Array);
+    expect(chromeFake.storage.local.data.account).toMatchObject({ keyRevision: 2 });
+    expect((await v.getState()).status).toBe('unlocked');
+  });
+
+  it('refuses a wrong code, a short password, a locked device, and an account without the authenticator', async () => {
+    const v = await freshModule();
+    await expect(v.resetMasterPassword(srv.totpCode, 'brand new pass 2', FAST)).rejects.toMatchObject({ code: 'locked' });
+    await v.unlock(PASSWORD);
+    expect((await v.getState()).recoveryTotp).toBe(false);
+    await expect(v.resetMasterPassword(srv.totpCode, 'brand new pass 2', FAST)).rejects.toMatchObject({ code: 'totp_not_enabled' });
+    await turnOnAuthenticator();
+    await expect(v.resetMasterPassword('000000', 'brand new pass 2', FAST)).rejects.toMatchObject({ code: 'invalid_code' });
+    await expect(v.resetMasterPassword(srv.totpCode, 'short', FAST)).rejects.toMatchObject({ code: 'password_too_short' });
+    await expect(v.resetMasterPassword(42, 'brand new pass 2', FAST)).rejects.toMatchObject({ code: 'invalid_code' });
+    expect((await api().getAccount()).keyRevision).toBe(1);
   });
 });

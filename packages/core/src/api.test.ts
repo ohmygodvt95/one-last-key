@@ -72,4 +72,28 @@ describe('ApiClient', () => {
     });
     await expect(api.getAccount()).rejects.toMatchObject({ status: 0, code: 'network' });
   });
+
+  it('recovery authenticator and device key change go to their endpoints', async () => {
+    const sent: { method: string; url: string; body: unknown }[] = [];
+    const fetchStub = (async (url: string, init?: RequestInit) => {
+      sent.push({ method: init?.method ?? 'GET', url, body: init?.body ? JSON.parse(init.body as string) : undefined });
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    const api = new ApiClient('http://api.test', async () => 'tok', fetchStub);
+    await api.recoveryTotpSetup('P');
+    await api.recoveryTotpConfirm('P', '123456', 'h');
+    await api.recoveryTotpDisable('P');
+    const req = { vaultProof: 'V', code: '654321', keyRevision: 3, kdf: { salt: 's', memoryKiB: 1, iterations: 1, parallelism: 1 }, protectedVaultKey: 'k', masterProofHash: 'm' };
+    await api.changeKeysWithDevice(req);
+    expect(sent.map((r) => `${r.method} ${r.url.replace('http://api.test', '')}`)).toEqual([
+      'POST /api/v1/account/recovery-totp/setup',
+      'POST /api/v1/account/recovery-totp/confirm',
+      'DELETE /api/v1/account/recovery-totp',
+      'PUT /api/v1/account/keys/device',
+    ]);
+    expect(sent[0]!.body).toEqual({ proof: 'P' });
+    expect(sent[1]!.body).toEqual({ proof: 'P', code: '123456', vaultProofHash: 'h' });
+    expect(sent[2]!.body).toEqual({ proof: 'P' });
+    expect(sent[3]!.body).toEqual(req);
+  });
 });

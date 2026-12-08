@@ -231,6 +231,41 @@ describe('session', () => {
     expect(second.result.current.state).toBe('unlocked');
   });
 
+  it('recovery authenticator: needs the master password, turns on with a right code, registers the vault proof, turns off', async () => {
+    const { result, srv } = harness();
+    await waitFor(() => expect(result.current.state).toBe('needsSetup'));
+    await act(async () => {
+      await result.current.setup('correct horse 1');
+    });
+    act(() => result.current.confirmRecovery());
+    await act(async () => {
+      await expect(result.current.recoveryTotpStart('nope')).rejects.toBeInstanceOf(WrongPasswordError);
+    });
+    let started: { secret: string; uri: string } | null = null;
+    await act(async () => {
+      started = await result.current.recoveryTotpStart('correct horse 1');
+    });
+    expect(started!.uri).toMatch(/^otpauth:\/\/totp\//);
+    await act(async () => {
+      await expect(result.current.recoveryTotpConfirm('correct horse 1', '000000')).rejects.toMatchObject({ code: 'invalid_code' });
+    });
+    expect(result.current.account?.recoveryTotp).toBe(false);
+    await act(async () => {
+      await result.current.recoveryTotpConfirm('correct horse 1', srv.totpCode);
+    });
+    expect(result.current.account?.recoveryTotp).toBe(true);
+    const { unlockVault, vaultProofHash } = await import('@my-password/core');
+    const vaultKey = await unlockVault(result.current.account!, 'correct horse 1');
+    expect(srv.user('tok').vaultProofHash).toBe(await vaultProofHash(vaultKey));
+    await act(async () => {
+      await expect(result.current.recoveryTotpDisable('nope')).rejects.toBeInstanceOf(WrongPasswordError);
+    });
+    await act(async () => {
+      await result.current.recoveryTotpDisable('correct horse 1');
+    });
+    expect(result.current.account?.recoveryTotp).toBe(false);
+  });
+
   it('delete account needs the master password and signs out', async () => {
     const { result, auth, srv } = harness();
     await waitFor(() => expect(result.current.state).toBe('needsSetup'));

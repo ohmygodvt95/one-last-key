@@ -1,5 +1,5 @@
 import { ItemAvatar, Menu, MenuItem, MenuLabel, MenuSeparator, useConfirm } from '@my-password/ui';
-import { ChevronDown, ExternalLink, LogOut, RefreshCw } from 'lucide-react';
+import { ChevronDown, ExternalLink, KeyRound, LogOut, RefreshCw } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { LOCK_CHOICES, type StateInfo, rpc } from '../shared/messages';
@@ -22,7 +22,7 @@ export function useSignOut(onDone: (s: StateInfo) => void, onError: (e: unknown)
  * Who is signed in, and what concerns the account rather than the list: sync, the web vault, sign out.
  * The trigger sits where the product name would be, as in the web vault's sidebar.
  */
-export function AccountMenu({ state, onSync, onSignOut }: { state: StateInfo; onSync?: () => void; onSignOut: () => void }) {
+export function AccountMenu({ state, onSync, onSignOut, onForgot }: { state: StateInfo; onSync?: () => void; onSignOut: () => void; onForgot?: () => void }) {
   const email = state.email || t.account;
   const [lockMinutes, setLockMinutes] = useState(state.lockMinutes);
   useEffect(() => setLockMinutes(state.lockMinutes), [state.lockMinutes]);
@@ -72,6 +72,11 @@ export function AccountMenu({ state, onSync, onSignOut }: { state: StateInfo; on
       ))}
       <p className="px-2 pt-1 pb-1.5 text-xs text-fg-subtle">{t.lockKeptNote}</p>
       <MenuSeparator />
+      {onForgot && (
+        <MenuItem icon={<KeyRound size={15} />} onSelect={onForgot}>
+          {t.forgotMaster}
+        </MenuItem>
+      )}
       <MenuItem icon={<LogOut size={15} />} tone="danger" onSelect={onSignOut}>
         {t.signOut}
       </MenuItem>

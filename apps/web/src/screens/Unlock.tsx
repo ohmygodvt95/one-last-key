@@ -59,6 +59,7 @@ export function UnlockScreen() {
     const tooShort = newPw.length < MIN_MASTER_LENGTH;
     return (
       <AuthLayout title={t.recoverTitle} footer={footer} shaking={shaking} onShakeEnd={() => setShaking(false)}>
+        <p className="mb-4 text-sm text-fg-muted">{t.deviceRecoveryHint}</p>
         <form
           className="space-y-4"
           noValidate

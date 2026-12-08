@@ -16,6 +16,8 @@ export type StateInfo = {
   offline: boolean;
   /** After how many idle minutes this device locks the vault. */
   lockMinutes: number;
+  /** The recovery authenticator is on: this device, while unlocked, can set a new master password with a code. */
+  recoveryTotp: boolean;
 };
 
 /** What a list row needs of a payment card. The number and the security code are fetched on demand (`revealCard`). */
@@ -43,6 +45,7 @@ export type PopupRequest =
   | { type: 'unlock'; password: string }
   | { type: 'lock' }
   | { type: 'setLockMinutes'; minutes: number }
+  | { type: 'resetMasterPassword'; code: string; password: string }
   | { type: 'sync' }
   | { type: 'list' }
   | { type: 'reveal'; id: string }

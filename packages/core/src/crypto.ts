@@ -71,16 +71,26 @@ export async function decrypt(key: Uint8Array, payload: string, aad: string): Pr
 }
 
 const PROOF_INFO = 'my-password/auth-proof/v1';
+const VAULT_PROOF_INFO = 'my-password/vault-proof/v1';
+
+async function hkdfProof(key: Uint8Array, info: string): Promise<string> {
+  const ikm = await crypto.subtle.importKey('raw', buf(key), 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: buf(utf8Encode(info)) }, ikm, 256);
+  return b64urlEncode(new Uint8Array(bits));
+}
 
 /** HKDF-SHA-256(key, empty salt, PROOF_INFO) → 32-byte proof, base64url. */
 export async function deriveProof(key: Uint8Array): Promise<string> {
-  const ikm = await crypto.subtle.importKey('raw', buf(key), 'HKDF', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: buf(utf8Encode(PROOF_INFO)) },
-    ikm,
-    256,
-  );
-  return b64urlEncode(new Uint8Array(bits));
+  return hkdfProof(key, PROOF_INFO);
+}
+
+/**
+ * Proof that a device holds the vault key (an unlocked extension), for setting a new master
+ * password with the recovery authenticator. Its own HKDF label, so it never doubles as a master
+ * or recovery proof.
+ */
+export async function deriveVaultProof(vaultKey: Uint8Array): Promise<string> {
+  return hkdfProof(vaultKey, VAULT_PROOF_INFO);
 }
 
 /** Hex SHA-256 of the proof bytes — the value the server stores. */

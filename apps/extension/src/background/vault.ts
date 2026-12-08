@@ -29,6 +29,8 @@ import {
   isLogin,
   matchLogin,
   matchingLogins,
+  type KdfParams,
+  rekeyFromVaultKey,
   unlockVault,
 } from '@my-password/core';
 import { DEFAULT_LOCK_MINUTES, type ItemSummary, KEEP_FROM_MINUTES, LOCK_CHOICES, type ListResult, type LoginForm, RpcError, type StateInfo } from '../shared/messages';
@@ -115,7 +117,7 @@ async function expire() {
 
 export async function getState(): Promise<StateInfo> {
   const { serverUrl, config, tokens, account } = await getLocal('serverUrl', 'config', 'tokens', 'account');
-  const base = { serverUrl: serverUrl ?? null, webUrl: config?.webUrl || null, email: tokens?.email || null, offline: false, lockMinutes: await lockMinutes() };
+  const base = { serverUrl: serverUrl ?? null, webUrl: config?.webUrl || null, email: tokens?.email || null, offline: false, lockMinutes: await lockMinutes(), recoveryTotp: !!account?.recoveryTotp };
   if (!serverUrl || !config) return { ...base, status: 'noServer' };
   if (!tokens) return { ...base, status: 'signedOut' };
   let acct: Account | undefined = account;
@@ -123,6 +125,7 @@ export async function getState(): Promise<StateInfo> {
     acct = await (await api()).getAccount();
     if (account && account.id !== acct.id) await removeLocal('snapshot');
     await setLocal({ account: acct });
+    base.recoveryTotp = !!acct.recoveryTotp;
   } catch (e) {
     if (isAuthGone(e)) {
       await expire();
@@ -251,6 +254,38 @@ export async function unlock(password: string): Promise<{ offline: boolean }> {
   if (!offline) offline = !(await syncStore().catch(() => false));
   changed();
   return { offline };
+}
+
+/** As on the web (apps/web/src/screens/Setup.tsx). */
+export const MIN_MASTER_LENGTH = 12;
+
+/**
+ * Forgot the master password: this device still holds the vault key, so it sets a new one after a
+ * code from the recovery authenticator (docs/superpowers/specs/2026-12-08-device-recovery-totp-design.md).
+ * The vault key never leaves the service worker; the recovery key keeps working. `kdf` is for tests.
+ */
+export async function resetMasterPassword(code: unknown, password: unknown, kdf?: Partial<Omit<KdfParams, 'salt'>>): Promise<void> {
+  const { vaultKey } = await readKey();
+  if (!vaultKey) throw new RpcError('locked');
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new RpcError('invalid_code');
+  if (typeof password !== 'string' || password.length < MIN_MASTER_LENGTH) throw new RpcError('password_too_short');
+  const client = await api();
+  try {
+    const account = await client.getAccount();
+    if (!account.recoveryTotp) throw new RpcError('totp_not_enabled');
+    const req = await rekeyFromVaultKey(account, b64urlDecode(vaultKey), password, kdf);
+    await setLocal({ account: await client.changeKeysWithDevice({ ...req, code }) });
+  } catch (e) {
+    if (isAuthGone(e)) {
+      await expire();
+      throw new RpcError('session_expired');
+    }
+    if (isOffline(e)) throw new RpcError('offline');
+    if (e instanceof ApiError && ['invalid_code', 'totp_locked', 'totp_not_enabled'].includes(e.code)) throw new RpcError(e.code);
+    throw e;
+  }
+  await touch();
+  changed();
 }
 
 export async function lock(): Promise<void> {

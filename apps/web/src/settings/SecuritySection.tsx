@@ -7,6 +7,7 @@ import { friendlyError } from '../errors';
 import { useT } from '../i18n';
 import { MIN_MASTER_LENGTH, StrengthMeter } from '../screens/Setup';
 import { useSession } from '../session';
+import { RecoveryTotpSection } from './RecoveryTotpSection';
 
 const LOCK_CHOICES = [1, 5, 15, 30, 60, 240];
 
@@ -97,6 +98,8 @@ export function SecuritySection() {
         <p className="max-w-2xl pl-7 text-xs text-fg-subtle">{t.breachAutoHint}</p>
         {breachError && <Alert>{breachError}</Alert>}
       </div>
+
+      <RecoveryTotpSection />
 
       <form onSubmit={change} className="space-y-3 border-t border-border pt-5" noValidate>
         <h3 className="text-sm font-semibold">{t.changePasswordTitle}</h3>

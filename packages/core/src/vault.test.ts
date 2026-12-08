@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveMasterKey, deriveProof, generateKey, proofHash } from './crypto';
+import { deriveMasterKey, deriveProof, deriveVaultProof, generateKey, proofHash } from './crypto';
 import {
   WrongPasswordError,
   type Account,
@@ -9,7 +9,9 @@ import {
   formatRecoveryKey,
   parseRecoveryKey,
   recoverVault,
+  rekeyFromVaultKey,
   rotateRecoveryKey,
+  vaultProofHash,
   unlockVault,
 } from './vault';
 
@@ -92,5 +94,28 @@ describe('vault keys', () => {
     const next = { ...acct, kdf: req.kdf, protectedVaultKey: req.protectedVaultKey };
     expect(await unlockVault(next, 'new password 2')).toEqual(vaultKey);
     await expect(changeMasterPassword(acct, 'bad', 'x', FAST)).rejects.toBeInstanceOf(WrongPasswordError);
+  });
+
+  it('the vault-key proof is its own: not the master proof, and stable for one key', async () => {
+    const { setup, vaultKey } = await createVault('u1', 'old password 1', FAST);
+    const vp = await deriveVaultProof(vaultKey);
+    expect(vp).toBe(await deriveVaultProof(vaultKey));
+    expect(vp).not.toBe(await deriveProof(vaultKey));
+    expect(await vaultProofHash(vaultKey)).toBe(await proofHash(vp));
+    expect(await proofHash(vp)).not.toBe(setup.masterProofHash);
+  });
+
+  it('rekeyFromVaultKey sets a new master password from the vault key alone', async () => {
+    const { setup, vaultKey, recoveryKey } = await createVault('u1', 'old password 1', FAST);
+    const acct = accountFrom('u1', setup);
+    const req = await rekeyFromVaultKey(acct, vaultKey, 'new password 2', FAST);
+    expect(req.vaultProof).toBe(await deriveVaultProof(vaultKey));
+    expect(req.keyRevision).toBe(1);
+    const next = { ...acct, kdf: req.kdf, protectedVaultKey: req.protectedVaultKey };
+    expect(await unlockVault(next, 'new password 2')).toEqual(vaultKey);
+    await expect(unlockVault(next, 'old password 1')).rejects.toBeInstanceOf(WrongPasswordError);
+    expect(req.masterProofHash).toBe(await proofHash(await deriveProof(await deriveMasterKey('new password 2', req.kdf))));
+    // The recovery key is untouched and still opens the vault.
+    expect((await recoverVault(next, recoveryKey, 'third password 3', FAST)).vaultKey).toEqual(vaultKey);
   });
 });

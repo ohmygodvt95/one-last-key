@@ -1,4 +1,4 @@
-import type { Account, ChangeKeysRequest, SetupRequest } from './vault';
+import type { Account, ChangeKeysRequest, DeviceKeysRequest, SetupRequest } from './vault';
 
 export type RemoteItem = {
   id: string;
@@ -86,6 +86,11 @@ export class ApiClient {
   setup = (req: SetupRequest) => this.request<Account>('POST', '/account/setup', req);
   changeKeys = (req: ChangeKeysRequest) => this.request<Account>('PUT', '/account/keys', req);
   deleteAccount = (proof: string) => this.request<void>('DELETE', '/account', { proof });
+  recoveryTotpSetup = (proof: string) => this.request<{ secret: string; uri: string }>('POST', '/account/recovery-totp/setup', { proof });
+  recoveryTotpConfirm = (proof: string, code: string, vaultProofHash: string) =>
+    this.request<Account>('POST', '/account/recovery-totp/confirm', { proof, code, vaultProofHash });
+  recoveryTotpDisable = (proof: string) => this.request<Account>('DELETE', '/account/recovery-totp', { proof });
+  changeKeysWithDevice = (req: DeviceKeysRequest) => this.request<Account>('PUT', '/account/keys/device', req);
   sync = (since: number) => this.request<SyncResponse>('GET', `/sync?since=${since}`);
   putItem = (id: string, data: string, baseRevision: number) =>
     this.request<RemoteItem>('PUT', `/items/${encodeURIComponent(id)}`, { data, baseRevision });

@@ -13,6 +13,7 @@ import {
   rotateRecoveryKey,
   saveAutoLockMinutes,
   unlockVault,
+  vaultProofHash,
 } from '@my-password/core';
 import { writeSessionHint } from './boot/hint';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -55,6 +56,11 @@ export type Session = {
   /** Changes the master password; returns a new recovery key when rotateRecovery is set. */
   changePassword(oldPassword: string, newPassword: string, rotateRecovery: boolean): Promise<string | null>;
   deleteAccount(password: string): Promise<void>;
+  /** Starts turning the recovery authenticator on (master password checked); returns what the QR code shows. */
+  recoveryTotpStart(password: string): Promise<{ secret: string; uri: string }>;
+  /** Turns it on with a code from the app, registering the proof that a device holds the vault key. */
+  recoveryTotpConfirm(password: string, code: string): Promise<void>;
+  recoveryTotpDisable(password: string): Promise<void>;
   setAutoLock(minutes: number): Promise<void>;
   retry(): void;
 };
@@ -255,6 +261,22 @@ export function SessionProvider(props: {
           writeSessionHint(false);
           await auth.logout();
           setState('signedOut');
+        }),
+      recoveryTotpStart: (password) =>
+        guard(async () => {
+          const current = await api.getAccount();
+          return api.recoveryTotpSetup(await deleteProof(current, password));
+        }),
+      recoveryTotpConfirm: (password, code) =>
+        guard(async () => {
+          const current = await api.getAccount();
+          const proof = await deleteProof(current, password);
+          setAccount(await api.recoveryTotpConfirm(proof, code, await vaultProofHash(await unlockVault(current, password))));
+        }),
+      recoveryTotpDisable: (password) =>
+        guard(async () => {
+          const current = await api.getAccount();
+          setAccount(await api.recoveryTotpDisable(await deleteProof(current, password)));
         }),
       setAutoLock: async (minutes) => {
         if (!store) throw new Error('locked');

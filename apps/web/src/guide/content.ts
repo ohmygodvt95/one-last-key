@@ -94,6 +94,15 @@ export const guideVi: GuideText = {
           steps: ['Ở màn hình mở khóa, bấm “Quên master password?”.', 'Nhập khóa khôi phục và đặt master password mới.'],
         },
         {
+          title: 'Quên master password khi extension vẫn đang mở',
+          steps: [
+            'Cần bật trước: Cài đặt → Bảo mật → “Authenticator để khôi phục”, nhập master password, quét mã QR bằng app authenticator rồi nhập mã 6 số.',
+            'Khi quên master password: mở popup extension (kho phải còn đang mở) → menu tài khoản → “Quên master password?”.',
+            'Nhập mã từ app authenticator và master password mới hai lần. Web và các máy khác dùng mật khẩu mới từ lần mở khóa sau; khóa khôi phục vẫn dùng được.',
+          ],
+          note: 'Máy chủ không giữ thứ gì mở được kho: chính extension đang mở đặt lại master password. Nếu mọi thiết bị đều đã khóa, chỉ còn khóa khôi phục.',
+        },
+        {
           title: 'Đổi master password hoặc khóa khôi phục',
           steps: [
             'Mở Cài đặt → Bảo mật.',
@@ -497,6 +506,15 @@ export const guideEn: GuideText = {
         {
           title: 'If you forget the master password',
           steps: ['On the unlock screen, press “Forgot master password?”.', 'Enter your recovery key and choose a new master password.'],
+        },
+        {
+          title: 'If you forget the master password while an extension is still unlocked',
+          steps: [
+            'Turn it on beforehand: Settings → Security → “Recovery authenticator”, enter your master password, scan the QR code with your authenticator app, then type the 6-digit code.',
+            'When you forget the master password: open the extension popup (the vault must still be unlocked) → account menu → “Forgot master password?”.',
+            'Enter the code from your authenticator app and the new master password twice. The web and your other devices use the new password from the next unlock; your recovery key still works.',
+          ],
+          note: 'The server holds nothing that opens your vault: the unlocked extension itself sets the new master password. If every device is locked, only the recovery key is left.',
         },
         {
           title: 'Changing the master password or the recovery key',

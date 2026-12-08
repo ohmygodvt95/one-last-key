@@ -1,17 +1,28 @@
 // In-memory stand-in for the Go API (same revision/409 rules as backend/internal/api).
 type Row = { id: string; data: string; revision: number; createdAt: string; updatedAt: string; deletedAt: string | null; purged: boolean };
-type User = { account: Record<string, unknown> & { keyRevision: number }; masterProofHash?: string; recoveryProofHash?: string; vaultRevision: number; items: Map<string, Row> };
+type User = {
+  account: Record<string, unknown> & { keyRevision: number };
+  masterProofHash?: string;
+  recoveryProofHash?: string;
+  totpSecret?: string;
+  totpPending?: string;
+  vaultProofHash?: string;
+  vaultRevision: number;
+  items: Map<string, Row>;
+};
 
 export class FakeServer {
   users = new Map<string, User>();
   /** Token values the server treats as expired (→ 401). */
   expired = new Set<string>();
   calls = 0;
+  /** The one authenticator code this fake accepts (the Go API checks real RFC 6238 codes). */
+  totpCode = '246810';
 
   user(token: string): User {
     let u = this.users.get(token);
     if (!u) {
-      u = { account: { id: `user-${token}`, email: `${token}@x.com`, initialized: false, kdf: null, protectedVaultKey: '', recoveryProtectedVaultKey: '', keyRevision: 0 }, vaultRevision: 0, items: new Map() };
+      u = { account: { id: `user-${token}`, email: `${token}@x.com`, initialized: false, kdf: null, protectedVaultKey: '', recoveryProtectedVaultKey: '', keyRevision: 0, recoveryTotp: false }, vaultRevision: 0, items: new Map() };
       this.users.set(token, u);
     }
     return u;
@@ -51,6 +62,43 @@ export class FakeServer {
         u.recoveryProofHash = body.recoveryProofHash;
       }
       return json(200, u.account);
+    }
+    if (path.startsWith('/account/recovery-totp') || path === '/account/keys/device') {
+      const { proofHash } = await import('../crypto');
+      const masterOk = async () => {
+        const h = await proofHash(body.proof ?? '').catch(() => '');
+        return u.account.initialized && (h === u.masterProofHash || h === u.recoveryProofHash);
+      };
+      if (path === '/account/recovery-totp/setup') {
+        if (!(await masterOk())) return json(403, { error: 'invalid_proof' });
+        u.totpPending = 'FAKESECRETFAKESECRETFAKESECRET23';
+        return json(200, { secret: u.totpPending, uri: `otpauth://totp/One%20Last%20Key:${String(u.account.email)}?secret=${u.totpPending}` });
+      }
+      if (path === '/account/recovery-totp/confirm') {
+        if (!(await masterOk())) return json(403, { error: 'invalid_proof' });
+        if (!u.totpPending) return json(409, { error: 'totp_not_pending' });
+        if (body.code !== this.totpCode) return json(403, { error: 'invalid_code' });
+        u.totpSecret = u.totpPending;
+        u.totpPending = undefined;
+        u.vaultProofHash = body.vaultProofHash;
+        u.account = { ...u.account, recoveryTotp: true };
+        return json(200, u.account);
+      }
+      if (path === '/account/recovery-totp' && method === 'DELETE') {
+        if (!(await masterOk())) return json(403, { error: 'invalid_proof' });
+        u.totpSecret = undefined;
+        u.account = { ...u.account, recoveryTotp: false };
+        return json(200, u.account);
+      }
+      if (path === '/account/keys/device') {
+        if (!u.totpSecret || !u.vaultProofHash) return json(409, { error: 'totp_not_enabled' });
+        if (body.code !== this.totpCode) return json(403, { error: 'invalid_code' });
+        if ((await proofHash(body.vaultProof).catch(() => '')) !== u.vaultProofHash) return json(403, { error: 'invalid_proof' });
+        if (body.keyRevision !== u.account.keyRevision) return json(409, { error: 'key_revision_mismatch' });
+        u.account = { ...u.account, kdf: body.kdf, protectedVaultKey: body.protectedVaultKey, keyRevision: u.account.keyRevision + 1 };
+        u.masterProofHash = body.masterProofHash;
+        return json(200, u.account);
+      }
     }
     if (path === '/account' && method === 'DELETE') {
       const { proofHash } = await import('../crypto');
