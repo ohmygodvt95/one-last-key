@@ -3,7 +3,7 @@ import type { Account, RemoteItem } from '@my-password/core';
 export type PublicConfig = { oidcIssuer: string; extensionClientId: string; webUrl: string };
 export type Tokens = { access: string; accessExp: number; refresh: string; email: string };
 
-/** Persistent (disk): only ciphertext, wrapped keys and the refresh token. */
+/** Persistent (disk): ciphertext, wrapped keys and the refresh token; the vault key itself only as `kept`. */
 export type LocalState = {
   serverUrl?: string;
   config?: PublicConfig;
@@ -14,6 +14,10 @@ export type LocalState = {
   neverSaveHashes?: string[];
   /** Ids of the logins used last on this device, newest first (ids only, no vault content). */
   recent?: string[];
+  /** After how many idle minutes this device locks the vault (see `LOCK_CHOICES` in vault.ts). */
+  lockMinutes?: number;
+  /** The vault key, kept across browser restarts. Only present while unlocked with a timeout of a day or more. */
+  kept?: { vaultKey: string; lastActivity: number };
 };
 
 /** In memory, cleared when the browser closes; content scripts cannot read it. */

@@ -85,7 +85,7 @@ export class MenuFrame {
     this.frame.allow = 'clipboard-write'; // the menu's copy button for a generated password
     this.frame.src = src;
     this.frame.title = title;
-    this.frame.tabIndex = -1; // driven by keys forwarded from the field; focus never leaves the page
+    this.frame.tabIndex = -1; // driven by keys forwarded from the field; focus moves in only to type the master password
     Object.assign(this.frame.style, {
       position: 'absolute', zIndex: Z, width: `${MENU_WIDTH}px`, height: `${this.height}px`, border: '0', borderRadius: '12px', margin: '0', padding: '0',
       boxShadow: FRAME_SHADOW, colorScheme: 'normal', background: 'transparent', display: 'block', maxWidth: 'none', maxHeight: 'none',
@@ -100,6 +100,16 @@ export class MenuFrame {
     const p = menuPlacement({ anchor: r, height: this.height, viewport });
     this.frame.setAttribute('data-mp-side', p.side);
     Object.assign(this.frame.style, { left: `${window.scrollX + p.left}px`, top: `${window.scrollY + p.top}px`, height: `${Math.min(this.height, p.maxHeight)}px` });
+  }
+  /** Gives the menu the keyboard, so the master password can be typed into it. */
+  focus() {
+    this.frame.focus();
+  }
+  /** True while the keyboard is in the menu rather than in the page. */
+  hasFocus() {
+    let el: Element | null = document.activeElement;
+    while (el && el !== this.frame && el.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    return el === this.frame;
   }
   remove() {
     window.removeEventListener('message', this.onMessage);

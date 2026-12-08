@@ -48,7 +48,7 @@ test('auto-lock setting is saved in the vault', async ({ page }) => {
   await createVault(page);
   await openSettings(page);
   await page.getByLabel('Tự khóa sau khi không dùng').selectOption('60');
-  await expect(page.getByText('Đã lưu. Áp dụng cho cả web vault và extension.')).toBeVisible();
+  await expect(page.getByText('Đã lưu. Áp dụng cho web vault; extension có thời gian riêng trong menu tài khoản của nó.')).toBeVisible();
   await page.reload();
   await unlock(page);
   await openSettings(page);

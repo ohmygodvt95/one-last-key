@@ -7,7 +7,7 @@ import { initBadge, refreshBadge, refreshBadges } from './badge';
 import { CLIPBOARD_ALARM, cancelClipboardClear, clearClipboardNow, closeClipboardHelper, scheduleClipboardClear } from './clipboard';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
 import { handleContextMenu } from './contextMenu';
-import { checkAutoLock, fillGenerated, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, onVaultChange, reveal, revealCard, saveLogin, setGeneratorOptions, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
+import { checkAutoLock, fillGenerated, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, onVaultChange, reveal, revealCard, saveLogin, setGeneratorOptions, setLockMinutes, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
 import { allowedFromSender } from './router';
 
@@ -42,6 +42,9 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       return unlock(msg.password);
     case 'lock':
       await lock();
+      return getState();
+    case 'setLockMinutes':
+      await setLockMinutes(msg.minutes);
       return getState();
     case 'sync':
       await touch();

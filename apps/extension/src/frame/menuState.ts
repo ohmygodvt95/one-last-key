@@ -1,8 +1,23 @@
 // Highlight and activation rules of the in-page menu, shared by the mouse and the keyboard.
 import type { MenuKey } from '../content/keys';
 
-/** One thing the menu can do: fill an item, generate or use a password, open the extension to unlock. */
-export type Option = { id: string; kind: 'item' | 'generate' | 'use' | 'unlock'; insecure?: boolean };
+/** One thing the menu can do: fill an item, generate or use a password, type the master password, open the extension to sign in. */
+export type Option = { id: string; kind: 'item' | 'generate' | 'use' | 'password' | 'unlock'; insecure?: boolean };
+
+/** What the service worker told the menu (`FrameList`), as far as the options depend on it. */
+type Listed = { status: string; mode: string; canGenerate?: boolean; items: { id: string; insecure: boolean }[] };
+
+/** The options of a menu, in the order they are shown. `hasGenerated`: a new password is on display. */
+export function menuOptions(data: Listed | null, hasGenerated: boolean): Option[] {
+  if (!data) return [];
+  // A locked vault opens right here; signing in needs the extension's own window.
+  if (data.status === 'locked') return [{ id: 'password', kind: 'password' }];
+  if (data.status !== 'unlocked') return [{ id: 'unlock', kind: 'unlock' }];
+  const gen: Option[] = data.mode === 'signup' || data.canGenerate ? [hasGenerated ? { id: 'use', kind: 'use' } : { id: 'generate', kind: 'generate' }] : [];
+  const items = data.items.map((i): Option => ({ id: i.id, kind: 'item', insecure: i.insecure }));
+  // A sign-up form wants a new password first; a login form wants its saved logins first.
+  return data.mode === 'signup' ? [...gen, ...items] : [...items, ...gen];
+}
 
 export type MenuState = {
   /** The highlighted option; the first one from the start. */

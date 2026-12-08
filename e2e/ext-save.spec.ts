@@ -84,6 +84,35 @@ test('generates a password on a sign-up form and saves it after submit', async (
   expect(await passwordInPopup(context, 'fresh@example.com')).toBe(generated);
 });
 
+test('the menu changes the generator settings on the spot and the vault remembers them', async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto(`${A}/signup.html`);
+  await page.locator('[data-mp-icon]').nth(1).click();
+  const menu = page.frameLocator('iframe[data-mp-menu]');
+  await menu.getByRole('button', { name: 'Tạo mật khẩu mạnh' }).click();
+  await expect(menu.getByTestId('inpage-generated')).toHaveText(/^.{20}$/);
+  await menu.getByRole('button', { name: 'Tùy chọn tạo mật khẩu' }).click();
+  const options = menu.getByTestId('inpage-generator-options');
+  await options.getByRole('slider', { name: 'Độ dài' }).fill('12');
+  await options.getByRole('button', { name: 'Ký tự đặc biệt' }).click();
+  await options.getByRole('button', { name: 'Chữ hoa (A-Z)' }).click();
+  await options.getByRole('button', { name: 'Chữ thường (a-z)' }).click();
+  // Only digits are left, and the last kind cannot be switched off.
+  await expect(options.getByRole('button', { name: 'Chữ số (0-9)' })).toBeDisabled();
+  await expect(menu.getByTestId('inpage-generated')).toHaveText(/^\d{12}$/);
+  await menu.getByRole('button', { name: 'Dùng mật khẩu này' }).click();
+  await expect(page.locator('#np')).toHaveValue(/^\d{12}$/);
+
+  // A menu opened later starts from the same settings: they live in the vault.
+  await page.waitForTimeout(1000); // the settings are written once the changes settle
+  const later = await context.newPage();
+  await later.goto(`${A}/signup.html`);
+  await later.locator('[data-mp-icon]').nth(1).click();
+  const laterMenu = later.frameLocator('iframe[data-mp-menu]');
+  await laterMenu.getByRole('button', { name: 'Tạo mật khẩu mạnh' }).click();
+  await expect(laterMenu.getByTestId('inpage-generated')).toHaveText(/^\d{12}$/);
+});
+
 test("a login form's password field also offers a new password: copy it, then fill that field only", async ({ context }) => {
   const page = await context.newPage();
   await page.goto(`${A}/login.html`);

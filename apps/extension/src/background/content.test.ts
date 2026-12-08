@@ -127,7 +127,7 @@ describe('review fixes', () => {
 
   it('I4: an expired session is locked when used, not revived', async () => {
     const { content, mine } = await setup();
-    await chromeFake.storage.session.set({ lastActivity: Date.now() - 16 * 60_000 });
+    await chromeFake.storage.session.set({ lastActivity: Date.now() - 31 * 24 * 60 * 60_000 });
     const { token } = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://bank.example/'))) as { token: string };
     await expect(content.handleFrame({ type: 'frame:fill', frameId: 0, token, id: mine.id }, framePage)).rejects.toMatchObject({ code: 'locked' });
     expect(chromeFake.storage.session.data.vaultKey).toBeUndefined();
@@ -339,5 +339,73 @@ describe('save bar', () => {
     await expect(content.handleFrame({ type: 'frame:revealPending', frameId: 0, token: 'guess', slot: 'bar' }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
     const menu = (await content.handleContent({ type: 'cs:openMenu', mode: 'fill' }, tab('https://shop.example/login'))) as { token: string };
     await expect(content.handleFrame({ type: 'frame:revealPending', frameId: 0, token: menu.token }, framePage)).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('the menu unlocks the vault and adjusts the generator by itself', () => {
+  const open = async (content: Awaited<ReturnType<typeof setup>>['content'], passwordField = true) =>
+    ((await content.handleContent({ type: 'cs:openMenu', mode: 'fill', passwordField }, tab('https://bank.example/login'))) as { token: string }).token;
+
+  it('unlocks with the master password typed in the menu', async () => {
+    const { content } = await setup();
+    const vault = await import('./vault');
+    await vault.lock();
+    const token = await open(content);
+    expect(await content.handleFrame({ type: 'frame:list', frameId: 0, token }, framePage)).toMatchObject({ status: 'locked', items: [] });
+    await content.handleFrame({ type: 'frame:unlock', frameId: 0, token, password: 'pw-123456789' }, framePage);
+    expect(await content.handleFrame({ type: 'frame:list', frameId: 0, token }, framePage)).toMatchObject({ status: 'unlocked', items: [{ name: 'Mine' }] });
+  });
+
+  it('a wrong master password in the menu leaves the vault locked', async () => {
+    const { content } = await setup();
+    await (await import('./vault')).lock();
+    const token = await open(content);
+    await expect(content.handleFrame({ type: 'frame:unlock', frameId: 0, token, password: 'nope' }, framePage)).rejects.toMatchObject({ code: 'wrong_password' });
+    await expect(content.handleFrame({ type: 'frame:unlock', frameId: 0, token, password: 42 as unknown as string }, framePage)).rejects.toMatchObject({ code: 'wrong_password' });
+    expect(await content.handleFrame({ type: 'frame:list', frameId: 0, token }, framePage)).toMatchObject({ status: 'locked' });
+  });
+
+  it('only a menu the content script opened can try a master password', async () => {
+    const { content } = await setup();
+    await (await import('./vault')).lock();
+    await expect(content.handleFrame({ type: 'frame:unlock', frameId: 0, token: 'guess', password: 'pw-123456789' }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+    expect(await (await import('./vault')).localStatus()).toBe('locked');
+  });
+
+  it('asks the page frame that holds the menu to move the keyboard into it', async () => {
+    const { content } = await setup();
+    const token = await open(content);
+    await content.handleFrame({ type: 'frame:focus', frameId: 0, token }, framePage);
+    expect(chromeFake.tabs.sent).toEqual([{ tabId: 7, frameId: 0, msg: { type: 'focusMenu' } }]);
+  });
+
+  it('generates with the options chosen in the menu, repaired if out of range', async () => {
+    const { content } = await setup();
+    const token = await open(content);
+    const { DEFAULT_GENERATOR } = await import('@my-password/core');
+    expect(await content.handleFrame({ type: 'frame:generatorOptions', frameId: 0, token }, framePage)).toEqual(DEFAULT_GENERATOR);
+    const digits = { ...DEFAULT_GENERATOR, chars: { ...DEFAULT_GENERATOR.chars, length: 12, upper: false, lower: false, symbols: false, minSymbols: 0 } };
+    const made = (await content.handleFrame({ type: 'frame:generate', frameId: 0, token, options: digits }, framePage)) as { password: string };
+    expect(made.password).toMatch(/^\d{12}$/);
+    const huge = (await content.handleFrame({ type: 'frame:generate', frameId: 0, token, options: { ...digits, chars: { ...digits.chars, length: 100_000 } } }, framePage)) as { password: string };
+    expect(huge.password.length).toBeLessThanOrEqual(128);
+  });
+
+  it('keeps the options chosen in the menu in the vault, for every other surface', async () => {
+    const { content } = await setup();
+    const token = await open(content);
+    const { DEFAULT_GENERATOR } = await import('@my-password/core');
+    const words = { ...DEFAULT_GENERATOR, mode: 'words' as const };
+    await content.handleFrame({ type: 'frame:setGeneratorOptions', frameId: 0, token, options: words }, framePage);
+    expect(await (await import('./vault')).generatorOptions()).toEqual(words);
+    expect(await content.handleFrame({ type: 'frame:generatorOptions', frameId: 0, token }, framePage)).toEqual(words);
+  });
+
+  it('a menu that offers no new password cannot change the generator', async () => {
+    const { content } = await setup();
+    const token = await open(content, false);
+    const { DEFAULT_GENERATOR } = await import('@my-password/core');
+    await expect(content.handleFrame({ type: 'frame:setGeneratorOptions', frameId: 0, token, options: { ...DEFAULT_GENERATOR, mode: 'words' } }, framePage)).rejects.toMatchObject({ code: 'bad_menu' });
+    expect(await (await import('./vault')).generatorOptions()).toEqual(DEFAULT_GENERATOR);
   });
 });

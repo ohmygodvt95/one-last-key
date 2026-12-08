@@ -1,9 +1,9 @@
-import { type CardData, type CategoryData, DEFAULT_GENERATOR, type LoginData, type ProfileData, b64urlEncode, generate, getSettings, isArchived, isCard, isCategory, isLogin, isProfile, maskCard, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
+import { type CardData, type CategoryData, type LoginData, type ProfileData, b64urlEncode, clampGeneratorOptions, generate, getSettings, normalizeGenerator, isArchived, isCard, isCategory, isLogin, isProfile, maskCard, matchLogin, matchingLogins, randomBytes, registrableDomain, withPasswordChange } from '@my-password/core';
 import { MENU_KEYS, type MenuKey } from '../content/keys';
 import { RpcError } from '../shared/messages';
 import { scheduleClipboardClear } from './clipboard';
 import { getLocal, getSession, setSession } from './storage';
-import { brandName, flushPersist, getState, getStore, list, localStatus, markUsed, neverSaveHash, syncIfDue, totpFor, touch } from './vault';
+import { brandName, flushPersist, generatorOptions, getState, getStore, list, localStatus, markUsed, neverSaveHash, setGeneratorOptions, syncIfDue, totpFor, touch, unlock } from './vault';
 
 export const PENDING_FILL_MS = 3 * 60_000;
 export const PENDING_SAVE_MS = 5 * 60_000;
@@ -29,7 +29,14 @@ export type FrameMsg =
   | ({ type: 'frame:fillOtp'; id: string } & Slot)
   | ({ type: 'frame:fillCard'; id: string } & Slot)
   | ({ type: 'frame:close' } & Slot)
-  | ({ type: 'frame:generate' } & Slot)
+  /** `options`: what the menu's own controls say right now; without them, the settings of the vault. */
+  | ({ type: 'frame:generate'; options?: unknown } & Slot)
+  | ({ type: 'frame:generatorOptions' } & Slot)
+  | ({ type: 'frame:setGeneratorOptions'; options: unknown } & Slot)
+  /** The master password typed in the menu itself. */
+  | ({ type: 'frame:unlock'; password: string } & Slot)
+  /** The menu wants the keyboard (to type the master password): only the page frame can move focus into it. */
+  | ({ type: 'frame:focus' } & Slot)
   | ({ type: 'frame:useGenerated'; password: string } & Slot)
   /** The menu copied its generated password: clear the clipboard in 30 s. */
   | ({ type: 'frame:copied' } & Slot)
@@ -320,11 +327,20 @@ export async function handleFrame(msg: FrameMsg, sender: Sender): Promise<unknow
     case 'frame:close':
       await closeSlot(tabId, slotKey, menu.frameId, menu.mode === 'save' ? 'closeBar' : 'closeMenu');
       return { ok: true };
-    case 'frame:generate': {
-      const store = await getStore().catch(() => null);
-      const options = store ? getSettings(store.items()).data.generator : DEFAULT_GENERATOR;
-      return { password: generate(options) };
-    }
+    case 'frame:generate':
+      return { password: generate(msg.options === undefined ? await generatorOptions() : clampGeneratorOptions(normalizeGenerator(msg.options))) };
+    case 'frame:generatorOptions':
+      return generatorOptions();
+    case 'frame:setGeneratorOptions':
+      if (!menu.generate) throw new RpcError('bad_menu');
+      await touch();
+      return setGeneratorOptions(msg.options);
+    case 'frame:unlock':
+      if (typeof msg.password !== 'string') throw new RpcError('wrong_password');
+      return unlock(msg.password);
+    case 'frame:focus':
+      await chrome.tabs.sendMessage(tabId, { type: 'focusMenu' }, target(menu));
+      return { ok: true };
     case 'frame:useGenerated':
       if (!menu.generate || typeof msg.password !== 'string' || !msg.password) throw new RpcError('bad_menu');
       // A sign-up form gets it in every new-password field; any other password field only in itself.

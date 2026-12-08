@@ -13,7 +13,6 @@ import {
   VaultStore,
   WrongPasswordError,
   b64urlDecode,
-  DEFAULT_AUTO_LOCK_MINUTES,
   DEFAULT_GENERATOR,
   type GeneratorOptions,
   generate,
@@ -32,12 +31,56 @@ import {
   matchingLogins,
   unlockVault,
 } from '@my-password/core';
-import { type ItemSummary, type ListResult, type LoginForm, RpcError, type StateInfo } from '../shared/messages';
+import { DEFAULT_LOCK_MINUTES, type ItemSummary, KEEP_FROM_MINUTES, LOCK_CHOICES, type ListResult, type LoginForm, RpcError, type StateInfo } from '../shared/messages';
 import { getToken } from './auth';
 import { getLocal, getSession, removeLocal, removeSession, setLocal, setSession } from './storage';
 
 
 let store: VaultStore | null = null;
+
+/** This device's idle timeout. The web vault has its own (the vault's `autoLockMinutes` setting). */
+export async function lockMinutes(): Promise<number> {
+  const { lockMinutes: m } = await getLocal('lockMinutes');
+  return (LOCK_CHOICES as readonly number[]).includes(m as number) ? (m as number) : DEFAULT_LOCK_MINUTES;
+}
+
+/**
+ * The vault key and the time of the last use, or nothing while locked. Session storage is the working
+ * copy; after a browser restart it is refilled from the copy kept on disk, unless that one timed out.
+ */
+async function readKey(now = Date.now()): Promise<{ vaultKey?: string; lastActivity?: number }> {
+  const session = await getSession('vaultKey', 'lastActivity');
+  if (session.vaultKey) return session;
+  const { kept } = await getLocal('kept');
+  if (!kept) return {};
+  const minutes = await lockMinutes();
+  if (minutes < KEEP_FROM_MINUTES || now - kept.lastActivity > minutes * 60_000) {
+    await removeLocal('kept');
+    return {};
+  }
+  await setSession(kept);
+  return kept;
+}
+
+/** Stores the key and the time of this use; on disk too when the timeout asks for it. */
+async function writeKey(vaultKey: string, lastActivity = Date.now()): Promise<void> {
+  await setSession({ vaultKey, lastActivity });
+  if ((await lockMinutes()) >= KEEP_FROM_MINUTES) await setLocal({ kept: { vaultKey, lastActivity } });
+  else await removeLocal('kept');
+}
+
+const forgetKey = async () => {
+  await removeSession('vaultKey');
+  await removeLocal('kept');
+};
+
+export async function setLockMinutes(minutes: unknown): Promise<void> {
+  if (!(LOCK_CHOICES as readonly unknown[]).includes(minutes)) throw new RpcError('bad_request');
+  await setLocal({ lockMinutes: minutes as number });
+  const { vaultKey, lastActivity } = await getSession('vaultKey', 'lastActivity');
+  if (vaultKey) await writeKey(vaultKey, lastActivity);
+  await checkAutoLock();
+}
 
 const listeners = new Set<() => void>();
 /** Called after the vault unlocks, locks, loses its session or its items change (badge, open frames). */
@@ -66,13 +109,13 @@ const isAuthGone = (e: unknown) => (e instanceof ApiError && e.status === 401) |
 async function expire() {
   store = null;
   await removeLocal('tokens');
-  await removeSession('vaultKey');
+  await forgetKey();
   changed();
 }
 
 export async function getState(): Promise<StateInfo> {
   const { serverUrl, config, tokens, account } = await getLocal('serverUrl', 'config', 'tokens', 'account');
-  const base = { serverUrl: serverUrl ?? null, webUrl: config?.webUrl || null, email: tokens?.email || null, offline: false };
+  const base = { serverUrl: serverUrl ?? null, webUrl: config?.webUrl || null, email: tokens?.email || null, offline: false, lockMinutes: await lockMinutes() };
   if (!serverUrl || !config) return { ...base, status: 'noServer' };
   if (!tokens) return { ...base, status: 'signedOut' };
   let acct: Account | undefined = account;
@@ -90,7 +133,7 @@ export async function getState(): Promise<StateInfo> {
   }
   if (acct && !acct.initialized) return { ...base, status: 'needsSetup' };
   await checkAutoLock();
-  const { vaultKey } = await getSession('vaultKey');
+  const { vaultKey } = await readKey();
   return { ...base, status: vaultKey ? 'unlocked' : 'locked' };
 }
 
@@ -122,16 +165,20 @@ export async function localStatus(): Promise<'noServer' | 'signedOut' | 'locked'
   const { serverUrl, tokens } = await getLocal('serverUrl', 'tokens');
   if (!serverUrl) return 'noServer';
   if (!tokens) return 'signedOut';
-  const { vaultKey } = await getSession('vaultKey');
+  const { vaultKey } = await readKey();
   return vaultKey ? 'unlocked' : 'locked';
 }
 
 /** The decrypted store, rebuilt from the cached snapshot after a service worker restart.
  * Every use re-checks that the vault is still unlocked and not idle past its timeout. */
 export async function getStore(): Promise<VaultStore> {
-  const { vaultKey, lastActivity } = await getSession('vaultKey', 'lastActivity');
+  const { vaultKey, lastActivity } = await readKey();
   if (!vaultKey) {
     store = null;
+    throw new RpcError('locked');
+  }
+  if (Date.now() - (lastActivity ?? 0) > (await lockMinutes()) * 60_000) {
+    await lock();
     throw new RpcError('locked');
   }
   if (!store) {
@@ -144,11 +191,6 @@ export async function getStore(): Promise<VaultStore> {
       if (store === s) changed();
     });
     store = s;
-  }
-  const minutes = getSettings(store.items()).data.autoLockMinutes;
-  if (Date.now() - (lastActivity ?? 0) > minutes * 60_000) {
-    await lock();
-    throw new RpcError('locked');
   }
   return store;
 }
@@ -171,7 +213,8 @@ export const SYNC_INTERVAL_MS = 5 * 60_000;
 
 /** Background sync while unlocked (spec: every 5 minutes); not user activity. */
 export async function syncIfDue(now = Date.now()): Promise<boolean> {
-  const { vaultKey, lastSync } = await getSession('vaultKey', 'lastSync');
+  const { vaultKey } = await readKey();
+  const { lastSync } = await getSession('lastSync');
   if (!vaultKey || now - (lastSync ?? 0) < SYNC_INTERVAL_MS) return false;
   const ok = await syncStore().catch(() => false);
   if (ok) await setSession({ lastSync: now });
@@ -202,7 +245,7 @@ export async function unlock(password: string): Promise<{ offline: boolean }> {
     throw e;
   }
   store = null;
-  await setSession({ vaultKey: b64urlEncode(key), lastActivity: Date.now() });
+  await writeKey(b64urlEncode(key));
   await getStore();
   await persist();
   if (!offline) offline = !(await syncStore().catch(() => false));
@@ -212,7 +255,7 @@ export async function unlock(password: string): Promise<{ offline: boolean }> {
 
 export async function lock(): Promise<void> {
   store = null;
-  await removeSession('vaultKey');
+  await forgetKey();
   await flushPersist();
   changed();
 }
@@ -224,28 +267,14 @@ export async function touch(): Promise<void> {
   } catch {
     return;
   }
-  await setSession({ lastActivity: Date.now() });
+  const { vaultKey } = await getSession('vaultKey');
+  if (vaultKey) await writeKey(vaultKey);
 }
 
-export async function autoLockMinutes(): Promise<number> {
-  try {
-    return getSettings((await getStore()).items()).data.autoLockMinutes;
-  } catch {
-    return DEFAULT_AUTO_LOCK_MINUTES;
-  }
-}
-
-/** Locks when idle for longer than the user's auto-lock setting. */
+/** Locks when idle for longer than this device's timeout. */
 export async function checkAutoLock(now = Date.now()): Promise<void> {
-  const { vaultKey, lastActivity } = await getSession('vaultKey', 'lastActivity');
-  if (!vaultKey || !store) {
-    if (vaultKey && now - (lastActivity ?? 0) > DEFAULT_AUTO_LOCK_MINUTES * 60_000 && !store) {
-      // Rebuilding the store reads the user's own timeout and locks if needed.
-      await getStore().catch(() => {});
-    }
-    return;
-  }
-  if (now - (lastActivity ?? 0) > (await autoLockMinutes()) * 60_000) await lock();
+  const { vaultKey, lastActivity } = await readKey(now);
+  if (vaultKey && now - (lastActivity ?? 0) > (await lockMinutes()) * 60_000) await lock();
 }
 
 const summary = (id: string, d: LoginData, insecure = false): ItemSummary => ({

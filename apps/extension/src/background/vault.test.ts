@@ -103,7 +103,8 @@ describe('background vault', () => {
     expect((await v.getState()).status).toBe('locked');
   });
 
-  it('auto-locks after the idle timeout', async () => {
+  it('auto-locks after the idle timeout chosen on this device', async () => {
+    await chromeFake.storage.local.set({ lockMinutes: 15 });
     const v = await freshModule();
     await v.unlock(PASSWORD);
     const now = Date.now();
@@ -212,5 +213,103 @@ describe('extension redesign', () => {
     };
     await v.fillGenerated('S3cret!', { id: 5, url: 'https://shop.example/signup' });
     expect(chromeFake.tabs.sent.at(-1)).toEqual({ tabId: 5, frameId: 0, msg: { type: 'fillGenerated', password: 'S3cret!', anyForm: true } });
+  });
+});
+
+describe('staying unlocked on this device', () => {
+  const DAY = 24 * 60 * 60_000;
+  /** The browser was closed and opened again: session storage and the service worker are gone. */
+  const restartBrowser = async () => {
+    chromeFake.storage.session.data = {};
+    return freshModule();
+  };
+
+  it('stays unlocked for 30 days without use unless the person chose otherwise', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    const now = Date.now();
+    await v.checkAutoLock(now + 29 * DAY);
+    expect((await v.getState()).status).toBe('unlocked');
+    await v.checkAutoLock(now + 31 * DAY);
+    expect((await v.getState()).status).toBe('locked');
+  });
+
+  it('is still unlocked after the browser was closed and opened again', async () => {
+    const v1 = await freshModule();
+    await v1.unlock(PASSWORD);
+    await (await v1.getStore()).save(null, login('Kept'));
+    const v2 = await restartBrowser();
+    expect(await v2.localStatus()).toBe('unlocked');
+    expect((await v2.getState()).status).toBe('unlocked');
+    expect((await v2.list(null)).all.map((i) => i.name)).toEqual(['Kept']);
+  });
+
+  it('asks for the master password again when the browser reopens after the time is up', async () => {
+    const v1 = await freshModule();
+    await v1.unlock(PASSWORD);
+    const kept = chromeFake.storage.local.data.kept as { vaultKey: string; lastActivity: number };
+    chromeFake.storage.local.data.kept = { ...kept, lastActivity: Date.now() - 31 * DAY };
+    const v2 = await restartBrowser();
+    expect((await v2.getState()).status).toBe('locked');
+    expect(chromeFake.storage.local.data.kept).toBeUndefined();
+  });
+
+  it('counts the time from the last use, also across a restart', async () => {
+    const v1 = await freshModule();
+    await v1.unlock(PASSWORD);
+    await chromeFake.storage.session.set({ lastActivity: 1 });
+    chromeFake.storage.local.data.kept = { ...(chromeFake.storage.local.data.kept as object), lastActivity: Date.now() - 20 * DAY };
+    const v2 = await restartBrowser();
+    await v2.touch();
+    expect((chromeFake.storage.local.data.kept as { lastActivity: number }).lastActivity).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('never writes the vault key to disk for a timeout of 4 hours or less', async () => {
+    await chromeFake.storage.local.set({ lockMinutes: 240 });
+    const v1 = await freshModule();
+    await v1.unlock(PASSWORD);
+    expect(chromeFake.storage.local.data.kept).toBeUndefined();
+    const v2 = await restartBrowser();
+    expect((await v2.getState()).status).toBe('locked');
+  });
+
+  it('locking by hand removes the key from disk', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    expect(chromeFake.storage.local.data.kept).toBeDefined();
+    await v.lock();
+    expect(chromeFake.storage.local.data.kept).toBeUndefined();
+    expect((await (await restartBrowser()).getState()).status).toBe('locked');
+  });
+
+  it('a shorter timeout takes the key off the disk at once, a longer one puts it there', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    await v.setLockMinutes(60);
+    expect(chromeFake.storage.local.data.kept).toBeUndefined();
+    expect((await v.getState()).status).toBe('unlocked');
+    await v.setLockMinutes(7 * 24 * 60);
+    expect(chromeFake.storage.local.data.kept).toMatchObject({ vaultKey: chromeFake.storage.session.data.vaultKey });
+    expect((await v.getState()).lockMinutes).toBe(7 * 24 * 60);
+  });
+
+  it('accepts only the timeouts it offers', async () => {
+    const v = await freshModule();
+    await expect(v.setLockMinutes(999_999)).rejects.toMatchObject({ code: 'bad_request' });
+    await chromeFake.storage.local.set({ lockMinutes: 999_999 });
+    expect((await v.getState()).lockMinutes).toBe(30 * 24 * 60);
+  });
+
+  it('an expired sign-in removes the key from disk too', async () => {
+    const v = await freshModule();
+    await v.unlock(PASSWORD);
+    srv.expired.add('tok');
+    await chromeFake.storage.local.set({ tokens: { access: 'tok', refresh: 'r', accessExp: 0, email: '' } });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/token')) return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+      return srv.fetch(input, init);
+    }) as typeof fetch;
+    expect((await v.getState()).status).toBe('signedOut');
+    expect(chromeFake.storage.local.data.kept).toBeUndefined();
   });
 });

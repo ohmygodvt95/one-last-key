@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { resetDb, SITE_A, SITE_A_HOST } from './helpers';
+import { MASTER, resetDb, SITE_A, SITE_A_HOST } from './helpers';
 import { addLogin, expect, openPopup, setUpExtension, test, unlockPopup } from './extension';
 
 const A = SITE_A;
@@ -214,7 +214,7 @@ test('the menu flips above a field at the bottom of the window', async ({ contex
   await expect(menuFrame(top)).toHaveAttribute('data-mp-side', 'below');
 });
 
-test('locked vault: the menu offers to unlock, opens the extension, and fills in after unlocking', async ({ context }) => {
+test('locked vault: the master password is typed in the menu, which then fills from the keyboard', async ({ context }) => {
   const popup = await openPopup(context);
   await popup.getByRole('button', { name: 'Khóa' }).click();
   await popup.close();
@@ -222,29 +222,67 @@ test('locked vault: the menu offers to unlock, opens the extension, and fills in
   await page.locator('#user').focus();
   await page.keyboard.press('ArrowDown');
   await expect(menu(page).getByText('Kho đang khóa')).toBeVisible();
-  const unlockButton = menu(page).getByRole('button', { name: 'Mở khóa' });
-  await expect(unlockButton).toBeEnabled();
-  // No master password field ever appears inside the page.
-  await expect(menu(page).locator('input')).toHaveCount(0);
+  const field = menu(page).getByLabel('Master password');
+  await expect(field).toBeVisible();
+  // Opening the menu does not take the keyboard away from the page.
+  await expect(page.locator('#user')).toBeFocused();
 
-  // Enter on the highlighted button opens the extension's own popup (browser UI, not something in the page).
+  // Enter moves the keyboard into the menu's own field (the extension's frame, not the page).
+  await expect(menu(page).getByText('mở khóa', { exact: true })).toBeVisible(); // armed: the footer shows the Enter hint
+  await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('not the password');
+  await page.keyboard.press('Enter');
+  await expect(menu(page).getByText('Sai master password.')).toBeVisible();
+  await expect(page.locator('#user')).toHaveValue('');
+  await expect(page.locator('#pass')).toHaveValue('');
+
+  await field.fill(MASTER);
+  await page.keyboard.press('Enter');
+  // The same menu now lists the logins, and the keys still drive it although the focus is inside it.
+  await expect(active(page)).toContainText('Site A');
+  await page.keyboard.press('ArrowDown');
+  await expect(active(page)).toContainText('Site A admin');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#pass')).toHaveValue('pw-admin');
+  await expect(page.locator('iframe[data-mp-menu]')).toHaveCount(0);
+  // The keyboard is back in the page, on the field filled last, as after any fill.
+  await expect(page.locator('#pass')).toBeFocused();
+});
+
+test('locked vault: the menu can still send the person to the extension window to unlock', async ({ context }) => {
+  const popup = await openPopup(context);
+  await popup.getByRole('button', { name: 'Khóa' }).click();
+  await popup.close();
+  const page = await loginPage(context);
+  await page.locator('[data-mp-icon]').first().click();
   const popups = () => context.serviceWorkers()[0]!.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['POPUP' as chrome.runtime.ContextType] })).length);
   expect(await popups()).toBe(0);
-  await page.keyboard.press('Enter');
+  await menu(page).getByRole('button', { name: 'Mở khóa trong cửa sổ One Last Key' }).click();
   await expect.poll(popups).toBe(1);
-  await expect(page.locator('#pass')).toHaveValue('');
 
   // Playwright cannot type into the toolbar popup itself; unlock through the same page opened as a tab.
   const ext = await openPopup(context);
   await unlockPopup(ext);
   await ext.close();
-
   // The menu that stayed open on the page now lists the logins by itself.
-  await expect(menu(page).getByRole('button', { name: /^Site A alice/ })).toBeEnabled();
-  await expect(page.locator('#pass')).toHaveValue('');
   await page.bringToFront();
   await menu(page).getByRole('button', { name: /^Site A alice/ }).click();
   await expect(page.locator('#pass')).toHaveValue('pw-A');
+});
+
+test('Esc closes a menu that has the keyboard, and gives it back to the field', async ({ context }) => {
+  const popup = await openPopup(context);
+  await popup.getByRole('button', { name: 'Khóa' }).click();
+  await popup.close();
+  const page = await loginPage(context);
+  await page.locator('#user').focus();
+  await page.keyboard.press('ArrowDown');
+  await menu(page).getByLabel('Master password').click();
+  await expect(menu(page).getByLabel('Master password')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('iframe[data-mp-menu]')).toHaveCount(0);
+  await expect(page.locator('#user')).toBeFocused();
 });
 
 test('the fill command opens the menu for the focused field', async ({ context }) => {

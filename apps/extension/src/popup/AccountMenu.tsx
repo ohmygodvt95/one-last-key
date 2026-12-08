@@ -1,8 +1,8 @@
-import { ItemAvatar, Menu, MenuItem, MenuSeparator, useConfirm } from '@my-password/ui';
+import { ItemAvatar, Menu, MenuItem, MenuLabel, MenuSeparator, useConfirm } from '@my-password/ui';
 import { ChevronDown, ExternalLink, LogOut, RefreshCw } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { type StateInfo, rpc } from '../shared/messages';
+import { LOCK_CHOICES, type StateInfo, rpc } from '../shared/messages';
 
 /** Asks before signing out: it removes this device's copy of the vault. Render `dialog` somewhere. */
 export function useSignOut(onDone: (s: StateInfo) => void, onError: (e: unknown) => void): { signOut: () => Promise<void>; dialog: ReactNode } {
@@ -24,6 +24,13 @@ export function useSignOut(onDone: (s: StateInfo) => void, onError: (e: unknown)
  */
 export function AccountMenu({ state, onSync, onSignOut }: { state: StateInfo; onSync?: () => void; onSignOut: () => void }) {
   const email = state.email || t.account;
+  const [lockMinutes, setLockMinutes] = useState(state.lockMinutes);
+  useEffect(() => setLockMinutes(state.lockMinutes), [state.lockMinutes]);
+  const chooseLock = (minutes: number) => {
+    const before = lockMinutes;
+    setLockMinutes(minutes);
+    rpc({ type: 'setLockMinutes', minutes }).catch(() => setLockMinutes(before));
+  };
   return (
     <Menu
       align="start"
@@ -56,6 +63,14 @@ export function AccountMenu({ state, onSync, onSignOut }: { state: StateInfo; on
           {t.openWebVault}
         </MenuItem>
       )}
+      <MenuSeparator />
+      <MenuLabel>{t.lockAfter}</MenuLabel>
+      {LOCK_CHOICES.map((m) => (
+        <MenuItem key={m} checked={lockMinutes === m} onSelect={() => chooseLock(m)}>
+          {t.lockChoices[m]}
+        </MenuItem>
+      ))}
+      <p className="px-2 pt-1 pb-1.5 text-xs text-fg-subtle">{t.lockKeptNote}</p>
       <MenuSeparator />
       <MenuItem icon={<LogOut size={15} />} tone="danger" onSelect={onSignOut}>
         {t.signOut}

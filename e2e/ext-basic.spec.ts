@@ -40,3 +40,24 @@ test('sign in through Keycloak, unlock, list and copy', async ({ context }) => {
   await p2.getByRole('button', { name: 'Khóa' }).click();
   await expect(p2.getByRole('heading', { name: 'Mở khóa kho' })).toBeVisible();
 });
+
+test('the account menu sets how long this device stays unlocked, and when the key is kept on disk', async ({ context }) => {
+  const popup = await setUpExtension(context);
+  await unlockPopup(popup);
+  const local = () => context.serviceWorkers()[0]!.evaluate(async () => chrome.storage.local.get(['lockMinutes', 'kept']) as Promise<{ lockMinutes?: number; kept?: { vaultKey: string } }>);
+  // 30 days unless the person chooses otherwise: the key is kept so that a browser restart does not lock.
+  expect((await local()).kept?.vaultKey).toBeTruthy();
+
+  await popup.getByRole('button', { name: /^Tài khoản/ }).click();
+  await expect(popup.getByRole('menuitem', { name: '30 ngày' })).toBeVisible();
+  await popup.getByRole('menuitem', { name: '1 giờ' }).click();
+  await expect.poll(async () => (await local()).lockMinutes).toBe(60);
+  // A short timeout: nothing of the key stays on disk, and the vault is still open.
+  expect((await local()).kept).toBeUndefined();
+  await expect(popup.getByRole('searchbox')).toBeVisible();
+
+  // The choice survives closing the popup.
+  const again = await openPopup(context);
+  await again.getByRole('button', { name: /^Tài khoản/ }).click();
+  await expect(again.getByRole('menuitem', { name: '1 giờ' }).locator('svg')).toBeVisible();
+});

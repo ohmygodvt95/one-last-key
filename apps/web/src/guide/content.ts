@@ -365,7 +365,7 @@ export const guideVi: GuideText = {
           title: 'Điền tài khoản',
           steps: [
             'Bấm vào ô đăng nhập trên trang, rồi bấm biểu tượng chìa khóa hiện trong ô (hoặc nhấn Ctrl+Shift+L).',
-            'Chọn tài khoản: username và mật khẩu được điền.',
+            'Chọn tài khoản: username và mật khẩu được điền. Nếu kho đang khóa, nhập master password ngay trong menu này để mở khóa.',
             'Menu này cũng điền thẻ thanh toán, hồ sơ và mã 2FA vào các ô phù hợp.',
           ],
           note: 'Extension không bao giờ tự điền khi trang vừa tải: luôn là bạn chọn. Trên trang http:// không mã hóa, bạn phải bấm thêm một lần nữa để xác nhận.',
@@ -376,7 +376,7 @@ export const guideVi: GuideText = {
             'Sau khi bạn đăng nhập hoặc đăng ký ở một trang, thanh “Lưu tài khoản cho …?” hiện ra.',
             'Bấm Lưu, “Để sau”, hoặc “Không bao giờ với trang này”.',
             'Khi bạn đổi mật khẩu ở một trang đã lưu, thanh này đề nghị Cập nhật.',
-            'Khi đăng ký tài khoản mới hoặc đổi mật khẩu, bấm biểu tượng trong ô mật khẩu và chọn “Tạo mật khẩu mạnh”, rồi “Dùng mật khẩu này” để điền, hoặc nút sao chép để dán ở chỗ khác.',
+            'Khi đăng ký tài khoản mới hoặc đổi mật khẩu, bấm biểu tượng trong ô mật khẩu và chọn “Tạo mật khẩu mạnh”, rồi “Dùng mật khẩu này” để điền, hoặc nút sao chép để dán ở chỗ khác. Nút tùy chọn bên cạnh đổi độ dài và loại ký tự ngay tại đó.',
           ],
         },
         {
@@ -399,7 +399,8 @@ export const guideVi: GuideText = {
           steps: [
             'Bấm ổ khóa cạnh tên bạn ở đầu thanh bên, hoặc chọn Khóa trong menu tài khoản.',
             'Kho tự khóa sau một thời gian không dùng, mặc định là 15 phút.',
-            'Đổi thời gian trong Cài đặt → Bảo mật → “Tự khóa sau khi không dùng” (từ 1 phút tới 4 giờ). Thời gian này áp dụng cho cả web vault và extension.',
+            'Đổi thời gian trong Cài đặt → Bảo mật → “Tự khóa sau khi không dùng” (từ 1 phút tới 4 giờ). Thời gian này áp dụng cho web vault.',
+            'Extension có thời gian riêng cho từng máy: bấm tên bạn trong cửa sổ extension và chọn “Tự khóa sau” (từ 15 phút tới 30 ngày, mặc định 30 ngày). Từ 1 ngày trở lên, extension vẫn mở khóa sau khi bạn tắt trình duyệt, vì khóa kho được lưu trên máy đó: chỉ nên dùng trên máy của riêng bạn.',
           ],
         },
         {
@@ -766,7 +767,7 @@ export const guideEn: GuideText = {
           title: 'Filling a login',
           steps: [
             'Click a sign-in field on the page, then press the key icon that appears in it (or press Ctrl+Shift+L).',
-            'Pick a login: the username and password are filled in.',
+            'Pick a login: the username and password are filled in. If the vault is locked, type your master password right in this menu to unlock it.',
             'The same menu fills payment cards, profiles and 2FA codes into matching fields.',
           ],
           note: 'The extension never fills by itself when a page loads: you always choose. On an unencrypted http:// page you have to press once more to confirm.',
@@ -777,7 +778,7 @@ export const guideEn: GuideText = {
             'After you sign in or sign up on a site, the bar “Save login for …?” appears.',
             'Press Save, “Not now”, or “Never for this site”.',
             'When you change the password of a saved site, the bar offers to Update it.',
-            'When signing up or changing a password, press the icon in any password field and choose “Generate a strong password”, then “Use this password” to fill it, or the copy button to paste it elsewhere.',
+            'When signing up or changing a password, press the icon in any password field and choose “Generate a strong password”, then “Use this password” to fill it, or the copy button to paste it elsewhere. The options button next to it changes the length and the kinds of characters right there.',
           ],
         },
         {
@@ -800,7 +801,8 @@ export const guideEn: GuideText = {
           steps: [
             'Press the padlock next to your name at the top of the sidebar, or choose Lock in the account menu.',
             'The vault locks itself after a while without use: 15 minutes unless you change it.',
-            'Change the time under Settings → Security → “Lock after inactivity” (from 1 minute to 4 hours). It applies to the web vault and the extension alike.',
+            'Change the time under Settings → Security → “Lock after inactivity” (from 1 minute to 4 hours). It applies to the web vault.',
+            'The extension has its own time on each computer: press your name in the extension window and choose “Lock after” (from 15 minutes to 30 days; 30 days unless you change it). From 1 day up, the extension stays unlocked after you close the browser, because the vault key is kept on that computer: use it only on a computer of your own.',
           ],
         },
         {

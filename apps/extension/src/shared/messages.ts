@@ -2,12 +2,20 @@
 
 export type Status = 'noServer' | 'signedOut' | 'needsSetup' | 'locked' | 'unlocked';
 
+/** Idle timeouts a person can pick for this device, in minutes: 15 min, 1 h, 4 h, 1 day, 7 days, 30 days. */
+export const LOCK_CHOICES = [15, 60, 240, 1440, 10_080, 43_200] as const;
+export const DEFAULT_LOCK_MINUTES = 43_200;
+/** From this timeout on the vault key is also kept on disk, so closing the browser does not lock the vault. */
+export const KEEP_FROM_MINUTES = 1440;
+
 export type StateInfo = {
   status: Status;
   serverUrl: string | null;
   webUrl: string | null;
   email: string | null;
   offline: boolean;
+  /** After how many idle minutes this device locks the vault. */
+  lockMinutes: number;
 };
 
 /** What a list row needs of a payment card. The number and the security code are fetched on demand (`revealCard`). */
@@ -34,6 +42,7 @@ export type PopupRequest =
   | { type: 'signOut' }
   | { type: 'unlock'; password: string }
   | { type: 'lock' }
+  | { type: 'setLockMinutes'; minutes: number }
   | { type: 'sync' }
   | { type: 'list' }
   | { type: 'reveal'; id: string }

@@ -58,8 +58,12 @@ function deepActiveElement(): Element | null {
 }
 
 function closeMenu() {
-  menu?.remove();
+  if (!menu) return;
+  // The keyboard was in the menu (the master password was typed there): hand it back to the field.
+  const back = menu.hasFocus() && menu.anchor.isConnected ? menu.anchor : null;
+  menu.remove();
   menu = null;
+  back?.focus();
 }
 
 /** Which menu a field gets, or null when it is not one of ours. */
@@ -209,6 +213,8 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
     }
   } else if (msg.type === 'closeMenu') {
     closeMenu();
+  } else if (msg.type === 'focusMenu') {
+    menu?.focus();
   } else if (msg.type === 'closeBar') {
     bar?.remove();
     bar = null;
@@ -222,8 +228,9 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
 document.addEventListener('mousedown', (e) => {
   if (menu && e.target !== menu.frame) closeMenu();
 }, true);
-// Keys never move focus into the menu: the field keeps it, and the keys that drive the menu go to
-// the menu frame through the service worker. Events made by page scripts are not trusted and are ignored.
+// Keys do not move focus into the menu: the field keeps it, and the keys that drive the menu go to
+// the menu frame through the service worker. The one exception is a locked vault, where the menu asks
+// for the focus (`focusMenu`) so the master password is typed inside the extension's own frame. Events made by page scripts are not trusted and are ignored.
 window.addEventListener('keydown', (e) => {
   if (disabled) return;
   const field = focusedField();

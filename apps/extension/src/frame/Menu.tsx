@@ -1,15 +1,19 @@
 import { ItemAvatar, Kbd, LogoTile, PasswordText, Spinner, cx } from '@my-password/ui';
-import { Check, Copy, CreditCard, IdCard, Lock, LogIn, RefreshCw, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { GeneratorOptions } from '@my-password/core';
+import { Check, Copy, CreditCard, IdCard, Lock, LogIn, RefreshCw, SlidersHorizontal, Timer, TriangleAlert, WandSparkles, X } from 'lucide-react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FrameList } from '../background/content';
 import { errorText, t } from '../i18n';
 import { rpc } from '../shared/messages';
-import { type MenuAction, type Option, initialMenuState, menuStep } from './menuState';
+import { GeneratorOptionsPanel } from './GeneratorOptions';
+import { type MenuAction, type Option, initialMenuState, menuOptions, menuStep } from './menuState';
 import { useBackgroundMessages, usePoll, useReportHeight } from './useFrame';
 import { useVisibleGuard } from './useVisibleGuard';
 
 /** How long the menu may stay unarmed before it says that something covers it. */
 const BLOCKED_AFTER_MS = 1500;
+/** Dragging a slider changes the options many times; the vault is written once it settles. */
+const SAVE_OPTIONS_AFTER_MS = 600;
 
 function ModeIcon({ mode }: { mode: FrameList['mode'] }) {
   const Icon = mode === 'otp' ? Timer : mode === 'card' ? CreditCard : IdCard;
@@ -63,6 +67,13 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [generated, setGenerated] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  /** The generator settings, once the person opened them here; until then the vault's own apply. */
+  const [genOptions, setGenOptions] = useState<GeneratorOptions | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
+  const savingOptions = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingOptions = useRef<GeneratorOptions | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState(initialMenuState);
   const [nudged, setNudged] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -73,31 +84,72 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
   const load = useCallback(() => rpc<FrameList>({ type: 'frame:list', frameId, token }).then(setData, (e) => setError(errorText(e))), [frameId, token]);
   useEffect(() => void load(), [load]);
   const unlocked = data?.status === 'unlocked';
-  // Unlocking happens in the extension's own popup; this menu then fills in by itself.
+  // The vault may also be unlocked in the extension's own popup; this menu then fills in by itself.
   usePoll(!!data && !unlocked, 2000, () => void load());
 
-  const options = useMemo<Option[]>(() => {
-    if (!data) return [];
-    if (!unlocked) return [{ id: 'unlock', kind: 'unlock' }];
-    const gen: Option[] = data.mode === 'signup' || data.canGenerate ? [generated === null ? { id: 'generate', kind: 'generate' } : { id: 'use', kind: 'use' }] : [];
-    const items = data.items.map((i): Option => ({ id: i.id, kind: 'item', insecure: i.insecure }));
-    // A sign-up form wants a new password first; a login form wants its saved logins first.
-    return data.mode === 'signup' ? [...gen, ...items] : [...items, ...gen];
-  }, [data, unlocked, generated]);
+  const options = useMemo<Option[]>(() => menuOptions(data, generated !== null), [data, generated]);
 
-  const generate = async () => {
+  const generate = async (withOptions: GeneratorOptions | null = genOptions) => {
     try {
-      setGenerated((await rpc<{ password: string }>({ type: 'frame:generate', frameId, token })).password);
+      setGenerated((await rpc<{ password: string }>({ type: 'frame:generate', frameId, token, ...(withOptions ? { options: withOptions } : {}) })).password);
       setCopied(false);
     } catch (e) {
       setError(errorText(e));
     }
+  };
+  const toggleOptions = async () => {
+    setShowOptions((v) => !v);
+    if (genOptions) return;
+    try {
+      setGenOptions(await rpc<GeneratorOptions>({ type: 'frame:generatorOptions', frameId, token }));
+    } catch (e) {
+      setShowOptions(false);
+      setError(errorText(e));
+    }
+  };
+  /** Writes a choice that is still waiting for the changes to settle; the menu may be gone a moment later. */
+  const flushOptions = async () => {
+    if (!savingOptions.current) return;
+    clearTimeout(savingOptions.current);
+    savingOptions.current = null;
+    // Offline the choice still applied here; it just is not remembered.
+    await rpc({ type: 'frame:setGeneratorOptions', frameId, token, options: pendingOptions.current }).catch(() => {});
+  };
+  /** A changed setting shows a new password at once and is kept in the vault, for every other surface too. */
+  const changeOptions = (next: GeneratorOptions) => {
+    setGenOptions(next);
+    void generate(next);
+    pendingOptions.current = next;
+    if (savingOptions.current) clearTimeout(savingOptions.current);
+    savingOptions.current = setTimeout(() => void flushOptions(), SAVE_OPTIONS_AFTER_MS);
+  };
+  const unlock = async (e: FormEvent) => {
+    e.preventDefault();
+    const field = passwordRef.current;
+    if (!field?.value || unlocking) return;
+    setUnlocking(true);
+    setError(null);
+    try {
+      await rpc({ type: 'frame:unlock', frameId, token, password: field.value });
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+      field.select();
+    } finally {
+      setUnlocking(false);
+    }
+  };
+  /** Keys reach this frame only once the page frame moved the focus into it. */
+  const focusPassword = async () => {
+    await rpc({ type: 'frame:focus', frameId, token });
+    passwordRef.current?.focus();
   };
   const copy = async () => {
     if (generated === null) return;
     setError(null);
     if (!(await copyFromFrame(generated))) return setError(t.copyFailed);
     setCopied(true);
+    void flushOptions();
     // Like every copied secret: gone from the clipboard 30 seconds later.
     void rpc({ type: 'frame:copied', frameId, token }).catch(() => {});
   };
@@ -113,7 +165,11 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
     setError(null);
     try {
       if (o.kind === 'generate') await generate();
-      else if (o.kind === 'use') await rpc({ type: 'frame:useGenerated', frameId, token, password: generated });
+      else if (o.kind === 'use') {
+        await flushOptions(); // using the password closes this menu
+        await rpc({ type: 'frame:useGenerated', frameId, token, password: generated });
+      }
+      else if (o.kind === 'password') await focusPassword();
       else if (o.kind === 'unlock') await rpc({ type: 'frame:openUnlock', frameId, token });
       else await rpc({ type: data?.mode === 'profile' ? 'frame:fillProfile' : data?.mode === 'otp' ? 'frame:fillOtp' : data?.mode === 'card' ? 'frame:fillCard' : 'frame:fill', frameId, token, id: o.id });
     } catch (e) {
@@ -149,7 +205,27 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
     ref.current?.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' });
   }, [state.index]);
 
-  const close = () => void rpc({ type: 'frame:close', frameId, token }).catch(() => {});
+  const flush = useRef(flushOptions);
+  flush.current = flushOptions;
+  const close = useCallback(() => void flush.current().then(() => rpc({ type: 'frame:close', frameId, token })).catch(() => {}), [frameId, token]);
+  // Once the focus is in here (the master password was typed), the page no longer sees the keys to forward.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        return close();
+      }
+      // A field or a button under the keyboard handles its own keys.
+      if ((e.target as Element | null)?.closest?.('input, button')) return;
+      const key = e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowUp' ? 'up' : e.key === 'Enter' ? 'enter' : null;
+      if (!key) return;
+      e.preventDefault();
+      act({ type: 'key', key });
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [act, close]);
   const indexOf = (id: string) => options.findIndex((o) => o.id === id);
   const active = (id: string) => options[state.index]?.id === id;
   /** Props shared by every option button: highlighted like a selected row, inert until armed. */
@@ -159,7 +235,7 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
     onClick: () => act({ type: 'activate', index: indexOf(id) }),
     onMouseMove: () => !active(id) && act({ type: 'hover', index: indexOf(id) }),
   });
-  const enterLabel = !unlocked ? t.hintOpen : options[state.index]?.kind === 'generate' ? t.hintGenerate : options[state.index]?.kind === 'use' ? t.hintUse : t.hintFill;
+  const enterLabel = data?.status === 'locked' ? t.hintUnlock : !unlocked ? t.hintOpen : options[state.index]?.kind === 'generate' ? t.hintGenerate : options[state.index]?.kind === 'use' ? t.hintUse : t.hintFill;
 
   const generatePanel = (where: 'top' | 'bottom') => (
     <div className={where === 'top' ? 'border-b p-1.5' : 'border-t p-1.5'}>
@@ -206,7 +282,18 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
             <button type="button" aria-label={t.regenerate} title={t.regenerate} className="focus-ring flex size-8 items-center justify-center rounded-control border border-border-strong text-fg-muted hover:bg-surface-hover hover:text-fg" onClick={() => void generate()}>
               <RefreshCw size={14} />
             </button>
+            <button
+              type="button"
+              aria-label={t.generatorOptions}
+              title={t.generatorOptions}
+              aria-expanded={showOptions}
+              className={cx('focus-ring flex size-8 items-center justify-center rounded-control border border-border-strong hover:bg-surface-hover hover:text-fg', showOptions ? 'bg-accent-soft text-accent-text' : 'text-fg-muted')}
+              onClick={() => void toggleOptions()}
+            >
+              <SlidersHorizontal size={14} />
+            </button>
           </div>
+          {showOptions && genOptions && <GeneratorOptionsPanel value={genOptions} onChange={changeOptions} />}
         </div>
       )}
     </div>
@@ -254,24 +341,52 @@ export function Menu({ frameId, token }: { frameId: number; token: string }) {
               <p className="mt-0.5 text-ui text-fg-muted">{data.status === 'locked' ? t.menuLockedBody : t.menuSignedOutBody}</p>
             </div>
           </div>
-          <button
-            type="button"
-            {...option('unlock')}
-            className={cx(
-              'mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-control bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60',
-              active('unlock') && armed && 'ring-2 ring-ring ring-offset-2 ring-offset-surface-raised',
-            )}
-          >
-            {data.status === 'locked' ? <Lock size={15} /> : <LogIn size={15} />}
-            {data.status === 'locked' ? t.unlock : t.openExtension}
-          </button>
+          {data.status === 'locked' ? (
+            <>
+              <form className="mt-3 flex items-center gap-1.5" onSubmit={(e) => void unlock(e)}>
+                <input
+                  ref={passwordRef}
+                  type="password"
+                  data-testid="inpage-master-password"
+                  aria-label={t.masterPassword}
+                  placeholder={t.masterPassword}
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={unlocking}
+                  className={cx(
+                    'h-9 min-w-0 flex-1 rounded-control border border-border-strong bg-surface px-2.5 text-sm outline-none placeholder:text-fg-subtle focus:border-accent',
+                    active('password') && armed && 'ring-2 ring-ring ring-offset-2 ring-offset-surface-raised',
+                  )}
+                />
+                <button type="submit" disabled={unlocking} className="focus-ring flex h-9 shrink-0 items-center justify-center gap-2 rounded-control bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-60">
+                  {unlocking ? <Spinner size={14} /> : <Lock size={15} />}
+                  {unlocking ? t.unlocking : t.unlock}
+                </button>
+              </form>
+              <button type="button" className="focus-ring mt-2 rounded text-xs text-fg-subtle underline underline-offset-2 hover:text-fg" onClick={() => void rpc({ type: 'frame:openUnlock', frameId, token }).catch((e) => setError(errorText(e)))}>
+                {t.menuUnlockElsewhere}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              {...option('unlock')}
+              className={cx(
+                'mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-control bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60',
+                active('unlock') && armed && 'ring-2 ring-ring ring-offset-2 ring-offset-surface-raised',
+              )}
+            >
+              <LogIn size={15} />
+              {t.openExtension}
+            </button>
+          )}
         </div>
       )}
 
       {unlocked && data.mode === 'signup' && generatePanel('top')}
 
       {unlocked && (data.items.length > 0 || data.mode !== 'signup') && (
-        <ul className={cx('max-h-64 space-y-px overflow-y-auto p-1.5 transition-opacity duration-150', !armed && 'opacity-60')}>
+        <ul className={cx('space-y-px overflow-y-auto p-1.5 transition-opacity duration-150', showOptions && generated !== null ? 'max-h-24' : 'max-h-64', !armed && 'opacity-60')}>
           {data.items.length === 0 && <li className="px-2 py-3 text-ui text-fg-muted">{data.mode === 'profile' ? t.noProfiles : data.mode === 'otp' ? t.noTotp : data.mode === 'card' ? t.noCards : t.noMatches}</li>}
           {data.items.map((i) => (
             <li key={i.id}>

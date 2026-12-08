@@ -113,7 +113,7 @@ export async function getToken(opts?: { forceRefresh?: boolean }): Promise<strin
 
 export async function signOut(): Promise<void> {
   const { tokens, config } = await getLocal('tokens', 'config');
-  await removeLocal('tokens', 'account', 'snapshot', 'recent');
+  await removeLocal('tokens', 'account', 'snapshot', 'recent', 'kept');
   await removeSession('vaultKey');
   if (tokens && config) {
     // Best effort: end the refresh token server-side.
