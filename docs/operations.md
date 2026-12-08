@@ -221,7 +221,7 @@ Mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-ext
 2. Mở `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`), bật *Developer mode*, chọn *Load unpacked* rồi trỏ tới thư mục vừa giải nén.
 3. Bấm biểu tượng One Last Key, đăng nhập và mở khóa. Extension tự kết nối tới `https://onelastkey.com`; dùng máy chủ riêng thì bấm "Đổi máy chủ" và nhập `https://<tên miền>`.
 
-ID của extension cố định (`nppnocpnpddidnhpgpbjkmmcnmoooohk`) và đã được khai báo sẵn trong Keycloak.
+ID của extension cố định (`nppnocpnpddidnhpgpbjkmmcnmoooohk`) và đã được khai báo sẵn trong Keycloak. Bản trên Chrome Web Store có ID riêng (`mempjfbmfkmmclhkkimildfjnliingbn`), cũng đã khai báo trong client `vault-extension`.
 
 ### Tải lên cửa hàng extension (Chrome Web Store, Edge Add-ons)
 

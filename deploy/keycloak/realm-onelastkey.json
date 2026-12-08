@@ -77,14 +77,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "chrome-extension://nppnocpnpddidnhpgpbjkmmcnmoooohk/callback.html"
+        "chrome-extension://nppnocpnpddidnhpgpbjkmmcnmoooohk/callback.html",
+        "chrome-extension://mempjfbmfkmmclhkkimildfjnliingbn/callback.html"
       ],
       "webOrigins": [
-        "chrome-extension://nppnocpnpddidnhpgpbjkmmcnmoooohk"
+        "chrome-extension://nppnocpnpddidnhpgpbjkmmcnmoooohk",
+        "chrome-extension://mempjfbmfkmmclhkkimildfjnliingbn"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "chrome-extension://nppnocpnpddidnhpgpbjkmmcnmoooohk/callback.html"
+        "post.logout.redirect.uris": "chrome-extension://nppnocpnpddidnhpgpbjkmmcnmoooohk/callback.html##chrome-extension://mempjfbmfkmmclhkkimildfjnliingbn/callback.html"
       },
       "optionalClientScopes": [
         "offline_access",
