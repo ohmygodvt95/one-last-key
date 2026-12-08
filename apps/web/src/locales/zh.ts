@@ -80,6 +80,7 @@ export const landingZh: typeof landingVi = {
   ],
   ctaTitle: '记住一个，忘掉其余。',
   terms: '条款与隐私',
+  contact: '联系我们',
 };
 
 export const guideZh: GuideText = {

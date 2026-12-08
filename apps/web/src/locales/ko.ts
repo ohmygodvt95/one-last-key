@@ -80,6 +80,7 @@ export const landingKo: typeof landingVi = {
   ],
   ctaTitle: '하나만 기억하세요. 나머지는 잊으세요.',
   terms: '이용약관 및 개인정보',
+  contact: '문의하기',
 };
 
 export const guideKo: GuideText = {

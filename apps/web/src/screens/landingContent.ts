@@ -83,6 +83,7 @@ export const landingVi = {
   ],
   ctaTitle: 'Nhớ một. Quên phần còn lại.',
   terms: 'Điều khoản & quyền riêng tư',
+  contact: 'Liên hệ',
 };
 
 export const landingEn: typeof landingVi = {
@@ -161,4 +162,5 @@ export const landingEn: typeof landingVi = {
   ],
   ctaTitle: 'Remember one. Forget the rest.',
   terms: 'Terms & privacy',
+  contact: 'Contact',
 };

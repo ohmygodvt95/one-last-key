@@ -10,6 +10,24 @@
 		reverse_proxy {$API_UPSTREAM:api:8080}
 	}
 
+	# The contact form (apps/web/public/contact.html): a static page outside the app, the one place
+	# HubSpot's script may run. Its CSP lets in the HubSpot loader, the form's own frame and the
+	# reCAPTCHA HubSpot uses on submit; nothing of the vault runs here.
+	@contact path /contact /contact.html /contact.js
+	handle @contact {
+		root * /srv
+		rewrite /contact /contact.html
+		file_server
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self' https://js-na2.hsforms.net https://www.google.com/recaptcha/ https://google.com/recaptcha/ https://recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/; frame-src https://js-na2.hsforms.net https://www.google.com/recaptcha/ https://google.com/recaptcha/ https://recaptcha.net/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://forms-na2.hsforms.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Cache-Control "no-cache"
+		}
+	}
+
 	handle {
 		root * /srv
 		try_files {path} /index.html

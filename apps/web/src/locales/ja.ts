@@ -80,6 +80,7 @@ export const landingJa: typeof landingVi = {
   ],
   ctaTitle: 'ひとつだけ覚えて、あとは忘れる。',
   terms: '利用規約とプライバシー',
+  contact: 'お問い合わせ',
 };
 
 export const guideJa: GuideText = {

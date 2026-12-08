@@ -80,6 +80,7 @@ export const landingEs: typeof landingVi = {
   ],
   ctaTitle: 'Recuerda una. Olvida el resto.',
   terms: 'Términos y privacidad',
+  contact: 'Contacto',
 };
 
 export const guideEs: GuideText = {

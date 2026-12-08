@@ -4,7 +4,7 @@ import { SIGNIN_PATH } from '../boot/hint';
 import { Preferences } from '../components/Preferences';
 import { ItemAvatar, Logo, LogoTile, cx } from '../components/ui';
 import { useT } from '../i18n';
-import { EXTENSION_URL } from '../links';
+import { CONTACT_PATH, EXTENSION_URL } from '../links';
 import shotSizes from './shots/shots.json';
 
 /*
@@ -379,6 +379,9 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
           <nav className="flex gap-5">
             <a href="/privacy" className="hover:text-fg">
               {L.terms}
+            </a>
+            <a href={CONTACT_PATH} target="_blank" rel="noopener noreferrer" className="hover:text-fg">
+              {L.contact}
             </a>
           </nav>
         </div>

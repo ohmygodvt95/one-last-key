@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Liên hệ — One Last Key</title>
+    <link rel="icon" href="/favicon.ico" />
+    <!--
+      The contact form, a HubSpot embed. This page is deliberately not part of the app: HubSpot's
+      script runs here and nowhere else, under its own CSP (deploy/Caddyfile, "/contact"), and the
+      app always opens it in a new tab. contact.js only picks the language and theme.
+    -->
+    <script src="/contact.js"></script>
+    <style>
+      :root { --bg: #f6f7f9; --card: #fff; --fg: #131821; --muted: #5b6474; --line: #e3e6ec; --gold: #a87b1d; }
+      html.dark { --bg: #0d1117; --card: #161b22; --fg: #e8ebf0; --muted: #9aa3b2; --line: #2b3240; --gold: #d6ad4d; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 Inter, 'Segoe UI', Roboto, 'Noto Sans', 'Hiragino Sans', 'Apple SD Gothic Neo', 'PingFang SC', sans-serif; }
+      header { max-width: 760px; margin: 0 auto; padding: 18px 16px; display: flex; align-items: center; gap: 10px; font-weight: 650; }
+      header img { width: 28px; height: 28px; border-radius: 7px; }
+      header a { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+      main { max-width: 760px; margin: 0 auto; padding: 8px 16px 64px; }
+      .back { color: var(--muted); text-decoration: none; font-size: 14px; }
+      .back:hover { color: var(--fg); }
+      h1 { font-size: 30px; letter-spacing: -0.02em; margin: 14px 0 6px; }
+      p { margin: 0; color: var(--muted); }
+      .warn { margin-top: 10px; color: var(--gold); font-weight: 550; }
+      .card { margin-top: 24px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 8px; min-height: 420px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/icon-192.png" alt="" />One Last Key</a>
+    </header>
+    <main>
+      <a class="back" href="/" data-t="back">← Về One Last Key</a>
+      <h1 data-t="title">Liên hệ</h1>
+      <p data-t="lead">Gửi câu hỏi, góp ý hoặc báo lỗi. Chúng tôi trả lời qua email.</p>
+      <p class="warn" data-t="warn">Đừng bao giờ gửi master password hay bất kỳ mật khẩu nào qua form này.</p>
+      <div class="card">
+        <div class="hs-form-frame" data-region="na2" data-form-id="640b9cd9-ed99-4980-beec-8ae26bc144b0" data-portal-id="248290228"></div>
+      </div>
+    </main>
+    <script src="https://js-na2.hsforms.net/forms/embed/248290228.js" defer></script>
+  </body>
+</html>

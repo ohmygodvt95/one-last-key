@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Preferences } from '../components/Preferences';
 import { LogoTile } from '../components/ui';
 import { useT } from '../i18n';
+import { CONTACT_PATH } from '../links';
 
 export const PRIVACY_PATH = '/privacy';
 
@@ -30,6 +31,9 @@ export function Privacy() {
             </section>
           ))}
         </div>
+        <a href={CONTACT_PATH} target="_blank" rel="noopener noreferrer" className="mt-10 inline-block font-medium underline underline-offset-4 hover:text-fg">
+          {t.landing.contact}
+        </a>
       </main>
     </div>
   );

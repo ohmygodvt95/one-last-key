@@ -48,6 +48,11 @@ describe('Landing', () => {
     expect(screen.getAllByText(/khóa khôi phục/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/mã khôi phục/)).toBeNull();
     expect(screen.getByRole('link', { name: /điều khoản/i }).getAttribute('href')).toBe('/privacy');
+    // The contact form runs HubSpot's script, so it lives on a page of its own, opened in its own tab.
+    const contact = screen.getByRole('link', { name: 'Liên hệ' });
+    expect(contact.getAttribute('href')).toBe('/contact');
+    expect(contact.getAttribute('target')).toBe('_blank');
+    expect(contact.getAttribute('rel')).toBe('noopener noreferrer');
     // The extension is a file this site serves.
     expect(screen.getByRole('link', { name: 'Tải extension' }).getAttribute('href')).toBe('/downloads/one-last-key-extension.zip');
   });
@@ -136,5 +141,8 @@ describe('Privacy', () => {
     // Deleting the vault does not remove the sign-in account; say who to ask.
     expect(screen.getByText(/hãy liên hệ chúng tôi/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /quay lại/i }).getAttribute('href')).toBe('/');
+    const contact = screen.getByRole('link', { name: 'Liên hệ' });
+    expect(contact.getAttribute('href')).toBe('/contact');
+    expect(contact.getAttribute('rel')).toBe('noopener noreferrer');
   });
 });

@@ -75,6 +75,11 @@ function staticPage(): Plugin {
     },
     configureServer(s) {
       server = s;
+      // The contact page is a static file (public/contact.html); in production Caddy maps /contact to it.
+      s.middlewares.use((req, _res, next) => {
+        if (req.url?.split('?')[0] === '/contact') req.url = '/contact.html';
+        next();
+      });
       s.middlewares.use((req, res, next) => {
         if (req.url?.split('?')[0] !== BOOT_DEV_PATH) return next();
         bootCode().then(
