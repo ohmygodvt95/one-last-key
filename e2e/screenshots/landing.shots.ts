@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { type BrowserContext, type Locator, type Page, test as base, chromium, expect } from '@playwright/test';
-import { SERVER, popupUrl, unlockPopup } from '../extension';
-import { createVault, listItem, nav, resetDb, signIn } from '../helpers';
+import { SERVER, popupUrl } from '../extension';
+import { MASTER, createVault, listItem, nav, resetDb, signIn } from '../helpers';
 
 /*
  * The screenshots shown on the landing page. From the repo root, with the dev stack running and
@@ -15,6 +15,10 @@ import { createVault, listItem, nav, resetDb, signIn } from '../helpers';
  * optimize.mjs then writes AVIF + WebP files at 1x and 2x, with their sizes in shots.json, to
  * apps/web/src/screens/shots. Landing.tsx reads that folder, so the page follows by itself.
  * Nothing here is a real brand, person or number: keep it that way when adding entries.
+ *
+ * The pictures are in English and the landing page shows them for every language. The vault is set
+ * up in Vietnamese (the helpers speak it), then switched to English before the first picture; the
+ * browser locale is English, so the extension is too.
  */
 
 const HERE = import.meta.dirname;
@@ -23,18 +27,18 @@ const RAW = resolve(HERE, '.raw');
 const EXT_PATH = resolve(HERE, '../../apps/extension/dist');
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
 /** The invented shop whose sign-in page the extension is shown on; served from demo-site.html, never from the network. */
-const SHOP = 'https://hoamai.example/dang-nhap';
+const SHOP = 'https://maplelane.example/sign-in';
 const SCHEMES = ['light', 'dark'] as const;
 type Scheme = (typeof SCHEMES)[number];
 
 /** Chromium with the extension, at 2 device pixels per CSS pixel so the 2x files are real. */
-const toastGone = (page: Page) => expect(page.getByRole('status').filter({ hasText: /Đã lưu|Đã nhập/ })).toHaveCount(0);
+const toastGone = (page: Page) => expect(page.getByRole('status').filter({ hasText: /Đã lưu|Đã nhập|Saved|Imported/ })).toHaveCount(0);
 
 const test = base.extend<{ context: BrowserContext }>({
   context: async ({}, use) => {
     const ctx = await chromium.launchPersistentContext('', {
       channel: 'chromium',
-      locale: 'vi-VN',
+      locale: 'en-US',
       headless: true,
       baseURL: BASE_URL,
       deviceScaleFactor: 2,
@@ -91,39 +95,46 @@ test('landing page screenshots', async ({ context }) => {
   resetDb();
 
   // --- A vault with invented entries: imported in one go, then a few tags by hand ---------------
+  // The web vault starts in Vietnamese for the helpers; the browser alone would pick English.
+  await context.addInitScript(() => {
+    if (location.port && !localStorage.getItem('lang')) localStorage.setItem('lang', 'vi');
+  });
   const web = await context.newPage();
   await signIn(web);
   await createVault(web);
   // Only now: Keycloak's sign-in does not survive request interception in this kind of browser context.
   await mockBreaches(context);
-  await context.route('https://hoamai.example/**', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: readFileSync(join(HERE, 'demo-site.html')) }));
+  await context.route('https://maplelane.example/**', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: readFileSync(join(HERE, 'demo-site.html')) }));
   await nav(web).getByRole('button', { name: 'Cài đặt' }).click();
   await web.locator('#import-file').setInputFiles(join(HERE, 'demo-vault.json'));
   await expect(web.getByTestId('import-preview')).toBeVisible();
   await web.getByRole('button', { name: 'Nhập', exact: true }).click();
   await expect(web.getByTestId('import-result')).toContainText('Đã nhập 14');
   await nav(web).getByRole('button', { name: /^Tất cả/ }).click();
-  await addTags(web, /^Email/, ['Quan trọng']);
-  await addTags(web, /^Wi-Fi nhà/, ['Gia đình']);
-  await addTags(web, /^Điện, nước/, ['Gia đình']);
-  await addTags(web, /^Ngân hàng/, ['Quan trọng']);
+  await addTags(web, /^Email/, ['Important']);
+  await addTags(web, /^Home Wi-Fi/, ['Family']);
+  await addTags(web, /^Utilities/, ['Family']);
+  await addTags(web, /^Bank/, ['Important']);
+  await web.getByRole('button', { name: /^Tài khoản:/ }).click();
+  await web.getByRole('menuitem', { name: 'English' }).click();
+  await expect(nav(web).getByRole('button', { name: /^All items/ })).toBeVisible();
 
   // --- Web vault: an open login with its 2FA code ------------------------------------------------
-  await listItem(web, /^Email/).click();
+  await web.getByRole('region', { name: 'All items' }).getByRole('button', { name: /^Email/ }).click();
   await expect(web.getByTestId('totp-code')).toBeVisible();
   await toastGone(web);
   await web.mouse.move(1199, 749);
   await shoot('vault', web);
 
   // --- Password health, with the weak, reused and leaked ones found ------------------------------
-  await nav(web).getByRole('button', { name: 'Kiểm tra mật khẩu' }).click();
+  await nav(web).getByRole('button', { name: 'Password health' }).click();
   await expect(web.getByTestId('health-score')).toBeVisible();
-  await expect(web.getByTestId('pwned-results')).toContainText('Mạng xã hội');
+  await expect(web.getByTestId('pwned-results')).toContainText('Social network');
   await web.mouse.move(1199, 749);
   await shoot('health', web, web.getByRole('main'));
 
   // --- Generator ---------------------------------------------------------------------------------
-  await nav(web).getByRole('button', { name: 'Tạo mật khẩu' }).click();
+  await nav(web).getByRole('button', { name: 'Generate password' }).click();
   const generator = web.getByRole('dialog');
   await expect(generator).toBeVisible();
   await shoot('generator', web, generator);
@@ -134,16 +145,18 @@ test('landing page screenshots', async ({ context }) => {
   const first = await context.newPage();
   await first.setViewportSize(POPUP);
   await first.goto(popupUrl);
-  await first.getByLabel('Địa chỉ máy chủ').fill(SERVER);
-  await first.getByRole('button', { name: 'Kết nối' }).click();
+  await first.getByLabel('Server address').fill(SERVER);
+  await first.getByRole('button', { name: 'Connect' }).click();
   const authTab = context.waitForEvent('page');
-  await first.getByRole('button', { name: 'Đăng nhập' }).click();
+  await first.getByRole('button', { name: 'Sign in' }).click();
   const tab = await authTab;
   if (!tab.isClosed()) await tab.waitForEvent('close');
   const locked = await context.newPage(); // the first popup closed itself when the sign-in started
   await locked.goto(popupUrl);
-  await expect(locked.getByRole('heading', { name: 'Mở khóa kho' })).toBeVisible();
-  await unlockPopup(locked);
+  await expect(locked.getByRole('heading', { name: 'Unlock your vault' })).toBeVisible();
+  await locked.getByLabel('Master password').fill(MASTER);
+  await locked.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(locked.getByRole('searchbox')).toBeVisible();
   await locked.close();
 
   // --- The menu inside a sign-in field of the invented shop --------------------------------------
@@ -157,7 +170,7 @@ test('landing page screenshots', async ({ context }) => {
       await shop.keyboard.press('Escape');
       await shop.locator('#email').click();
       await shop.locator('[data-mp-icon]').first().click();
-      await expect(shop.frameLocator('iframe[data-mp-menu]').getByText('Cửa hàng trực tuyến').first()).toBeVisible();
+      await expect(shop.frameLocator('iframe[data-mp-menu]').getByText('Online shop').first()).toBeVisible();
       await shop.mouse.move(700, 470);
     },
   });
@@ -171,8 +184,8 @@ test('landing page screenshots', async ({ context }) => {
   await shoot('popup', popup, popup, {
     before: async () => {
       await popup.reload(); // the popup takes its colours when it opens
-      await popup.getByRole('tab', { name: 'Tất cả' }).click();
-      await popup.getByRole('button', { name: /^Cá nhân/ }).click();
+      await popup.getByRole('tab', { name: 'All items' }).click();
+      await popup.getByRole('button', { name: /^Personal/ }).click();
       await expect(popup.getByTestId('popup-item').nth(4)).toBeVisible();
       await popup.mouse.move(350, 550);
     },

@@ -1,5 +1,7 @@
 import { type BrowserContext, type Page, expect, test } from '@playwright/test';
 import { createVault, resetDb, signIn, unlock } from './helpers';
+import { landingEs } from '../apps/web/src/locales/es';
+import { landingJa } from '../apps/web/src/locales/ja';
 
 // The landing page is real HTML in index.html (apps/web/vite.config.ts): a visitor sees it before
 // any script has run, the app takes over without anything moving, and someone who is signed in
@@ -309,5 +311,25 @@ test('English and dark are right on the first frame for people who chose them', 
   release();
   await booted(page);
   expect(await page.getByRole('heading', { level: 1, name: TITLE_EN }).boundingBox()).toEqual(before);
+  await ctx.close();
+});
+
+test("without a saved choice, the browser's language picks the landing page on the first frame", async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  const release = await holdApp(page);
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByRole('heading', { level: 1, name: landingJa.title })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('ja');
+  release();
+  await booted(page);
+  await expect(page.getByRole('heading', { level: 1, name: landingJa.title })).toBeVisible();
+  // Picked from the menu, a language sticks over the browser's.
+  await page.getByRole('button', { name: /言語|Language/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Español' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: landingEs.title })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: landingEs.title })).toBeVisible();
   await ctx.close();
 });

@@ -138,7 +138,7 @@ Trang chủ (`/`) là HTML tĩnh: khi build (và cả trên dev server), `apps/w
 
 ### Ảnh chụp màn hình trên trang chủ
 
-Các ảnh trên trang chủ là ảnh chụp ứng dụng thật với dữ liệu bịa (`e2e/screenshots/demo-vault.json`: tên chung chung, tên miền `.example`, không có thương hiệu hay người thật). Sau khi đổi giao diện, chụp lại bằng một lệnh, với stack dev đang chạy và extension đã build cho e2e (cùng các biến `E2E_*` như phần Kiểm thử):
+Các ảnh trên trang chủ là ảnh chụp ứng dụng thật với dữ liệu bịa (`e2e/screenshots/demo-vault.json`: tên chung chung, tên miền `.example`, không có thương hiệu hay người thật). Ảnh chụp giao diện tiếng Anh và dùng chung cho mọi ngôn ngữ của trang. Sau khi đổi giao diện, chụp lại bằng một lệnh, với stack dev đang chạy và extension đã build cho e2e (cùng các biến `E2E_*` như phần Kiểm thử):
 
 ```bash
 pnpm --filter extension build:e2e && pnpm screenshots
@@ -146,7 +146,7 @@ pnpm --filter extension build:e2e && pnpm screenshots
 
 Lệnh này xóa dữ liệu của app trong database dev, tạo kho mẫu, chụp kho web, màn hình kiểm tra mật khẩu, trình tạo mật khẩu, menu của extension trên trang đăng nhập của một cửa hàng bịa (`e2e/screenshots/demo-site.html`) và popup của extension, ở giao diện sáng và tối (`e2e/screenshots/landing.shots.ts`). Sau đó `e2e/screenshots/optimize.mjs` ghi ra `apps/web/src/screens/shots/`: mỗi ảnh có bản AVIF và WebP ở 1x và 2x, kèm kích thước trong `shots.json`. `Landing.tsx` đọc thư mục đó nên không phải sửa code; nếu nội dung ảnh đổi (số điểm, số tài khoản), sửa mô tả ảnh (`shots`) trong `apps/web/src/screens/landingContent.ts`. Đặt `SHOT_RAW_DIR=<thư mục>` để giữ lại ảnh PNG gốc.
 
-Nội dung trang chủ nằm trong `landingContent.ts` (tiếng Việt và tiếng Anh). Trang chỉ được nói những gì sản phẩm làm được: tự điền chỉ có trong extension cho trình duyệt Chromium trên máy tính, chưa có chia sẻ theo nhóm hay ứng dụng di động, mỗi tài khoản có giới hạn số mục (`MAX_ITEMS_PER_USER`). Chuyển động trên trang gắn với vị trí cuộn hoặc con trỏ (`apps/web/src/index.css`), không chạy lúc trang được dựng, để không lặp lại khi app thay thế HTML tĩnh.
+Nội dung trang chủ nằm trong `landingContent.ts` (tiếng Việt và tiếng Anh); các ngôn ngữ khác (tiếng Nhật, Hàn, Tây Ban Nha, Trung giản thể) nằm trong `apps/web/src/locales/`, cùng với bản dịch giao diện và hướng dẫn. Danh sách ngôn ngữ ở `apps/web/src/langs.ts`; người chưa chọn ngôn ngữ thấy ngôn ngữ của trình duyệt nếu app có, còn lại là tiếng Việt. Extension có bản dịch tương ứng trong `apps/extension/src/locales/` và `public/_locales/`, và theo ngôn ngữ của trình duyệt. Trang chỉ được nói những gì sản phẩm làm được: tự điền chỉ có trong extension cho trình duyệt Chromium trên máy tính, chưa có chia sẻ theo nhóm hay ứng dụng di động, mỗi tài khoản có giới hạn số mục (`MAX_ITEMS_PER_USER`). Chuyển động trên trang gắn với vị trí cuộn hoặc con trỏ (`apps/web/src/index.css`), không chạy lúc trang được dựng, để không lặp lại khi app thay thế HTML tĩnh.
 
 Nút "Tải extension" trỏ tới `/downloads/one-last-key-extension.zip`: file này được build và đóng gói sẵn trong image web (`apps/web/Dockerfile`), không có trên dev server.
 

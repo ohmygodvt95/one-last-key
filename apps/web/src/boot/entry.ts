@@ -3,7 +3,7 @@
 // show the right piece of the HTML that is already in the page:
 //   class "no-js" removed   scripts run here
 //   class "dark"            the saved theme, or the system's
-//   lang                    the saved language
+//   lang                    the saved language, else the browser's (if the app has it)
 //   data-view               "landing" (the static landing page) or "app" (a quiet splash)
 // If this file fails to load, the page stays in its no-JS form (the Vietnamese landing page) and
 // the app replaces it once it has started.

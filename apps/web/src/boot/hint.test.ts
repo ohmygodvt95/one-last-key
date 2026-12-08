@@ -58,13 +58,23 @@ describe('signinIntent', () => {
 
 describe('boot preferences', () => {
   it('reads the same keys as the app', () => {
-    expect(bootLang(memory())).toBe('vi');
-    expect(bootLang(memory({ lang: 'en' }))).toBe('en');
-    expect(bootLang(broken)).toBe('vi');
+    expect(bootLang(memory(), [])).toBe('vi');
+    expect(bootLang(memory({ lang: 'en' }), [])).toBe('en');
+    expect(bootLang(memory({ lang: 'ja' }), ['vi-VN'])).toBe('ja');
+    expect(bootLang(broken, [])).toBe('vi');
     expect(bootDark(true, memory())).toBe(true);
     expect(bootDark(false, memory())).toBe(false);
     expect(bootDark(false, memory({ theme: 'dark' }))).toBe(true);
     expect(bootDark(true, memory({ theme: 'light' }))).toBe(false);
     expect(bootDark(true, broken)).toBe(true);
+  });
+
+  it('without a saved language, takes the first browser language the app has, else Vietnamese', () => {
+    expect(bootLang(memory(), ['ko-KR', 'en-US'])).toBe('ko');
+    expect(bootLang(memory(), ['fr-FR', 'es-MX'])).toBe('es');
+    expect(bootLang(memory(), ['zh-TW'])).toBe('zh');
+    expect(bootLang(memory(), ['ja'])).toBe('ja');
+    expect(bootLang(memory(), ['fr-FR', 'de'])).toBe('vi');
+    expect(bootLang(memory({ lang: 'xx' }), ['en-GB'])).toBe('en');
   });
 });

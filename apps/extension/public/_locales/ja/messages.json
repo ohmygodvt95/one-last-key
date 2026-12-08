@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "One Last Key"
+  },
+  "extDescription": {
+    "message": "必要な鍵は、これが最後。すべてのパスワードを記憶し、自動入力します。エンドツーエンド暗号化。無料。"
+  },
+  "commandOpenMenu": {
+    "message": "フォーカス中の入力欄の自動入力メニューを開く"
+  }
+}

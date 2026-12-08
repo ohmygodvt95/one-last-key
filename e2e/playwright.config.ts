@@ -12,6 +12,8 @@ export default defineConfig({
   webServer: { command: 'node sites/serve.mjs', url: `http://127.0.0.1:${process.env.E2E_SITE_A_PORT ?? '8090'}/`, reuseExistingServer: true },
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173',
+    // The app follows the browser's language when none was picked; the specs are written in Vietnamese.
+    locale: 'vi-VN',
     launchOptions: {
       ...(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}),
       // The vault checks passwords against Have I Been Pwned by itself. Tests never reach the real

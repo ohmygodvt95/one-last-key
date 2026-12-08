@@ -1,6 +1,7 @@
 import { Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { getLang, setLang, useT } from '../i18n';
+import { LANGS, LANG_NAMES } from '../langs';
 import { type Theme, getTheme, setTheme } from '../theme';
 import { IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from './ui';
 
@@ -21,9 +22,9 @@ export function Preferences() {
       }
     >
       <MenuLabel>{t.language}</MenuLabel>
-      {(['vi', 'en'] as const).map((l) => (
+      {LANGS.map((l) => (
         <MenuItem key={l} checked={lang === l} onSelect={() => setLang(l)}>
-          {l === 'vi' ? 'Tiếng Việt' : 'English'}
+          <span lang={l}>{LANG_NAMES[l]}</span>
         </MenuItem>
       ))}
       <MenuSeparator />

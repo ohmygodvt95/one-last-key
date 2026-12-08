@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "One Last Key"
+  },
+  "extDescription": {
+    "message": "마지막으로 필요한 단 하나의 열쇠: 모든 비밀번호를 기억하고 대신 입력해 주며, 종단 간 암호화됩니다. 무료."
+  },
+  "commandOpenMenu": {
+    "message": "포커스된 입력란의 자동 입력 메뉴 열기"
+  }
+}

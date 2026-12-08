@@ -1,5 +1,6 @@
 // What the page should look like before the app has loaded. Shared by the tiny boot script
 // (boot/entry.ts, which runs before first paint) and by the app, so both always agree.
+import { type Lang, isLang, matchLang } from '../langs';
 
 /**
  * "This browser was signed in the last time the app looked." A plain flag in localStorage:
@@ -56,12 +57,23 @@ export function signinIntent(pathname: string, search: string): { viaGoogle: boo
   return { viaGoogle: new URLSearchParams(search).get('form') !== '1' };
 }
 
-export function bootLang(s: Store | null = store()): 'vi' | 'en' {
+function browserLangs(): readonly string[] {
   try {
-    return s?.getItem('lang') === 'en' ? 'en' : 'vi';
+    return navigator.languages?.length ? navigator.languages : [navigator.language];
   } catch {
-    return 'vi';
+    return [];
   }
+}
+
+/** The language the person picked, else the first browser language the app has, else Vietnamese. */
+export function bootLang(s: Store | null = store(), prefs: readonly string[] = browserLangs()): Lang {
+  let saved: string | null = null;
+  try {
+    saved = s?.getItem('lang') ?? null;
+  } catch {
+    /* storage blocked */
+  }
+  return isLang(saved) ? saved : (matchLang(prefs) ?? 'vi');
 }
 
 export function bootDark(systemDark: boolean, s: Store | null = store()): boolean {

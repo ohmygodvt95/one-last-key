@@ -1,3 +1,9 @@
+import { type Lang, pickLang } from './langs';
+import { es } from './locales/es';
+import { ja } from './locales/ja';
+import { ko } from './locales/ko';
+import { zh } from './locales/zh';
+
 const vi = {
   appName: 'One Last Key',
   loading: 'Đang tải…',
@@ -392,8 +398,9 @@ const en: Dict = {
 };
 
 // The browser UI language picks the dictionary; Vietnamese is the default.
-export const lang: 'vi' | 'en' = navigator.language.toLowerCase().startsWith('en') ? 'en' : 'vi';
-export const t: Dict = lang === 'en' ? en : vi;
+export const lang: Lang = pickLang([navigator.language]);
+const dicts: Record<Lang, Dict> = { vi, en, ja, ko, es, zh };
+export const t: Dict = dicts[lang];
 
 /** A sentence a person can act on; raw codes and stack-trace text never reach the UI. */
 export const errorText = (e: unknown) => {

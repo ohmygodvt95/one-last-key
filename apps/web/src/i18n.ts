@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { guideEn, guideVi, tourEn, tourVi } from './guide/content';
+import { type Lang, isLang } from './langs';
+import { es } from './locales/es';
+import { ja } from './locales/ja';
+import { ko } from './locales/ko';
+import { zh } from './locales/zh';
 import { landingEn, landingVi } from './screens/landingContent';
 
 const vi = {
@@ -862,15 +867,19 @@ const en: Dict = {
   tour: tourEn,
 };
 
-export type Lang = 'vi' | 'en';
-export const dicts: Record<Lang, Dict> = { vi, en };
+export type { Lang } from './langs';
+export const dicts: Record<Lang, Dict> = { vi, en, ja, ko, es, zh };
 
+/** The saved choice, else what the boot script picked from the browser (html lang), else Vietnamese. */
 function readLang(): Lang {
   try {
-    return localStorage.getItem('lang') === 'en' ? 'en' : 'vi';
+    const saved = localStorage.getItem('lang');
+    if (isLang(saved)) return saved;
   } catch {
-    return 'vi';
+    /* storage blocked */
   }
+  const picked = typeof document === 'undefined' ? '' : document.documentElement.lang;
+  return isLang(picked) ? picked : 'vi';
 }
 
 let lang: Lang = readLang();

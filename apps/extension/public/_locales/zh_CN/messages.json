@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "One Last Key"
+  },
+  "extDescription": {
+    "message": "你需要的最后一把钥匙：记住每个密码，为你自动填充，端到端加密。免费。"
+  },
+  "commandOpenMenu": {
+    "message": "为当前聚焦的输入框打开填充菜单"
+  }
+}

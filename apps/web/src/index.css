@@ -9,7 +9,7 @@ body,
 
 /*
  * Before the app has started, #root holds ready-made HTML (src/prerender.tsx): the landing page
- * in both languages and the splash. The boot script (src/boot/entry.ts) marks <html> before first
+ * in every language (one block each, langs.ts) and the splash. The boot script (src/boot/entry.ts) marks <html> before first
  * paint and these rules show exactly one block; `display: contents` makes it lay out as if it
  * were #root's own child, like the app's screens, so nothing moves when the app replaces it.
  * Without JavaScript the class "no-js" stays and the Vietnamese landing page shows.
@@ -20,6 +20,10 @@ body,
 html.no-js [data-static='landing'][lang='vi'],
 html[data-view='landing'][lang='vi'] [data-static='landing'][lang='vi'],
 html[data-view='landing'][lang='en'] [data-static='landing'][lang='en'],
+html[data-view='landing'][lang='ja'] [data-static='landing'][lang='ja'],
+html[data-view='landing'][lang='ko'] [data-static='landing'][lang='ko'],
+html[data-view='landing'][lang='es'] [data-static='landing'][lang='es'],
+html[data-view='landing'][lang='zh'] [data-static='landing'][lang='zh'],
 html[data-view='app'] [data-static='splash'] {
   display: contents;
 }

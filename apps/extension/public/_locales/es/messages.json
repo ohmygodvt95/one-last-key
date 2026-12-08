@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "One Last Key"
+  },
+  "extDescription": {
+    "message": "La última llave que necesitarás: recuerda cada contraseña, la rellena por ti, con cifrado de extremo a extremo. Gratis."
+  },
+  "commandOpenMenu": {
+    "message": "Abrir el menú de autocompletar del campo activo"
+  }
+}
