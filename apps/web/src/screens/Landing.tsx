@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Check, ChevronDown, CreditCard, Download, Infinity as InfinityIcon, KeyRound, Lock, LogIn, MousePointerClick, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, CreditCard, Download, Infinity as InfinityIcon, KeyRound, Lock, LogIn, MousePointerClick, ShieldCheck, Timer, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SIGNIN_PATH } from '../boot/hint';
 import { Preferences } from '../components/Preferences';
@@ -137,7 +137,7 @@ const primary = 'h-12 bg-primary px-6 text-md text-on-primary shadow-raised hove
 /** The width a screenshot is laid out at when it shares a row with text. */
 const HALF = '(min-width: 1024px) 544px, calc(100vw - 2rem)';
 
-const BENEFIT_ICONS = [KeyRound, MousePointerClick, ShieldCheck];
+const BENEFIT_ICONS = [KeyRound, MousePointerClick, ShieldCheck, Timer];
 const FREE_ICONS = [CreditCard, LogIn, InfinityIcon];
 
 /** `googleLogin` is null until the server's configuration is known (always, in the static HTML). */
@@ -163,6 +163,14 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
       </Window>
       <div className="olk-lift absolute right-0 bottom-0 w-[44%] max-w-56 overflow-hidden rounded-2xl border border-border shadow-overlay">
         <Shot name="generator" alt={L.shots.generator} sizes="(min-width: 640px) 224px, 44vw" />
+      </div>
+    </div>,
+    <div key="authenticator" className="relative pb-10 sm:pl-10 sm:pb-16">
+      <Window url="onelastkey.com" className="olk-lift">
+        <Shot name="authenticator" alt={L.shots.authenticator} sizes={HALF} />
+      </Window>
+      <div className="olk-lift absolute bottom-0 left-0 w-[44%] max-w-56 overflow-hidden rounded-2xl border border-border shadow-overlay">
+        <Shot name="codes" alt={L.shots.codes} sizes="(min-width: 640px) 224px, 44vw" />
       </div>
     </div>,
   ];

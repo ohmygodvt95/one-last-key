@@ -128,7 +128,7 @@ test('without JavaScript the landing page is complete: content, logo, links, met
         shown: shown.map((i) => [/-(light|dark)@[12]x\.(avif|webp)/.exec(i.currentSrc)?.[1], i.naturalWidth > 0, Math.abs(i.clientWidth / i.clientHeight - i.naturalWidth / i.naturalHeight) < 0.01]),
       };
     });
-    expect(shots.total).toBe(12);
+    expect(shots.total).toBe(16); // 8 pictures (the popup twice), light and dark
     expect(shots.sized).toBe(true);
     expect(shots.shown.length).toBeGreaterThanOrEqual(5);
     for (const s of shots.shown) expect(s).toEqual([scheme, true, true]);

@@ -11,6 +11,8 @@ services:
       SSO_DOMAIN: ${SSO_DOMAIN:-sso.${DOMAIN}}
       SSO_ORIGIN: https://${SSO_DOMAIN:-sso.${DOMAIN}}
       ADMIN_ALLOW_CIDR: ${ADMIN_ALLOW_CIDR:-127.0.0.1/32}
+      # With GTM_ID set, the CSP lets in Google Tag Manager and Google Analytics (deploy/Caddyfile).
+      GTM_CSP: ${GTM_ID:+https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com}
     ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
     volumes:
       - caddy-data:/data
@@ -33,6 +35,10 @@ services:
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
       MAX_ITEMS_PER_USER: ${MAX_ITEMS_PER_USER:-5000}
       GOOGLE_IDP_ENABLED: ${GOOGLE_IDP_ENABLED:-false}
+      # true: the sign-in page shows only the identity provider buttons (themes/onelastkey/login/login.ftl).
+      KC_HIDE_PASSWORD_LOGIN: ${KC_HIDE_PASSWORD_LOGIN:-false}
+      GOOGLE_DIRECT: ${GOOGLE_DIRECT:-true}
+      GTM_ID: ${GTM_ID:-}
       TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

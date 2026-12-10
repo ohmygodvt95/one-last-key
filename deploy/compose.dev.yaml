@@ -45,6 +45,8 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
       GOOGLE_IDP_ENABLED: ${GOOGLE_IDP_ENABLED:-false}
+      # true: the sign-in page shows only the identity provider buttons (themes/onelastkey/login/login.ftl).
+      KC_HIDE_PASSWORD_LOGIN: ${KC_HIDE_PASSWORD_LOGIN:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-unset}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-unset}
     ports: ["${KEYCLOAK_PORT:-8081}:8080"]
@@ -71,6 +73,7 @@ services:
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
       MAX_ITEMS_PER_USER: ${MAX_ITEMS_PER_USER:-5000}
       GOOGLE_IDP_ENABLED: ${GOOGLE_IDP_ENABLED:-false}
+      GOOGLE_DIRECT: ${GOOGLE_DIRECT:-true}
       CORS_ORIGINS: http://localhost:${WEB_PORT:-5173}
       PUBLIC_WEB_URL: http://localhost:${WEB_PORT:-5173}
     ports: ["${API_PORT:-8080}:8080"]

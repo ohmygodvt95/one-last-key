@@ -41,6 +41,7 @@ func main() {
 		Public: api.PublicConfig{
 			OIDCIssuer: cfg.OIDCPublicIssuer, ExtensionClientID: cfg.OIDCExtensionClientID,
 			WebURL: cfg.PublicWebURL, WebClientID: cfg.OIDCWebClientID, GoogleLogin: cfg.GoogleLogin,
+			GTMID: cfg.GTMID,
 		},
 	})
 	go func() {

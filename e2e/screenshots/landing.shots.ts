@@ -140,6 +140,12 @@ test('landing page screenshots', async ({ context }) => {
   await shoot('generator', web, generator);
   await web.keyboard.press('Escape');
 
+  // --- Authenticator: every 2FA code on one screen ------------------------------------------------
+  await nav(web).getByRole('button', { name: /^Authenticator/ }).click();
+  await expect(web.getByTestId('auth-card')).toHaveCount(6);
+  await web.mouse.move(1199, 749);
+  await shoot('authenticator', web, web.getByRole('main'));
+
   // --- Extension: connect, sign in through the web session, unlock -------------------------------
   const POPUP = { width: 360, height: 560 };
   const first = await context.newPage();
@@ -187,6 +193,16 @@ test('landing page screenshots', async ({ context }) => {
       await popup.getByRole('tab', { name: 'All items' }).click();
       await popup.getByRole('button', { name: /^Personal/ }).click();
       await expect(popup.getByTestId('popup-item').nth(4)).toBeVisible();
+      await popup.mouse.move(350, 550);
+    },
+  });
+
+  // --- Popup: the Authenticator tab, where codes are also added from the open page ------------------
+  await shoot('codes', popup, popup, {
+    before: async () => {
+      await popup.reload();
+      await popup.getByRole('tab', { name: 'Authenticator' }).click();
+      await expect(popup.getByTestId('popup-code').nth(5)).toContainText(/\d{3} \d{3}/);
       await popup.mouse.move(350, 550);
     },
   });

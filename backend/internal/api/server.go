@@ -22,6 +22,8 @@ type PublicConfig struct {
 	WebClientID       string `json:"webClientId"`
 	// GoogleLogin: the web app sends users straight to Google (Keycloak kc_idp_hint).
 	GoogleLogin bool `json:"googleLogin"`
+	// GTMID: the Google Tag Manager container the web app loads, when the operator set one.
+	GTMID string `json:"gtmId,omitempty"`
 }
 
 // RateLimit caps requests per authenticated user and, for public routes, per IP.

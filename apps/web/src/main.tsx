@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { auth, initAuth } from './auth';
 import { bootView, readSessionHint, signinIntent } from './boot/hint';
+import { loadGtm } from './analytics';
 import { loadConfig } from './config';
 import { getLang } from './i18n';
 import { SessionProvider } from './session';
@@ -29,6 +30,7 @@ async function start() {
     await userManager.signinSilentCallback();
     return;
   }
+  loadGtm(config.gtmId);
   const intent = signinIntent(window.location.pathname, window.location.search);
   if (intent) {
     // A sign-in button was pressed before the app had loaded (its form GETs /signin): start now.
@@ -49,7 +51,7 @@ async function start() {
       <SessionProvider auth={auth} api={api}>
         <TooltipProvider>
           <ToastProvider>
-            <App googleLogin={config.googleLogin} initialView={initialView} />
+            <App googleLogin={config.googleLogin} analytics={!!config.gtmId} initialView={initialView} />
           </ToastProvider>
         </TooltipProvider>
       </SessionProvider>

@@ -1,7 +1,15 @@
 {
+  "authenticator": {
+    "width": 960,
+    "height": 694
+  },
   "autofill": {
     "width": 720,
     "height": 480
+  },
+  "codes": {
+    "width": 360,
+    "height": 560
   },
   "generator": {
     "width": 448,

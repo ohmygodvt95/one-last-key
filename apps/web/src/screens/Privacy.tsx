@@ -6,7 +6,8 @@ import { CONTACT_PATH } from '../links';
 
 export const PRIVACY_PATH = '/privacy';
 
-export function Privacy() {
+/** `analytics`: the server loads Google Tag Manager (GTM_ID), so the page says so. */
+export function Privacy({ analytics = false }: { analytics?: boolean }) {
   const t = useT();
   const P = t.privacy;
   return (
@@ -24,7 +25,7 @@ export function Privacy() {
         </a>
         <h1 className="mt-4 text-3xl font-bold tracking-tight">{P.title}</h1>
         <div className="mt-8 space-y-7">
-          {P.sections.map((s) => (
+          {[...P.sections, ...(analytics ? [P.analytics] : [])].map((s) => (
             <section key={s.title}>
               <h2 className="font-semibold">{s.title}</h2>
               <p className="mt-1.5 leading-relaxed text-fg-muted">{s.body}</p>

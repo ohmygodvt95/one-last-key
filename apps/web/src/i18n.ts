@@ -19,6 +19,7 @@ const vi = {
   privacy: {
     title: 'Điều khoản & quyền riêng tư',
     back: 'Quay lại',
+    analytics: { title: 'Thống kê truy cập', body: 'Trang web dùng Google Tag Manager và Google Analytics để đếm lượt truy cập và biết các trang được dùng thế nào: địa chỉ trang, trình duyệt, thiết bị và vị trí gần đúng. Các công cụ này chạy trên mọi trang, kể cả trang kho. Kho chỉ được giải mã trong trình duyệt của bạn, và mã của One Last Key không gửi nội dung kho, master password hay mật khẩu nào cho Google. Google xử lý dữ liệu này theo chính sách quyền riêng tư của Google. Chặn các công cụ này bằng trình chặn quảng cáo thì kho vẫn hoạt động bình thường.' },
     sections: [
       { title: 'Máy chủ lưu gì', body: 'Máy chủ chỉ lưu bản mã của các mục trong kho và khóa đã được bọc bằng master password của bạn. Không ai trên máy chủ đọc được mật khẩu, ghi chú hay mã 2FA của bạn.' },
       { title: 'Thông tin tài khoản', body: 'Email từ tài khoản Google (hoặc tài khoản đăng nhập) chỉ dùng để nhận diện bạn. Máy chủ cũng ghi nhận số lượng mục và thời điểm thay đổi để đồng bộ giữa các thiết bị.' },
@@ -486,6 +487,7 @@ const en: Dict = {
   privacy: {
     title: 'Terms & privacy',
     back: 'Go back',
+    analytics: { title: 'Visit statistics', body: 'This site uses Google Tag Manager and Google Analytics to count visits and learn how its pages are used: the page address, browser, device and approximate location. They run on every page, the vault included. Your vault is decrypted only in your browser, and One Last Key’s code never sends vault contents, your master password or any password to Google. Google handles this data under Google’s privacy policy. Blocking these tools with an ad blocker does not stop the vault from working.' },
     sections: [
       { title: 'What the server stores', body: 'The server stores only the ciphertext of your vault items and your key wrapped with your master password. No one on the server can read your passwords, notes or 2FA keys.' },
       { title: 'Account information', body: 'The email from your Google (or sign-in) account is used only to identify you. The server also records how many items you have and when they changed, to sync your devices.' },

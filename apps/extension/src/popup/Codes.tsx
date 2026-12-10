@@ -1,5 +1,5 @@
-import { EmptyState, ItemAvatar } from '@my-password/ui';
-import { Timer } from 'lucide-react';
+import { Button, EmptyState, ItemAvatar } from '@my-password/ui';
+import { Plus, Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { type ItemSummary, rpc } from '../shared/messages';
@@ -7,7 +7,7 @@ import { type ItemSummary, rpc } from '../shared/messages';
 const group = (code: string) => code.replace(/^(\d{3,4})(\d{3,4})$/, '$1 $2');
 
 /** One row: the live code from the service worker (the popup never sees the key), with its countdown. */
-function CodeRow({ item, onCopy, onError }: { item: ItemSummary; onCopy: (item: ItemSummary) => void; onError: (e: unknown) => void }) {
+export function CodeRow({ item, onCopy, onError }: { item: ItemSummary; onCopy: (item: ItemSummary) => void; onError: (e: unknown) => void }) {
   const [state, setState] = useState<{ code: string; left: number; period: number } | null>(null);
   const fail = useRef(onError);
   fail.current = onError;
@@ -58,19 +58,30 @@ function CodeRow({ item, onCopy, onError }: { item: ItemSummary; onCopy: (item: 
 }
 
 /** The Authenticator tab: every 2FA code, a click copies one (cleared from the clipboard after 30 seconds). */
-export function Codes({ items, searching, onCopy, onError }: { items: ItemSummary[]; searching: boolean; onCopy: (item: ItemSummary) => void; onError: (e: unknown) => void }) {
+export function Codes({ items, searching, onCopy, onAdd, onError }: { items: ItemSummary[]; searching: boolean; onCopy: (item: ItemSummary) => void; onAdd: () => void; onError: (e: unknown) => void }) {
+  const add = (
+    <Button variant="secondary" size="sm" onClick={onAdd}>
+      <Plus size={15} />
+      {t.addCode}
+    </Button>
+  );
   if (!items.length) {
     return searching ? (
       <EmptyState className="!px-4 !py-8" title={t.emptySearch} description={t.emptySearchHint} />
     ) : (
-      <EmptyState className="!px-4 !py-8" icon={<Timer size={22} />} title={t.codesEmpty} description={t.codesEmptyHint} />
+      <EmptyState className="!px-4 !py-8" icon={<Timer size={22} />} title={t.codesEmpty} description={t.codesEmptyHint}>
+        {add}
+      </EmptyState>
     );
   }
   return (
-    <ul className="space-y-0.5 p-1.5" aria-label={t.tabCodes}>
-      {items.map((i) => (
-        <CodeRow key={i.id} item={i} onCopy={onCopy} onError={onError} />
-      ))}
-    </ul>
+    <div className="p-1.5">
+      <div className="flex justify-end px-1 pt-0.5 pb-1.5">{add}</div>
+      <ul className="space-y-0.5" aria-label={t.tabCodes}>
+        {items.map((i) => (
+          <CodeRow key={i.id} item={i} onCopy={onCopy} onError={onError} />
+        ))}
+      </ul>
+    </div>
   );
 }

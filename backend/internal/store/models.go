@@ -25,8 +25,8 @@ type User struct {
 	TOTPFailures      int        `gorm:"column:totp_failures;not null;default:0"`
 	TOTPLockedUntil   *time.Time `gorm:"column:totp_locked_until"`
 	VaultProofHash    string     `gorm:"size:64"`
-	CreatedAt                 time.Time
-	UpdatedAt                 time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // Initialized reports whether the user has completed vault setup.

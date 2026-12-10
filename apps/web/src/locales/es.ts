@@ -21,11 +21,14 @@ export const landingEs: typeof landingVi = {
     health: 'La revisión de contraseñas: una puntuación de seguridad de 64 sobre 100, una contraseña filtrada, dos débiles y una reutilizada.',
     generator: 'El generador de contraseñas: una contraseña aleatoria de 20 caracteres, valorada como muy segura.',
     popup: 'La ventana emergente de la extensión One Last Key: un cuadro de búsqueda y las credenciales de la caja fuerte.',
+    authenticator: 'La pantalla Autenticador: los códigos 2FA actuales de seis cuentas, cada uno con los segundos que le quedan; un clic copia el código.',
+    codes: 'La pestaña Autenticador de la ventana de la extensión: la lista de códigos 2FA y el botón Añadir código 2FA.',
   },
   benefits: [
     { title: 'Solo tú tienes la llave', body: 'Tu caja fuerte se cifra en tu dispositivo antes de salir de él. Nosotros no podemos leerla, y nadie más tampoco.', note: '' },
     { title: 'Inicia sesión sin escribir', body: 'One Last Key rellena tus credenciales en cualquier sitio, directamente en tu navegador.', note: 'El autocompletado viene con la extensión para Chrome, Edge y Brave en el escritorio.' },
-    { title: 'Seguro desde el principio', body: 'Crea una contraseña única para cada cuenta y te avisa cuando una es débil, está reutilizada o se ha filtrado. Los códigos 2FA de todas tus cuentas también quedan en un solo lugar.', note: '' },
+    { title: 'Seguro desde el principio', body: 'Crea una contraseña única para cada cuenta y te avisa cuando una es débil, está reutilizada o se ha filtrado.', note: '' },
+    { title: 'Los códigos 2FA, junto a tus contraseñas', body: 'Todos los códigos de verificación en dos pasos en una sola pantalla, a un clic de copiarlos. Cuando un sitio muestra un código QR para activar la 2FA, la extensión lo escanea en la propia página y lo añade a la credencial correcta. Los códigos de Google Authenticator llegan en una sola importación.', note: 'Las claves 2FA se cifran en tu caja fuerte, igual que tus contraseñas.' },
   ],
   onDevice: 'En tu dispositivo',
   onServer: 'En nuestros servidores',
@@ -38,7 +41,7 @@ export const landingEs: typeof landingVi = {
   ],
   extTitle: 'La extensión lo rellena, dentro del propio campo',
   extLead: 'Para Chrome, Edge, Brave y otros navegadores Chromium en el escritorio. En los campos de inicio de sesión aparece un icono de llave; haz clic en él, o usa el atajo, para elegir una credencial.',
-  extPoints: ['Rellena nombres de usuario, contraseñas, códigos 2FA, tarjetas y perfiles', 'Ofrece guardar cuando te registras o cambias una contraseña', 'Solo ofrece credenciales que coinciden con el dominio del sitio'],
+  extPoints: ['Rellena nombres de usuario, contraseñas, códigos 2FA, tarjetas y perfiles', 'Ofrece guardar cuando te registras o cambias una contraseña', 'Solo ofrece credenciales que coinciden con el dominio del sitio', 'Escanea códigos QR de 2FA en la propia página, entera o en la zona que elijas'],
   getExtension: 'Descargar la extensión',
   installTitle: 'Cómo instalarla',
   installSteps: [
@@ -550,6 +553,7 @@ export const es: Dict = {
   privacy: {
     title: 'Términos y privacidad',
     back: 'Volver',
+    analytics: { title: 'Estadísticas de visitas', body: 'Este sitio usa Google Tag Manager y Google Analytics para contar las visitas y saber cómo se usan sus páginas: la dirección de la página, el navegador, el dispositivo y la ubicación aproximada. Funcionan en todas las páginas, incluida la caja fuerte. Tu caja fuerte solo se descifra en tu navegador, y el código de One Last Key nunca envía a Google el contenido de la caja fuerte, tu contraseña maestra ni ninguna contraseña. Google trata estos datos según la política de privacidad de Google. Si bloqueas estas herramientas con un bloqueador de anuncios, la caja fuerte sigue funcionando.' },
     sections: [
       { title: 'Qué guarda el servidor', body: 'El servidor guarda solo el texto cifrado de los elementos de tu caja fuerte y tu clave protegida con tu contraseña maestra. Nadie en el servidor puede leer tus contraseñas, notas ni claves 2FA.' },
       { title: 'Información de la cuenta', body: 'El correo de tu cuenta de Google (o de inicio de sesión) se usa solo para identificarte. El servidor también registra cuántos elementos tienes y cuándo cambiaron, para sincronizar tus dispositivos.' },

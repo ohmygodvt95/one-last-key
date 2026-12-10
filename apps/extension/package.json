@@ -1,6 +1,6 @@
 {
   "name": "extension",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
   "dependencies": {
     "@my-password/core": "workspace:*",
     "@my-password/ui": "workspace:*",
+    "jsqr": "1.4.0",
     "lucide-react": "^1.80.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",

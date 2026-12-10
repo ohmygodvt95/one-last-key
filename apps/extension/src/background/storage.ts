@@ -40,6 +40,12 @@ export type SessionState = {
   lastFilled?: Record<string, { domain: string; id: string; until: number }>;
   /** Username filled on step 1 of a multi-step login; the password follows on step 2. */
   pendingFill?: Record<string, { domain: string; id: string; until: number }>;
+  /** A 2FA key read from a QR code or typed in the popup, until it is saved (max 10 minutes). */
+  pendingTotp?: { uri: string; until: number };
+  /** The popup asked the page in this tab to let the person drag a box around a QR code (max 2 minutes). */
+  areaPick?: { tabId: number; until: number };
+  /** What that box held, for the popup that opens next (max 2 minutes). */
+  scanOutcome?: { outcome: import('../shared/messages').ScanOutcome; until: number };
 };
 
 export async function getLocal<K extends keyof LocalState>(...keys: K[]): Promise<Pick<LocalState, K>> {

@@ -47,3 +47,17 @@ func TestConfigReportsGoogleLogin(t *testing.T) {
 		t.Fatalf("got %s", body)
 	}
 }
+
+func TestConfigNamesTheTagManagerContainerOnlyWhenSet(t *testing.T) {
+	db, _ := store.Open("sqlite", "file::memory:")
+	for _, id := range []string{"", "GTM-KPVFPK8Z"} {
+		app := api.NewApp(api.Deps{DB: db, Auth: func(c fiber.Ctx) error { return c.Next() }, Public: api.PublicConfig{GTMID: id}})
+		resp, _ := app.Test(httptest.NewRequest("GET", "/api/v1/config", nil))
+		body, _ := io.ReadAll(resp.Body)
+		var got map[string]any
+		_ = json.Unmarshal(body, &got)
+		if v, ok := got["gtmId"]; (id == "" && ok) || (id != "" && v != id) {
+			t.Fatalf("GTMID=%q: got %s", id, body)
+		}
+	}
+}

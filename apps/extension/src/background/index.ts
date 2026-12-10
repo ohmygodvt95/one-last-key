@@ -7,9 +7,11 @@ import { initBadge, refreshBadge, refreshBadges } from './badge';
 import { CLIPBOARD_ALARM, cancelClipboardClear, clearClipboardNow, closeClipboardHelper, scheduleClipboardClear } from './clipboard';
 import { getSession, removeLocal, setLocal, setSession } from './storage';
 import { handleContextMenu } from './contextMenu';
-import { checkAutoLock, fillGenerated, fillTab, generatePassword, generatorOptions, getLogin, getState, list, lock, onVaultChange, reveal, revealCard, resetMasterPassword, saveLogin, setGeneratorOptions, setLockMinutes, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
+import { checkAutoLock, fillGenerated, fillTab, generatePassword, getStore, generatorOptions, getLogin, getState, list, lock, onVaultChange, reveal, revealCard, resetMasterPassword, saveLogin, setGeneratorOptions, setLockMinutes, syncIfDue, syncStore, totpFor, touch, unlock } from './vault';
 
 import { allowedFromSender } from './router';
+import { checkTypedKey, saveCode } from './addCode';
+import { areaPicked, scanPage, startAreaPick, takeScanOutcome } from './scan';
 
 async function handlePopup(msg: PopupRequest): Promise<unknown> {
   switch (msg.type) {
@@ -94,6 +96,23 @@ async function handlePopup(msg: PopupRequest): Promise<unknown> {
       return scheduleClipboardClear();
     case 'clipboardSettled':
       return cancelClipboardClear();
+    case 'scanPage':
+      await touch();
+      return scanPage();
+    case 'scanArea':
+      await touch();
+      await getStore(); // locked: say so now, not after the person dragged a box
+      return startAreaPick();
+    case 'scanOutcome':
+      return takeScanOutcome();
+    case 'checkTotpKey': {
+      await touch();
+      const { lastWebTab } = await getSession('lastWebTab');
+      return checkTypedKey(msg.key, lastWebTab?.url ?? null);
+    }
+    case 'saveTotp':
+      await touch();
+      return saveCode(msg.target);
   }
 }
 
@@ -106,6 +125,7 @@ async function handleOffscreen(msg: { type: string }): Promise<unknown> {
 function route(msg: { type?: string }, sender: chrome.runtime.MessageSender): Promise<unknown> | null {
   if (!allowedFromSender(msg, sender)) return null;
   const type = msg.type as string;
+  if (type === 'cs:areaPicked') return areaPicked(msg as never, sender);
   if (type.startsWith('cs:')) return handleContent(msg as never, sender);
   if (type.startsWith('frame:')) return handleFrame(msg as FrameMsg, sender);
   if (type.startsWith('offscreen:')) return handleOffscreen(msg as { type: string });

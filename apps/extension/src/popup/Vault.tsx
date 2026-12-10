@@ -3,7 +3,7 @@ import { Badge, Button, EmptyState, IconButton, ItemAvatar, Kbd, SearchInput, Sk
 import { ChevronLeft, ChevronRight, CreditCard, FolderClosed, Globe, History, KeyRound, LayoutGrid, Lock, Pencil, ShieldEllipsis, Plus, SearchX, Star, Timer, TriangleAlert, User, WandSparkles } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { errorText, t } from '../i18n';
-import { type ItemSummary, type ListResult, type LoginForm, type StateInfo, rpc } from '../shared/messages';
+import { type ItemSummary, type ListResult, type LoginForm, type ScanOutcome, type StateInfo, rpc } from '../shared/messages';
 import { AccountMenu, useSignOut } from './AccountMenu';
 import { ResetPasswordDialog } from './ResetPassword';
 import { Shell } from './App';
@@ -14,6 +14,7 @@ import { CardDetail, ItemDetail } from './ItemDetail';
 import { Notice } from './Notice';
 import { type Entry, type ListTab, type TabId, buildView, cardLine, codeItems, defaultTab, entriesOf, fillableIds, moveIndex, primaryAction } from './rows';
 import { Codes } from './Codes';
+import { AddCode } from './AddCode';
 
 const TABS: [TabId, string, typeof Globe][] = [
   ['page', t.thisPage, Globe],
@@ -174,6 +175,8 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<LoginForm | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  // "Add 2FA code": open (with what a picked box held, when the popup reopens after one), or null.
+  const [adding, setAdding] = useState<{ initial: ScanOutcome | null } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [picked, setPicked] = useState<TabId | null>(null);
   // In "All": undefined = the list of categories, null = uncategorized, otherwise a category id.
@@ -193,6 +196,13 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
     }
   }, [onLocked, fail]);
   useEffect(() => void load(), [load]);
+  // Back from "pick an area" on the page: carry on where the person left off.
+  useEffect(() => {
+    rpc<ScanOutcome | null>({ type: 'scanOutcome' }).then(
+      (initial) => initial && (setPicked('codes'), setAdding({ initial })),
+      () => {},
+    );
+  }, []);
 
   const tab: TabId = picked ?? defaultTab(data);
   const view = useMemo(() => (data && tab !== 'generator' && tab !== 'codes' ? buildView(data, { tab, category, query }, LABELS) : null), [data, tab, category, query]);
@@ -310,6 +320,19 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
     }
   };
 
+  if (adding) {
+    return (
+      <AddCode
+        initial={adding.initial}
+        onCopy={(item) => void copyTotp(item)}
+        onClose={() => {
+          setAdding(null);
+          setPicked('codes');
+          void load();
+        }}
+      />
+    );
+  }
   if (editing) {
     return (
       <EditLogin
@@ -494,7 +517,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
               />
             </div>
           ) : tab === 'codes' ? (
-            data ? <Codes items={codes} searching={!!query.trim()} onCopy={(item) => void copyTotp(item)} onError={fail} /> : <SkeletonRows count={6} label={t.loading} className="p-1.5 pt-3" />
+            data ? <Codes items={codes} searching={!!query.trim()} onCopy={(item) => void copyTotp(item)} onAdd={() => setAdding({ initial: null })} onError={fail} /> : <SkeletonRows count={6} label={t.loading} className="p-1.5 pt-3" />
           ) : list ? (
             list
           ) : error ? (

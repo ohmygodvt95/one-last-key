@@ -72,7 +72,7 @@ async function writeKey(vaultKey: string, lastActivity = Date.now()): Promise<vo
 }
 
 const forgetKey = async () => {
-  await removeSession('vaultKey');
+  await removeSession('vaultKey', 'pendingTotp', 'scanOutcome');
   await removeLocal('kept');
 };
 

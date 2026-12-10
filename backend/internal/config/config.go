@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -27,9 +28,14 @@ type Config struct {
 	CORSOrigins    []string
 	// MaxItemsPerUser caps items per user (MAX_ITEMS_PER_USER, default 5000; 0 = unlimited).
 	MaxItemsPerUser int
-	// GoogleLogin tells the web app to send users straight to Google (GOOGLE_IDP_ENABLED).
+	// GoogleLogin tells the web app to send users straight to Google (GOOGLE_IDP_ENABLED), unless
+	// GOOGLE_DIRECT=false: with other sign-in providers next to Google, Keycloak's page lets people choose.
 	GoogleLogin bool
+	// GTMID is the Google Tag Manager container the web app loads (GTM_ID, e.g. GTM-XXXXXXX); empty: none.
+	GTMID string
 }
+
+var gtmID = regexp.MustCompile(`^GTM-[A-Z0-9]{4,12}$`)
 
 func Load() (Config, error) {
 	c := Config{
@@ -52,7 +58,12 @@ func Load() (Config, error) {
 		return c, fmt.Errorf("MAX_ITEMS_PER_USER must be a number >= 0, got %q", os.Getenv("MAX_ITEMS_PER_USER"))
 	}
 	c.MaxItemsPerUser = n
-	c.GoogleLogin, _ = strconv.ParseBool(os.Getenv("GOOGLE_IDP_ENABLED"))
+	google, _ := strconv.ParseBool(os.Getenv("GOOGLE_IDP_ENABLED"))
+	direct, err := strconv.ParseBool(env("GOOGLE_DIRECT", "true"))
+	c.GoogleLogin = google && (err != nil || direct)
+	if id := strings.TrimSpace(os.Getenv("GTM_ID")); gtmID.MatchString(id) {
+		c.GTMID = id
+	}
 	return c, nil
 }
 

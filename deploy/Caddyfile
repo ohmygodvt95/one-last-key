@@ -19,7 +19,7 @@
 		rewrite /contact /contact.html
 		file_server
 		header {
-			Content-Security-Policy "default-src 'self'; script-src 'self' https://js-na2.hsforms.net https://www.google.com/recaptcha/ https://google.com/recaptcha/ https://recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/; frame-src https://js-na2.hsforms.net https://www.google.com/recaptcha/ https://google.com/recaptcha/ https://recaptcha.net/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://forms-na2.hsforms.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self' {$GTM_CSP} https://js-na2.hsforms.net https://www.google.com/recaptcha/ https://google.com/recaptcha/ https://recaptcha.net/recaptcha/ https://www.gstatic.com/recaptcha/; frame-src https://js-na2.hsforms.net https://www.google.com/recaptcha/ https://google.com/recaptcha/ https://recaptcha.net/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://forms-na2.hsforms.com {$GTM_CSP}; connect-src 'self' {$GTM_CSP}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
 			Strict-Transport-Security "max-age=31536000"
 			X-Content-Type-Options nosniff
 			Referrer-Policy strict-origin-when-cross-origin
@@ -37,7 +37,8 @@
 			# origin: connect-src lets the app call its token endpoint, frame-src lets the hidden
 			# silent sign-in iframe start there. frame-ancestors 'self' lets that iframe come back
 			# to /silent on this site while blocking every other site from framing the vault.
-			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' {$SSO_ORIGIN} https://api.pwnedpasswords.com; frame-src 'self' {$SSO_ORIGIN}; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			# GTM_CSP (empty unless GTM_ID is set, see compose.yaml) lets in Google Tag Manager and Analytics.
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {$GTM_CSP}; style-src 'self' 'unsafe-inline'; img-src 'self' data: {$GTM_CSP}; connect-src 'self' {$SSO_ORIGIN} https://api.pwnedpasswords.com {$GTM_CSP}; frame-src 'self' {$SSO_ORIGIN}; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
 			Strict-Transport-Security "max-age=31536000"
 			X-Content-Type-Options nosniff
 			Referrer-Policy no-referrer

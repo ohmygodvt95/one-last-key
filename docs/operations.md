@@ -47,6 +47,34 @@ Realm Keycloak chỉ được nạp ở lần khởi động đầu. Nếu đã 
 
 Khi Google được bật, nút trên trang chủ chuyển thẳng sang Google, không qua form đăng nhập của Keycloak.
 
+### Google Tag Manager (tùy chọn)
+
+Đặt `GTM_ID=GTM-XXXXXXX` trong `.env` rồi chạy `sudo mp setup`. Web vault, trang liên hệ và trang quyền riêng tư sẽ nạp container đó trên mọi trang, kể cả trang kho, và CSP mở thêm cho `www.googletagmanager.com` và Google Analytics. Trang quyền riêng tư tự thêm mục "Thống kê truy cập".
+
+Mọi tag trong container chạy ngay cạnh kho đã giải mã, nên chỉ thêm tag bạn tin. CSP chỉ cho phép Google Tag Manager và Google Analytics; tag của dịch vụ khác (Facebook Pixel, Google Ads…) sẽ bị chặn cho tới khi thêm tên miền của chúng vào `GTM_CSP` trong `compose.yaml`. Bỏ `GTM_ID` để tắt.
+
+### Thêm GitHub, Facebook và ẩn đăng nhập bằng mật khẩu (tùy chọn)
+
+Keycloak còn có sẵn provider `github`, `facebook`, `microsoft`… Thêm từng cái bằng `kcadm` (xem [Trang quản trị Keycloak](#trang-quản-trị-keycloak) để đăng nhập `kcadm` trước). Ví dụ với GitHub:
+
+1. Trên GitHub (Settings → Developer settings → OAuth Apps), tạo app với *Authorization callback URL* là `https://<SSO_DOMAIN>/realms/onelastkey/broker/github/endpoint`. Facebook dùng `.../broker/facebook/endpoint`.
+2. Tạo provider:
+
+   ```bash
+   kc() { sudo docker compose --env-file .env exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
+   kc create identity-provider/instances -r onelastkey -s alias=github -s providerId=github -s enabled=true \
+     -s trustEmail=true -s firstBrokerLoginFlowAlias="first broker login" \
+     -s config.clientId=<ID> -s config.clientSecret=<SECRET> -s config.syncMode=IMPORT
+   ```
+
+Khi đã có nhiều cách đăng nhập, đặt `GOOGLE_DIRECT=false` trong `.env` rồi chạy `sudo mp setup`. Khi đó nút trên trang chủ mở trang đăng nhập của Keycloak để người dùng chọn Google, GitHub hay Facebook, thay vì chuyển thẳng sang Google. Phần "Miễn phí" trên trang chủ cũng thôi ghi "Đăng nhập bằng Google".
+
+Để trang đăng nhập chỉ còn các nút Google, GitHub, Facebook, không còn ô username/password: đặt `KC_HIDE_PASSWORD_LOGIN=true` trong `.env` rồi chạy `sudo mp setup` (Keycloak khởi động lại). Nếu không có provider nào đang bật, form vẫn hiện, để không ai bị khóa ngoài.
+
+Trước khi bật, hãy chắc rằng mọi tài khoản đều đã liên kết với một provider. Việc này chỉ ẩn form trên giao diện: người còn mật khẩu Keycloak vẫn đăng nhập được nếu tự gửi form lên Keycloak. Muốn tắt hẳn thì xóa credential mật khẩu của họ trong Keycloak.
+
+Lệnh `mp add-user` tạo tài khoản bằng mật khẩu, nên không dùng được khi form đã ẩn.
+
 ### Mở cho mọi người
 
 Mặc định chỉ những email trong danh sách cho phép mới tạo được kho. Muốn ai có tài khoản Google cũng tự vào dùng được:

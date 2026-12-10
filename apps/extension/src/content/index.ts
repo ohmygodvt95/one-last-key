@@ -1,3 +1,4 @@
+import { pageNote, pickArea } from './areaPick';
 import { CaptureWatcher } from './capture';
 import { type CardForm, type CardValues, cardCandidates, detectCardForms, pickOption } from './cardDetect';
 import { type LoginForm, detectLoginForms } from './detect';
@@ -218,6 +219,15 @@ chrome.runtime.onMessage.addListener((msg: { type: string; username?: string; pa
   } else if (msg.type === 'closeBar') {
     bar?.remove();
     bar = null;
+  } else if (msg.type === 'pickArea') {
+    // Asked by the popup ("pick an area" to scan a QR code); only in the top frame.
+    if (window !== window.top) return false;
+    reply({ ok: true });
+    void pickArea(String((msg as unknown as { hint?: string }).hint ?? '')).then(async (rect) => {
+      const r = await send<{ message: string | null; ok: boolean }>({ type: 'cs:areaPicked', rect, viewportWidth: window.innerWidth });
+      if (r?.message) pageNote(r.message, r.ok ? 'ok' : 'error');
+    });
+    return false;
   } else if (msg.type === 'openMenu') {
     const target = focusedField() ?? forms[0]?.username ?? forms[0]?.password ?? null;
     if (target) void openMenu(target);

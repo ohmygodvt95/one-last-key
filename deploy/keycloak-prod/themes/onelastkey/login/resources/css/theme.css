@@ -348,3 +348,7 @@ a:focus-visible {
   min-height: 2.5rem;
   border-radius: 0.5rem;
 }
+
+/* Provider buttons only (login.ftl, KC_HIDE_PASSWORD_LOGIN): no "or sign in with" divider above them. */
+.olk-social-only { margin: 0 0 0.25rem; color: var(--pf-v5-global--Color--200, #6b7280); }
+body:has(.olk-social-only) .pf-v5-c-login__main-footer-band { display: none; }

@@ -63,7 +63,26 @@ export type PopupRequest =
   | { type: 'clipboardCopied' }
   /** The popup cleared the clipboard itself, or it no longer holds a secret. */
   | { type: 'clipboardSettled' }
-  | { type: 'authCallback'; url: string };
+  | { type: 'authCallback'; url: string }
+  /** Add a 2FA code: read a QR code on the open page, all of it or a box the person drags (the popup closes for that). */
+  | { type: 'scanPage' }
+  | { type: 'scanArea' }
+  /** What the last box pick found, once, for the popup that opens after it. */
+  | { type: 'scanOutcome' }
+  | { type: 'checkTotpKey'; key: string }
+  | { type: 'saveTotp'; target: TotpTarget };
+
+/** A login that can take the scanned 2FA key. */
+export type TotpTargetOption = { id: string; name: string; username: string; url: string; hasTotp: boolean };
+/**
+ * A 2FA key read from a QR code or typed, waiting in the service worker to be saved. The popup gets
+ * only who issued it, for which account, and where it could go: never the key itself.
+ */
+export type TotpDraft = { issuer: string; account: string; pageUrl: string | null; targets: TotpTargetOption[]; suggested: string | null };
+/** Where to save it: an existing login, or a new one. */
+export type TotpTarget = { id: string } | { name: string; url: string; username: string };
+/** After a box pick: the draft, or the error code of why nothing could be read. */
+export type ScanOutcome = { draft: TotpDraft } | { error: string };
 
 /** The fields the popup can add or edit. */
 export type LoginForm = { id: string | null; name: string; url: string; username: string; password: string };

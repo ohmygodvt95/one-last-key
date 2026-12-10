@@ -112,7 +112,8 @@
           }
         ],
         "username": "jamiec",
-        "password": "abc123"
+        "password": "abc123",
+        "totp": "KRUGKIDROVUWG2ZAMJZG653OEBTG66BA"
       }
     },
     {
@@ -148,7 +149,8 @@
           }
         ],
         "username": "jamie.chen@example.com",
-        "password": "Monthly-Bill-Paid-55"
+        "password": "Monthly-Bill-Paid-55",
+        "totp": "ONSWG4TFOQQGW2LUMNUGK3RAMZXXEIDU"
       }
     },
     {
@@ -185,7 +187,8 @@
           }
         ],
         "username": "jchen@company.example",
-        "password": "This-Weeks-Task-Board-4412"
+        "password": "This-Weeks-Task-Board-4412",
+        "totp": "MFZGI3TBNVSXGZLDOJSXIIDLMV4SAMJS"
       }
     },
     {

@@ -1,10 +1,10 @@
 import { Tooltip, cx } from '@my-password/ui';
-import { CircleAlert, WifiOff, X } from 'lucide-react';
+import { CircleAlert, TriangleAlert, WifiOff, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** An inline message at the top of a screen; with `onDismiss` it can be closed. Errors are announced. */
-export function Notice({ tone = 'error', children, onDismiss, dismissLabel }: { tone?: 'error' | 'offline'; children: ReactNode; onDismiss?: () => void; dismissLabel?: string }) {
-  const Icon = tone === 'error' ? CircleAlert : WifiOff;
+export function Notice({ tone = 'error', children, onDismiss, dismissLabel }: { tone?: 'error' | 'offline' | 'warning'; children: ReactNode; onDismiss?: () => void; dismissLabel?: string }) {
+  const Icon = tone === 'error' ? CircleAlert : tone === 'warning' ? TriangleAlert : WifiOff;
   return (
     <div
       role={tone === 'error' ? 'alert' : undefined}

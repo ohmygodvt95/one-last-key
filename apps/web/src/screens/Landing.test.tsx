@@ -101,7 +101,7 @@ describe('Landing', () => {
     const shape = (v: unknown): unknown => (Array.isArray(v) ? v.map(shape) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : typeof v);
     expect(shape(landingEn)).toEqual(shape(landingVi));
     for (const L of [landingVi, landingEn]) {
-      expect(L.benefits).toHaveLength(3);
+      expect(L.benefits).toHaveLength(4);
       expect(L.how).toHaveLength(3);
       expect(L.faq).toHaveLength(4);
       for (const name of ['Chrome', 'Firefox', 'Bitwarden', '1Password', 'KeePass', 'LastPass']) expect(L.how[1]!.body).toContain(name);
@@ -111,8 +111,8 @@ describe('Landing', () => {
   it('every screenshot has its size, a description, both colour schemes, and only the first loads eagerly', () => {
     const { container } = wrap(<Landing />);
     const imgs = [...container.querySelectorAll<HTMLImageElement>('picture > img')];
-    // vault, popup (beside the hero), autofill, health, generator, popup: light and dark each.
-    expect(imgs).toHaveLength(12);
+    // vault, popup (beside the hero), autofill, health, generator, authenticator, codes, popup: light and dark each.
+    expect(imgs).toHaveLength(16);
     for (const img of imgs) {
       const name = /\/shots\/([a-z]+)-(light|dark)@1x\.webp/.exec(img.getAttribute('src')!)![1] as keyof typeof shotSizes;
       expect(Number(img.getAttribute('width'))).toBe(shotSizes[name].width);
@@ -125,8 +125,8 @@ describe('Landing', () => {
       // Described, unless it is decoration (the popup floating beside the hero).
       if (!img.closest('[aria-hidden="true"]')) expect(img.getAttribute('alt')!.length).toBeGreaterThan(40);
     }
-    expect(container.querySelectorAll('picture.olk-shot-light')).toHaveLength(6);
-    expect(container.querySelectorAll('picture.olk-shot-dark')).toHaveLength(6);
+    expect(container.querySelectorAll('picture.olk-shot-light')).toHaveLength(8);
+    expect(container.querySelectorAll('picture.olk-shot-dark')).toHaveLength(8);
     // The descriptions follow the language.
     expect(staticHtml('en')).toContain('alt="The One Last Key vault:');
   });
@@ -144,5 +144,15 @@ describe('Privacy', () => {
     const contact = screen.getByRole('link', { name: 'Liên hệ' });
     expect(contact.getAttribute('href')).toBe('/contact');
     expect(contact.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+});
+
+describe('Privacy, with analytics', () => {
+  it('says that Google Tag Manager and Analytics run, only when the server loads them', () => {
+    const { rerender } = render(<Privacy />);
+    expect(screen.queryByRole('heading', { name: 'Thống kê truy cập' })).toBeNull();
+    rerender(<Privacy analytics />);
+    expect(screen.getByRole('heading', { name: 'Thống kê truy cập' })).toBeTruthy();
+    expect(screen.getByText(/Google Tag Manager và Google Analytics/)).toBeTruthy();
   });
 });

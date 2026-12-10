@@ -31,4 +31,17 @@
     var els = document.querySelectorAll('[data-t]');
     for (var j = 0; j < els.length; j++) els[j].textContent = T[lang][els[j].getAttribute('data-t')];
   });
+  // Google Tag Manager, when the server names a container (GTM_ID), as in the app (src/analytics.ts).
+  fetch('/api/v1/config').then(function (r) { return r.ok ? r.json() : {}; }).then(function (c) {
+    var id = c && c.gtmId;
+    if (!id || !/^GTM-[A-Z0-9]{4,12}$/.test(id)) return;
+    var dl = (window.dataLayer = window.dataLayer || []);
+    window.gtag = function () { dl.push(arguments); };
+    dl.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    window.gtag('js', new Date());
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtm.js?id=' + id;
+    document.head.appendChild(s);
+  }).catch(function () {});
 })();
