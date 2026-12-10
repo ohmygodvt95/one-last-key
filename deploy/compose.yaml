@@ -35,8 +35,6 @@ services:
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
       MAX_ITEMS_PER_USER: ${MAX_ITEMS_PER_USER:-5000}
       GOOGLE_IDP_ENABLED: ${GOOGLE_IDP_ENABLED:-false}
-      # true: the sign-in page shows only the identity provider buttons (themes/onelastkey/login/login.ftl).
-      KC_HIDE_PASSWORD_LOGIN: ${KC_HIDE_PASSWORD_LOGIN:-false}
       GOOGLE_DIRECT: ${GOOGLE_DIRECT:-true}
       GTM_ID: ${GTM_ID:-}
       TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
@@ -63,6 +61,8 @@ services:
       KC_PROXY_HEADERS: xforwarded
       WEB_ORIGIN: https://${DOMAIN}
       GOOGLE_IDP_ENABLED: ${GOOGLE_IDP_ENABLED:-false}
+      # true: the sign-in page shows only the identity provider buttons (themes/onelastkey/login/login.ftl).
+      KC_HIDE_PASSWORD_LOGIN: ${KC_HIDE_PASSWORD_LOGIN:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-unset}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-unset}
     healthcheck:
