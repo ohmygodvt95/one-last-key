@@ -59,7 +59,7 @@ describe('Landing', () => {
 
   it('does not promise Google sign-in on a server without it, and nothing changes size', () => {
     const { container } = wrap(<Landing googleLogin={false} onLogin={() => {}} />);
-    expect(screen.queryByText(/Google/)).toBeNull();
+    expect(screen.queryByText(/Google(?! Authenticator)/)).toBeNull(); // importing from Google Authenticator is not Google sign-in
     expect(screen.getByRole('heading', { level: 3, name: 'Đăng nhập là dùng' })).toBeTruthy();
     // Still free, and the swapped point sits in a box whose height is reserved.
     expect(screen.getAllByText('Miễn phí. Không cần thẻ thanh toán.')).toHaveLength(2);

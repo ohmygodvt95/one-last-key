@@ -23,6 +23,7 @@ export function tourSteps(t: Dict): TourStep[] {
     step('search', { target: '[data-tour="search"]' }),
     step('list', { target: '[data-tour="list"]', side: 'right', padding: 0, optional: true }),
     step('health', { target: ['[data-tour="health"]', '[data-tour="nav-toggle"]'], side: 'right' }),
+    step('authenticator', { target: ['[data-tour="authenticator"]', '[data-tour="nav-toggle"]'], side: 'right' }),
     step('account', { target: '[data-tour="account"]', side: 'right' }),
     step('guide', { target: ['[data-tour="guide"]', '[data-tour="account"]'], side: 'right' }),
   ];

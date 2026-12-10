@@ -25,7 +25,7 @@ export const landingZh: typeof landingVi = {
   benefits: [
     { title: '钥匙只在你手中', body: '你的密码库在离开设备之前就已在设备上加密。我们无法读取，其他任何人也不能。', note: '' },
     { title: '无需输入即可登录', body: 'One Last Key 直接在浏览器中为你在每个网站填写登录信息。', note: '自动填充由电脑上 Chrome、Edge 和 Brave 的扩展程序提供。' },
-    { title: '默认就很强', body: '它为每个账户生成独一无二的密码，并在密码较弱、重复使用或已泄露时提醒你。', note: '' },
+    { title: '默认就很强', body: '它为每个账户生成独一无二的密码，并在密码较弱、重复使用或已泄露时提醒你。所有账户的 2FA 验证码也集中在一处。', note: '' },
   ],
   onDevice: '在你的设备上',
   onServer: '在我们的服务器上',
@@ -33,7 +33,7 @@ export const landingZh: typeof landingVi = {
   howTitle: '工作原理',
   how: [
     { title: '创建你唯一的钥匙', body: '设置一个主密码。这是你唯一需要记住的密码。' },
-    { title: '导入你的密码', body: '只需几次点击，即可从 Chrome、Firefox、Bitwarden、1Password、KeePass 或 LastPass 导入。' },
+    { title: '导入你的密码', body: '只需几次点击，即可从 Chrome、Firefox、Bitwarden、1Password、KeePass 或 LastPass 导入密码，并从 Google Authenticator 导入 2FA 验证码。' },
     { title: '在任何网站登录', body: '添加扩展程序，打开你需要的网站，其余的由 One Last Key 填写。' },
   ],
   extTitle: '扩展程序直接在字段中为你填写',
@@ -50,7 +50,7 @@ export const landingZh: typeof landingVi = {
   securityLead: '密码库中的所有内容在到达我们的服务器之前，都已用你的密钥加密。你的密钥从不离开你的设备，因此即使我们这边遭到入侵，攻击者得到的也只是加密数据，而不是你的密码。',
   facts: ['在你的设备上进行 AES-256-GCM 加密', '使用 Argon2id 从主密码派生密钥', '我们的服务器只保存密文'],
   warningTitle: '开始之前请了解',
-  warning: '如果你忘记了主密码，没有人能替你找回数据，我们也不能。创建密码库时你会获得一个恢复密钥：请把它保存在安全的地方。',
+  warning: '如果你忘记了主密码，没有人能替你找回数据，我们也不能。创建密码库时你会获得一个恢复密钥：请把它保存在安全的地方。如果同时开启了用于恢复的身份验证器，处于解锁状态的扩展程序也能设置新的主密码。',
   freeTitle: '免费，包含全部功能。',
   freeLead: '没有付费套餐，没有会到期的试用，无需银行卡。登录即可使用。',
   freePoints: [
@@ -63,11 +63,11 @@ export const landingZh: typeof landingVi = {
   faq: [
     {
       q: '如果我忘记了我唯一的钥匙怎么办？',
-      a: '我们无法替你重置，因为我们从来没有它。创建密码库时你会获得一个恢复密钥：请把它保存在安全的地方，你可以用它设置新的主密码。如果主密码和恢复密钥都丢失了，你的数据将无法恢复。',
+      a: '我们无法替你重置，因为我们从来没有它。创建密码库时你会获得一个恢复密钥：请把它保存在安全的地方，你可以用它设置新的主密码。如果开启了用于恢复的身份验证器，你电脑上处于解锁状态的扩展程序也能用身份验证器应用的验证码设置新的主密码。如果主密码和恢复密钥都丢失了，并且没有处于解锁状态的设备，你的数据将无法恢复。',
     },
     {
       q: '我可以从其他密码管理器迁移过来吗？',
-      a: '可以。从你当前使用的工具导出密码，然后导入 One Last Key。支持来自 Chrome、Firefox、Bitwarden、1Password、KeePass 和 LastPass 的文件，导入前你会先看到预览。',
+      a: '可以。从你当前使用的工具导出密码，然后导入 One Last Key。支持来自 Chrome、Firefox、Bitwarden、1Password、KeePass 和 LastPass 的文件，以及 Google Authenticator 的转移二维码，导入前你会先看到预览。',
     },
     {
       q: '它能在我所有的设备上使用吗？',
@@ -533,6 +533,7 @@ export const tourZh: TourText = {
     search: { title: '搜索和快速查找', body: '在此输入以筛选列表。在任何地方按 {k:quickFind} 即可查找项目或执行命令。' },
     list: { title: '列表和详细信息', body: '选择一个项目查看其详细信息。在详细信息页面中，点击用户名或密码等行即可复制。' },
     health: { title: '密码健康', body: '侧边栏中的“密码健康”会找出较弱、重复使用或在泄露事件中暴露的密码，方便你更改。' },
+    authenticator: { title: '验证码', body: '侧边栏中的“验证码”会显示所有账户的 2FA 验证码。点击验证码即可复制，也可以添加新的 2FA 验证码或从 Google Authenticator 导入。' },
     account: { title: '账户菜单', body: '锁定密码库、同步、切换浅色和深色模式、更改语言以及打开设置。' },
     guide: { title: '使用指南', body: '每项功能都在这里一步步讲解。如需再次观看本导览，请打开使用指南或账户菜单。' },
   },

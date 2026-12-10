@@ -25,7 +25,7 @@ export const landingEs: typeof landingVi = {
   benefits: [
     { title: 'Solo tú tienes la llave', body: 'Tu caja fuerte se cifra en tu dispositivo antes de salir de él. Nosotros no podemos leerla, y nadie más tampoco.', note: '' },
     { title: 'Inicia sesión sin escribir', body: 'One Last Key rellena tus credenciales en cualquier sitio, directamente en tu navegador.', note: 'El autocompletado viene con la extensión para Chrome, Edge y Brave en el escritorio.' },
-    { title: 'Seguro desde el principio', body: 'Crea una contraseña única para cada cuenta y te avisa cuando una es débil, está reutilizada o se ha filtrado.', note: '' },
+    { title: 'Seguro desde el principio', body: 'Crea una contraseña única para cada cuenta y te avisa cuando una es débil, está reutilizada o se ha filtrado. Los códigos 2FA de todas tus cuentas también quedan en un solo lugar.', note: '' },
   ],
   onDevice: 'En tu dispositivo',
   onServer: 'En nuestros servidores',
@@ -33,7 +33,7 @@ export const landingEs: typeof landingVi = {
   howTitle: 'Cómo funciona',
   how: [
     { title: 'Crea tu única llave', body: 'Elige una sola contraseña maestra. Es la única que tendrás que recordar.' },
-    { title: 'Trae tus contraseñas', body: 'Impórtalas desde Chrome, Firefox, Bitwarden, 1Password, KeePass o LastPass en unos pocos clics.' },
+    { title: 'Trae tus contraseñas', body: 'Impórtalas desde Chrome, Firefox, Bitwarden, 1Password, KeePass o LastPass, y tus códigos 2FA desde Google Authenticator, en unos pocos clics.' },
     { title: 'Inicia sesión en cualquier sitio', body: 'Añade la extensión, abre el sitio que necesitas y One Last Key rellena el resto.' },
   ],
   extTitle: 'La extensión lo rellena, dentro del propio campo',
@@ -50,7 +50,7 @@ export const landingEs: typeof landingVi = {
   securityLead: 'Todo lo que hay en tu caja fuerte se cifra con tu clave antes de llegar a nuestros servidores. Tu clave nunca sale de tus dispositivos, así que una brecha en nuestro lado le daría a un atacante datos cifrados, no tus contraseñas.',
   facts: ['Cifrado AES-256-GCM en tu dispositivo', 'Clave derivada de tu contraseña maestra con Argon2id', 'Nuestros servidores solo guardan texto cifrado'],
   warningTitle: 'Antes de empezar, debes saber esto',
-  warning: 'Si olvidas tu contraseña maestra, nadie puede recuperar tus datos por ti, ni siquiera nosotros. Al crear tu caja fuerte recibes una clave de recuperación: guárdala en un lugar seguro.',
+  warning: 'Si olvidas tu contraseña maestra, nadie puede recuperar tus datos por ti, ni siquiera nosotros. Al crear tu caja fuerte recibes una clave de recuperación: guárdala en un lugar seguro. Si además activas la app de autenticación para recuperar el acceso, una extensión que siga desbloqueada también podrá crear una nueva contraseña maestra.',
   freeTitle: 'Gratis, con todo incluido.',
   freeLead: 'Sin plan de pago, sin periodo de prueba que expire, sin tarjeta. Inicia sesión y es tuyo.',
   freePoints: [
@@ -63,11 +63,11 @@ export const landingEs: typeof landingVi = {
   faq: [
     {
       q: '¿Y si olvido mi única llave?',
-      a: 'No podemos restablecerla por ti, porque nunca la tenemos. Al crear tu caja fuerte recibes una clave de recuperación: guárdala en un lugar seguro y podrás usarla para establecer una nueva contraseña maestra. Si pierdes la contraseña maestra y también la clave de recuperación, tus datos no se podrán recuperar.',
+      a: 'No podemos restablecerla por ti, porque nunca la tenemos. Al crear tu caja fuerte recibes una clave de recuperación: guárdala en un lugar seguro y podrás usarla para establecer una nueva contraseña maestra. Con la app de autenticación para recuperar el acceso activada, una extensión que siga desbloqueada en tu equipo también puede crear una nueva contraseña maestra con un código de tu app de autenticación. Si pierdes la contraseña maestra y también la clave de recuperación, y no queda ningún dispositivo desbloqueado, tus datos no se podrán recuperar.',
     },
     {
       q: '¿Puedo pasarme desde otro gestor de contraseñas?',
-      a: 'Sí. Exporta tus contraseñas desde la herramienta que usas ahora e impórtalas en One Last Key. Se admiten archivos de Chrome, Firefox, Bitwarden, 1Password, KeePass y LastPass, y ves una vista previa antes de importar nada.',
+      a: 'Sí. Exporta tus contraseñas desde la herramienta que usas ahora e impórtalas en One Last Key. Se admiten archivos de Chrome, Firefox, Bitwarden, 1Password, KeePass y LastPass, además de los códigos QR de transferencia de Google Authenticator, y ves una vista previa antes de importar nada.',
     },
     {
       q: '¿Funciona en todos mis dispositivos?',
@@ -533,6 +533,7 @@ export const tourEs: TourText = {
     search: { title: 'Búsqueda y Búsqueda rápida', body: 'Escribe aquí para filtrar la lista. Presiona {k:quickFind} en cualquier lugar para encontrar un elemento o ejecutar un comando.' },
     list: { title: 'La lista y los detalles', body: 'Elige un elemento para ver sus detalles. En la página de detalles, haz clic en una fila, como el nombre de usuario o la contraseña, para copiarla.' },
     health: { title: 'Salud de contraseñas', body: '“Salud de contraseñas”, en la barra lateral, encuentra las contraseñas débiles, reutilizadas o expuestas en una filtración, para que puedas cambiarlas.' },
+    authenticator: { title: 'Autenticador', body: '“Autenticador”, en la barra lateral, muestra los códigos 2FA de todas tus cuentas. Haz clic en un código para copiarlo, añade un código 2FA nuevo o importa desde Google Authenticator.' },
     account: { title: 'El menú de la cuenta', body: 'Bloquea la caja fuerte, sincroniza, cambia entre modo claro y oscuro, cambia el idioma y abre los ajustes.' },
     guide: { title: 'Guía de uso', body: 'Aquí se explica cada función paso a paso. Para volver a ver este recorrido, abre la Guía de uso o el menú de la cuenta.' },
   },

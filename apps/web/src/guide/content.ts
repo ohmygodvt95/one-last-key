@@ -53,7 +53,7 @@ export type TourText = {
   done: string;
   skip: string;
   step: (n: number, total: number) => string;
-  steps: Record<'welcome' | 'nav' | 'add' | 'search' | 'list' | 'health' | 'account' | 'guide', { title: string; body: string }>;
+  steps: Record<'welcome' | 'nav' | 'add' | 'search' | 'list' | 'health' | 'authenticator' | 'account' | 'guide', { title: string; body: string }>;
 };
 
 export const guideVi: GuideText = {
@@ -944,6 +944,7 @@ export const tourVi: TourText = {
     search: { title: 'Tìm kiếm và Tìm nhanh', body: 'Gõ vào đây để lọc danh sách. Nhấn {k:quickFind} ở bất cứ đâu để tìm một mục hoặc chạy một lệnh.' },
     list: { title: 'Danh sách và chi tiết', body: 'Chọn một mục để xem chi tiết. Trong trang chi tiết, bấm vào một dòng như username hay mật khẩu để sao chép.' },
     health: { title: 'Kiểm tra mật khẩu', body: 'Mục “Kiểm tra mật khẩu” trong thanh bên tìm mật khẩu yếu, dùng lại hoặc đã lộ trong các vụ rò rỉ, để bạn đổi ngay.' },
+    authenticator: { title: 'Authenticator', body: 'Mục “Authenticator” trong thanh bên hiện mã 2FA của mọi tài khoản. Bấm vào mã để sao chép, hoặc thêm mã 2FA mới và nhập từ Google Authenticator.' },
     account: { title: 'Menu tài khoản', body: 'Khóa kho, đồng bộ, đổi giao diện sáng hoặc tối, đổi ngôn ngữ và mở cài đặt.' },
     guide: { title: 'Hướng dẫn sử dụng', body: 'Mọi tính năng được giải thích từng bước ở đây. Muốn xem lại vòng giới thiệu này, mở Hướng dẫn sử dụng hoặc menu tài khoản.' },
   },
@@ -964,6 +965,7 @@ export const tourEn: TourText = {
     search: { title: 'Search and Quick Find', body: 'Type here to filter the list. Press {k:quickFind} anywhere to find an item or run a command.' },
     list: { title: 'The list and the details', body: 'Pick an item to see its details. On the details page, click a row such as the username or the password to copy it.' },
     health: { title: 'Password health', body: '“Password health” in the sidebar finds passwords that are weak, reused or exposed in a breach, so you can change them.' },
+    authenticator: { title: 'Authenticator', body: '“Authenticator” in the sidebar shows the 2FA codes of all your accounts. Click a code to copy it, add a new 2FA code, or import from Google Authenticator.' },
     account: { title: 'The account menu', body: 'Lock the vault, sync, switch between light and dark, change the language and open the settings.' },
     guide: { title: 'User guide', body: 'Every feature is explained step by step here. To see this tour again, open the User guide or the account menu.' },
   },

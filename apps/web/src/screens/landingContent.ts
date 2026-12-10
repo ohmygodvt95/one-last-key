@@ -27,7 +27,7 @@ export const landingVi = {
   benefits: [
     { title: 'Chỉ bạn giữ chìa khóa', body: 'Kho của bạn được mã hóa ngay trên thiết bị trước khi gửi đi. Chúng tôi không đọc được, và cũng không ai khác đọc được.', note: '' },
     { title: 'Đăng nhập không cần gõ', body: 'One Last Key điền sẵn tài khoản của bạn trên mọi trang web, ngay trong trình duyệt.', note: 'Tự điền có trong extension cho Chrome, Edge, Brave trên máy tính.' },
-    { title: 'Mạnh ngay từ đầu', body: 'Mỗi tài khoản một mật khẩu riêng do One Last Key tạo. Mật khẩu nào yếu, dùng lại hay đã bị lộ, bạn được báo ngay.', note: '' },
+    { title: 'Mạnh ngay từ đầu', body: 'Mỗi tài khoản một mật khẩu riêng do One Last Key tạo. Mật khẩu nào yếu, dùng lại hay đã bị lộ, bạn được báo ngay. Mã 2FA của mọi tài khoản cũng nằm ở một chỗ.', note: '' },
   ],
   onDevice: 'Trên thiết bị của bạn',
   onServer: 'Trên máy chủ của chúng tôi',
@@ -35,7 +35,7 @@ export const landingVi = {
   howTitle: 'Cách hoạt động',
   how: [
     { title: 'Tạo một chìa khóa duy nhất', body: 'Chọn một master password. Đó là thứ duy nhất bạn cần nhớ.' },
-    { title: 'Mang mật khẩu của bạn sang', body: 'Nhập từ Chrome, Firefox, Bitwarden, 1Password, KeePass hoặc LastPass chỉ với vài cú bấm.' },
+    { title: 'Mang mật khẩu của bạn sang', body: 'Nhập từ Chrome, Firefox, Bitwarden, 1Password, KeePass hoặc LastPass, và mã 2FA từ Google Authenticator, chỉ với vài cú bấm.' },
     { title: 'Đăng nhập ở mọi trang', body: 'Cài extension, mở trang bạn cần, và One Last Key điền nốt phần còn lại.' },
   ],
   extTitle: 'Extension điền giúp bạn, ngay trong ô đăng nhập',
@@ -52,7 +52,7 @@ export const landingVi = {
   securityLead: 'Mọi thứ trong kho được mã hóa bằng chìa khóa của bạn trước khi tới máy chủ của chúng tôi. Chìa khóa không bao giờ rời thiết bị của bạn, nên nếu máy chủ bị xâm nhập, kẻ tấn công chỉ lấy được dữ liệu đã mã hóa, không phải mật khẩu của bạn.',
   facts: ['Mã hóa AES-256-GCM ngay trên thiết bị', 'Khóa tạo từ master password bằng Argon2id', 'Máy chủ chỉ giữ bản mã'],
   warningTitle: 'Điều cần biết trước khi bắt đầu',
-  warning: 'Nếu quên master password, không ai lấy lại được dữ liệu giúp bạn, kể cả chúng tôi. Khi tạo kho, bạn nhận một khóa khôi phục: hãy cất nó ở nơi an toàn.',
+  warning: 'Nếu quên master password, không ai lấy lại được dữ liệu giúp bạn, kể cả chúng tôi. Khi tạo kho, bạn nhận một khóa khôi phục: hãy cất nó ở nơi an toàn. Bật thêm authenticator để khôi phục thì một extension còn đang mở khóa cũng đặt được master password mới.',
   freeTitle: 'Miễn phí, đủ mọi tính năng.',
   freeLead: 'Không có gói trả phí, không dùng thử có thời hạn, không cần thẻ. Đăng nhập là dùng.',
   freePoints: [
@@ -66,11 +66,11 @@ export const landingVi = {
   faq: [
     {
       q: 'Nếu tôi quên chìa khóa của mình thì sao?',
-      a: 'Chúng tôi không đặt lại giúp bạn được, vì chúng tôi chưa bao giờ có nó. Khi tạo kho, bạn nhận một khóa khôi phục: hãy cất ở nơi an toàn để đặt master password mới khi cần. Mất cả master password lẫn khóa khôi phục thì dữ liệu không thể lấy lại.',
+      a: 'Chúng tôi không đặt lại giúp bạn được, vì chúng tôi chưa bao giờ có nó. Khi tạo kho, bạn nhận một khóa khôi phục: hãy cất ở nơi an toàn để đặt master password mới khi cần. Nếu đã bật authenticator để khôi phục, một extension còn đang mở khóa trên máy bạn cũng đặt được master password mới bằng mã từ app authenticator. Mất cả master password lẫn khóa khôi phục, và không còn thiết bị nào đang mở khóa, thì dữ liệu không thể lấy lại.',
     },
     {
       q: 'Tôi chuyển từ trình quản lý mật khẩu khác sang được không?',
-      a: 'Được. Xuất mật khẩu từ công cụ bạn đang dùng rồi nhập vào One Last Key. Hỗ trợ file của Chrome, Firefox, Bitwarden, 1Password, KeePass và LastPass; bạn được xem trước rồi mới nhập.',
+      a: 'Được. Xuất mật khẩu từ công cụ bạn đang dùng rồi nhập vào One Last Key. Hỗ trợ file của Chrome, Firefox, Bitwarden, 1Password, KeePass và LastPass, cùng ảnh mã QR chuyển tài khoản của Google Authenticator; bạn được xem trước rồi mới nhập.',
     },
     {
       q: 'Có dùng được trên mọi thiết bị của tôi không?',
@@ -107,7 +107,7 @@ export const landingEn: typeof landingVi = {
   benefits: [
     { title: 'Only you hold the key', body: 'Your vault is encrypted on your device before it leaves. We can’t read it, and neither can anyone else.', note: '' },
     { title: 'Sign in without typing', body: 'One Last Key fills in your logins on every site, right in your browser.', note: 'Filling in comes with the extension for Chrome, Edge and Brave on a computer.' },
-    { title: 'Strong by default', body: 'It creates a unique password for each account, and warns you when one is weak, reused or leaked.', note: '' },
+    { title: 'Strong by default', body: 'It creates a unique password for each account, and warns you when one is weak, reused or leaked. The 2FA codes of all your accounts sit in one place too.', note: '' },
   ],
   onDevice: 'On your device',
   onServer: 'On our servers',
@@ -115,7 +115,7 @@ export const landingEn: typeof landingVi = {
   howTitle: 'How it works',
   how: [
     { title: 'Create your one key', body: 'Choose a single master password. It’s the only one you’ll need to remember.' },
-    { title: 'Bring your passwords in', body: 'Import from Chrome, Firefox, Bitwarden, 1Password, KeePass or LastPass in a few clicks.' },
+    { title: 'Bring your passwords in', body: 'Import from Chrome, Firefox, Bitwarden, 1Password, KeePass or LastPass, and 2FA codes from Google Authenticator, in a few clicks.' },
     { title: 'Sign in on any site', body: 'Add the extension, open the site you need, and One Last Key fills in the rest.' },
   ],
   extTitle: 'The extension fills it in, right inside the field',
@@ -132,7 +132,7 @@ export const landingEn: typeof landingVi = {
   securityLead: 'Everything in your vault is encrypted with your key before it reaches our servers. Your key never leaves your devices, so a breach on our side would give an attacker encrypted data, not your passwords.',
   facts: ['AES-256-GCM encryption on your device', 'Key derived from your master password with Argon2id', 'Our servers keep ciphertext only'],
   warningTitle: 'Know this before you start',
-  warning: 'If you forget your master password, nobody can recover your data for you, not even us. When you create your vault you get a recovery key: keep it somewhere safe.',
+  warning: 'If you forget your master password, nobody can recover your data for you, not even us. When you create your vault you get a recovery key: keep it somewhere safe. Turn on the recovery authenticator too, and an extension that is still unlocked can also set a new master password.',
   freeTitle: 'Free, with everything included.',
   freeLead: 'No paid plan, no trial that runs out, no card. Sign in and it’s yours.',
   freePoints: [
@@ -145,11 +145,11 @@ export const landingEn: typeof landingVi = {
   faq: [
     {
       q: 'What if I forget my one key?',
-      a: 'We can’t reset it for you, because we never have it. When you create your vault you get a recovery key: keep it somewhere safe, and you can use it to set a new master password. Lose both the master password and the recovery key, and your data cannot be recovered.',
+      a: 'We can’t reset it for you, because we never have it. When you create your vault you get a recovery key: keep it somewhere safe, and you can use it to set a new master password. With the recovery authenticator on, an extension still unlocked on your computer can also set a new master password with a code from your authenticator app. Lose both the master password and the recovery key, with no device still unlocked, and your data cannot be recovered.',
     },
     {
       q: 'Can I move from another password manager?',
-      a: 'Yes. Export your passwords from your current tool and import them into One Last Key. Files from Chrome, Firefox, Bitwarden, 1Password, KeePass and LastPass are supported, and you see a preview before anything is imported.',
+      a: 'Yes. Export your passwords from your current tool and import them into One Last Key. Files from Chrome, Firefox, Bitwarden, 1Password, KeePass and LastPass are supported, as are Google Authenticator transfer QR codes, and you see a preview before anything is imported.',
     },
     {
       q: 'Does it work on all my devices?',

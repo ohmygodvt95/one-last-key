@@ -98,7 +98,7 @@ export function Sidebar(p: SidebarProps) {
           {list({ type: 'all' }, <Inbox size={16} />, t.all, p.counts.all)}
           {list({ type: 'favorites' }, <Star size={16} />, t.favorites, p.counts.favorites)}
           <Row active={route.view === 'health'} icon={<ShieldCheck size={16} />} label={t.health} tour="health" onClick={() => p.onNavigate({ view: 'health' })} />
-          <Row active={route.view === 'authenticator'} icon={<Timer size={16} />} label={t.authenticator} count={p.authCount} onClick={() => p.onNavigate({ view: 'authenticator' })} />
+          <Row active={route.view === 'authenticator'} icon={<Timer size={16} />} label={t.authenticator} count={p.authCount} tour="authenticator" onClick={() => p.onNavigate({ view: 'authenticator' })} />
 
           <Heading>{t.itemTypes}</Heading>
           {KIND_ORDER.map((k) => {

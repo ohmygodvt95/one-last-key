@@ -124,13 +124,13 @@ describe('GuideView', () => {
 
 describe('tour steps', () => {
   it('has words for every step in both languages and marks its targets', () => {
-    for (const lang of ['vi', 'en'] as const) {
+    for (const lang of ['vi', 'en', 'ja', 'ko', 'es', 'zh'] as const) {
       const steps = tourSteps(dicts[lang]);
-      expect(steps.map((s) => s.id)).toEqual(['welcome', 'nav', 'add', 'search', 'list', 'health', 'account', 'guide']);
-      for (const s of steps) expect(s.title.length, s.id).toBeGreaterThan(3);
+      expect(steps.map((s) => s.id)).toEqual(['welcome', 'nav', 'add', 'search', 'list', 'health', 'authenticator', 'account', 'guide']);
+      for (const s of steps) expect(s.title.trim().length, s.id).toBeGreaterThan(1); // Chinese and Japanese titles are short
       expect(steps[0]!.target).toBeUndefined(); // the welcome is centred
       for (const s of steps.slice(1)) for (const sel of [s.target!].flat()) expect(sel).toMatch(/^\[data-tour="[\w-]+"\]$/);
-      expect(tourLabels(dicts[lang]).step(2, 8)).toMatch(/2.*8/);
+      expect(tourLabels(dicts[lang]).step(2, 8)).toMatch(/2.*8|8.*2/); // some languages put the total first
     }
   });
 });

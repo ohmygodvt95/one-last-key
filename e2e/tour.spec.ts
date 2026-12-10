@@ -5,7 +5,7 @@ import { MASTER, createVault, resetDb, signIn, skipTour, tourPopover, unlock } f
 // The guided tour as a new person meets it. Everywhere else the helpers skip it (helpers.ts: skipTour).
 test.beforeEach(() => resetDb());
 
-const STEPS = ['welcome', 'nav', 'add', 'search', 'list', 'health', 'account', 'guide'];
+const STEPS = ['welcome', 'nav', 'add', 'search', 'list', 'health', 'authenticator', 'account', 'guide'];
 const spotlight = (page: Page) => page.locator('[data-tour-spotlight]');
 const step = (page: Page, id: string) => page.locator(`[data-tour-step="${id}"]`);
 const settingsSaved = (page: Page) => page.waitForResponse((r) => r.request().method() === 'PUT' && /\/items\//.test(r.url()) && r.ok());
@@ -54,8 +54,8 @@ test('a new account gets the tour after the recovery key: next, back, keys, skip
   // It starts by itself, as a dialog that takes the keyboard.
   const tour = page.getByRole('dialog', { name: 'Chào mừng bạn đến One Last Key' });
   await expect(tour).toBeVisible();
-  await expect(tour).toContainText('1/8');
-  await expect(tour.getByText('Bước 1 trên 8')).toBeAttached(); // for screen readers
+  await expect(tour).toContainText('1/9');
+  await expect(tour.getByText('Bước 1 trên 9')).toBeAttached(); // for screen readers
   await expect(tour.getByRole('button', { name: 'Tiếp' })).toBeFocused();
   await expect(tour.getByRole('button', { name: 'Quay lại' })).toHaveCount(0);
   await expect(spotlight(page)).toHaveCount(0); // the welcome points at nothing
@@ -70,7 +70,7 @@ test('a new account gets the tour after the recovery key: next, back, keys, skip
   // Next: the sidebar is lit up.
   await tour.getByRole('button', { name: 'Tiếp' }).click();
   await expect(step(page, 'nav')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Thanh bên' })).toContainText('2/8');
+  await expect(page.getByRole('dialog', { name: 'Thanh bên' })).toContainText('2/9');
   await expect(spotlight(page)).toBeVisible();
   await expect(async () => {
     const lit = (await spotlight(page).boundingBox())!;
@@ -88,7 +88,7 @@ test('a new account gets the tour after the recovery key: next, back, keys, skip
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(step(page, 'add')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Thêm mục' })).toContainText('3/8');
+  await expect(page.getByRole('dialog', { name: 'Thêm mục' })).toContainText('3/9');
   await page.keyboard.press('Enter');
   await expect(step(page, 'search')).toBeVisible();
   await expect(step(page, 'search').locator('kbd')).toHaveText(['Ctrl', 'K']); // from the shortcut table
@@ -152,7 +152,7 @@ test('the tour never covers the lock screen, adapts to a screen without the list
   await page.getByLabel('Master password').fill(MASTER);
   await page.getByRole('button', { name: 'Mở khóa' }).click();
   await expect(step(page, 'welcome')).toBeVisible();
-  await expect(tourPopover(page)).toContainText('1/7');
+  await expect(tourPopover(page)).toContainText('1/8');
   for (const id of ['nav', 'add', 'search', 'health']) {
     await page.keyboard.press('ArrowRight');
     await expect(step(page, id)).toBeVisible();
