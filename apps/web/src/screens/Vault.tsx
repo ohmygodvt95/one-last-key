@@ -14,6 +14,8 @@ import { SettingsView } from '../settings/SettingsView';
 import { AccountMenu } from '../vault/AccountMenu';
 import { CategoryManager } from '../vault/CategoryManager';
 import { EmptyList, FirstRun, NoSelection } from '../vault/EmptyStates';
+import { AuthenticatorView } from '../vault/AuthenticatorView';
+import { authenticatorEntries } from '../vault/authenticator';
 import { HealthView } from '../vault/HealthView';
 import { ItemForm } from '../vault/ItemForm';
 import { HealthNotices, ItemView } from '../vault/ItemView';
@@ -38,7 +40,7 @@ export function VaultScreen() {
 }
 
 /** A form that is open. It belongs to the route it was opened on: navigating anywhere else closes it. */
-type Editing = { at: string; id: string | null; kind: KindId; draft: ListData; baseRevision: number; /** A fresh form each time one is opened. */ nonce: number };
+type Editing = { at: string; id: string | null; kind: KindId; draft: ListData; baseRevision: number; /** A fresh form each time one is opened. */ nonce: number; /** "Add 2FA code": the short login form, back to the Authenticator screen after saving. */ totpOnly?: boolean };
 
 const ALL: Filter = { type: 'all' };
 /** A moment for the vault to settle (first sync toast, focus) before the tour takes the screen. */
@@ -118,6 +120,9 @@ function Vault() {
   const sites = useMemo(() => siteGroups(items), [items]);
   const counts = useMemo(() => vaultCounts(items), [items]);
   const tags = useMemo(() => allTags(items), [items]);
+  const [authQuery, setAuthQuery] = useState('');
+  const authAll = useMemo(() => authenticatorEntries(items, ''), [items]);
+  const authShown = useMemo(() => (authQuery ? authenticatorEntries(items, authQuery) : authAll), [items, authQuery, authAll]);
   const breach = useBreachCheck(store, items);
   const health = useHealthReport(items, breach.hits);
   const entries = useMemo(() => (route.view === 'list' ? listEntries(items, filter, query, sort) : []), [items, route.view, filter, query, sort]);
@@ -174,7 +179,7 @@ function Vault() {
     void go({ view: 'list', filter, itemId: id }, { replace: itemId !== null });
   };
 
-  async function startNew(wanted?: KindId) {
+  async function startNew(wanted?: KindId, opts: { totpOnly?: boolean } = {}) {
     const base: Filter = route.view === 'list' && route.filter.type !== 'trash' && route.filter.type !== 'archive' ? route.filter : ALL;
     const kind = wanted ?? kindOfFilter(base) ?? 'login';
     // A list of one kind (or of one site's logins) cannot show another kind: add it under All.
@@ -185,7 +190,7 @@ function Vault() {
     if (target.filter.type === 'favorites' && 'favorite' in draft) draft.favorite = true;
     if (target.filter.type === 'tag') draft.tags = [target.filter.tag];
     if (target.filter.type === 'site' && draft.kind === 'login') draft.urls = [{ url: `https://${target.filter.domain}`, match: 'domain' }];
-    if (await go(target)) setEditing({ at: routePath(target), id: null, kind, draft, baseRevision: 0, nonce: ++formCount.current });
+    if (await go(target)) setEditing({ at: routePath(target), id: null, kind, draft, baseRevision: 0, nonce: ++formCount.current, totpOnly: opts.totpOnly });
   }
 
   async function startEdit(id: string) {
@@ -209,7 +214,7 @@ function Vault() {
     }
     dirty.current = false;
     setEditing(null);
-    navigate({ view: 'list', filter, itemId: saved.id }, { replace: true, force: true });
+    navigate(e.totpOnly ? { view: 'authenticator' } : { view: 'list', filter, itemId: saved.id }, { replace: true, force: true });
     if (e.id && saved.id !== e.id) toast.show({ id: 'save', message: t.conflictSaved, duration: 12000 });
     else toast.show({ id: 'save', message: t.saved, tone: 'success' });
   }
@@ -389,6 +394,7 @@ function Vault() {
       categories={cats}
       tags={tags}
       siteCount={sites.length}
+      authCount={authAll.length}
       counts={counts}
       onManageCategories={() => setManageOpen(true)}
       onGenerator={() => {
@@ -511,6 +517,18 @@ function Vault() {
             <main className="min-w-0 flex-1 overflow-y-auto">
               <SitesView sites={sites} onOpen={(domain) => void go({ view: 'list', filter: { type: 'site', domain }, itemId: null })} />
             </main>
+          ) : route.view === 'authenticator' ? (
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <AuthenticatorView
+                entries={authShown}
+                query={authQuery}
+                onQuery={setAuthQuery}
+                total={authAll.length}
+                onCopy={(code) => void copy(code, { secret: true })}
+                onOpen={(id) => void go({ view: 'list', filter: ALL, itemId: id })}
+                onAdd={() => void startNew('login', { totpOnly: true })}
+              />
+            </main>
           ) : route.view === 'health' ? (
             <main className="min-w-0 flex-1 overflow-y-auto">
               <HealthView
@@ -562,6 +580,7 @@ function Vault() {
                     key={activeEditing.nonce}
                     kind={activeEditing.kind}
                     isNew={activeEditing.id === null}
+                    totpOnly={activeEditing.totpOnly}
                     initial={activeEditing.draft}
                     categories={cats}
                     knownTags={tags.map((x) => x.tag)}

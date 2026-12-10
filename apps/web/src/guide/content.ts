@@ -286,6 +286,30 @@ export const guideVi: GuideText = {
       lead: 'Lưu khóa xác thực hai bước cạnh mật khẩu, One Last Key sẽ tạo mã cho bạn.',
       topics: [
         {
+          title: 'Mọi mã 2FA ở một chỗ',
+          steps: [
+            'Bấm Authenticator trên thanh bên để xem mã 2FA của mọi tài khoản, mỗi mã kèm vòng đếm ngược.',
+            'Bấm vào một mã để sao chép; mã tự xóa khỏi bộ nhớ tạm sau 30 giây. Còn vài giây thì mã kế tiếp hiện bên cạnh.',
+            'Trong extension, tab Authenticator của cửa sổ extension cũng liệt kê các mã này.',
+          ],
+        },
+        {
+          title: 'Thêm mã 2FA không kèm mật khẩu',
+          steps: [
+            'Trên màn hình Authenticator, bấm “Thêm mã 2FA”.',
+            'Nhập khóa, chọn ảnh mã QR hoặc dán ảnh vào ô khóa. Để trống tên thì mục lấy tên của dịch vụ trong mã QR.',
+            'Cần thêm mật khẩu hay địa chỉ trang thì bấm “Thêm trường khác”.',
+          ],
+        },
+        {
+          title: 'Chuyển từ Google Authenticator',
+          steps: [
+            'Trong Google Authenticator, chọn Chuyển tài khoản → Xuất tài khoản và chụp màn hình từng mã QR.',
+            'Trong One Last Key, mở Cài đặt → Nhập dữ liệu → “Nhập từ Google Authenticator” và chọn các ảnh đó.',
+            'Xem trước rồi bấm Nhập. Mã dạng đếm (HOTP) chưa được hỗ trợ và sẽ bị bỏ qua.',
+          ],
+        },
+        {
           title: 'Lưu khóa 2FA',
           steps: [
             'Sửa tài khoản đăng nhập và tìm ô “Khóa 2FA (TOTP)”.',
@@ -696,6 +720,30 @@ export const guideEn: GuideText = {
       title: '2FA codes and QR scanning',
       lead: 'Keep the two-factor key next to the password and One Last Key makes the codes for you.',
       topics: [
+        {
+          title: 'Every 2FA code in one place',
+          steps: [
+            'Click Authenticator in the sidebar to see the 2FA codes of all your accounts, each with its countdown.',
+            'Click a code to copy it; it leaves the clipboard after 30 seconds. In the last few seconds the next code shows next to it.',
+            'In the extension, the Authenticator tab of the extension window lists the same codes.',
+          ],
+        },
+        {
+          title: 'Add a 2FA code without a password',
+          steps: [
+            'On the Authenticator screen, click “Add 2FA code”.',
+            'Enter the key, choose a picture of the QR code, or paste the picture into the key field. Leave the name empty to use the service named in the QR code.',
+            'To add a password or a site address, click “More fields”.',
+          ],
+        },
+        {
+          title: 'Move from Google Authenticator',
+          steps: [
+            'In Google Authenticator, choose Transfer accounts → Export accounts and take a screenshot of each QR code.',
+            'In One Last Key, open Settings → Import → “Import from Google Authenticator” and choose those pictures.',
+            'Check the preview, then click Import. Counter-based (HOTP) codes are not supported yet and are skipped.',
+          ],
+        },
         {
           title: 'Saving a 2FA key',
           steps: [

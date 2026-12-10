@@ -1,4 +1,4 @@
-import { Archive, BookOpen, ChevronsUpDown, FolderClosed, FolderOpen, Globe, Inbox, Lock, Settings, Settings2, ShieldCheck, Star, Tag, Trash2, WandSparkles } from 'lucide-react';
+import { Archive, BookOpen, ChevronsUpDown, FolderClosed, FolderOpen, Globe, Inbox, Lock, Settings, Settings2, ShieldCheck, Star, Tag, Timer, Trash2, WandSparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { IconButton, LogoTile, Tooltip, cx } from '../components/ui';
 import { useT } from '../i18n';
@@ -15,6 +15,8 @@ export type SidebarProps = {
   categories: { id: string; name: string }[];
   tags: { tag: string; count: number }[];
   siteCount: number;
+  /** Items with a 2FA key (the Authenticator screen). */
+  authCount: number;
   counts: VaultCounts;
   onManageCategories: () => void;
   onGenerator: () => void;
@@ -96,6 +98,7 @@ export function Sidebar(p: SidebarProps) {
           {list({ type: 'all' }, <Inbox size={16} />, t.all, p.counts.all)}
           {list({ type: 'favorites' }, <Star size={16} />, t.favorites, p.counts.favorites)}
           <Row active={route.view === 'health'} icon={<ShieldCheck size={16} />} label={t.health} tour="health" onClick={() => p.onNavigate({ view: 'health' })} />
+          <Row active={route.view === 'authenticator'} icon={<Timer size={16} />} label={t.authenticator} count={p.authCount} onClick={() => p.onNavigate({ view: 'authenticator' })} />
 
           <Heading>{t.itemTypes}</Heading>
           {KIND_ORDER.map((k) => {

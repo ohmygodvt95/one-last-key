@@ -1,8 +1,8 @@
 import { registrableDomain } from '@my-password/core';
 import type { ItemSummary, ListResult } from '../shared/messages';
 
-export type TabId = 'page' | 'favorites' | 'recent' | 'all' | 'generator';
-export type ListTab = Exclude<TabId, 'generator'>;
+export type TabId = 'page' | 'favorites' | 'recent' | 'all' | 'codes' | 'generator';
+export type ListTab = Exclude<TabId, 'generator' | 'codes'>;
 
 /** Lowercase without Vietnamese or other diacritics, so "tai khoan" finds "Tài khoản". */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toLowerCase();
@@ -101,4 +101,13 @@ export function moveIndex(index: number, count: number, key: string): number {
     default:
       return i;
   }
+}
+
+/** The Authenticator tab: logins that hold a 2FA key, favourites first then by name, following the search box. */
+export function codeItems(data: Pick<ListResult, 'all'>, query: string): ItemSummary[] {
+  const q = fold(query.trim());
+  return data.all
+    .filter((i) => i.kind === 'login' && i.hasTotp)
+    .filter((i) => !q || [i.name, i.username, i.url].some((f) => fold(f).includes(q)))
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }

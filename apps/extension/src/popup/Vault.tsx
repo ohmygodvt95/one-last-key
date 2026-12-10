@@ -12,13 +12,15 @@ import { EditLogin } from './EditLogin';
 import { Generator } from './Generator';
 import { CardDetail, ItemDetail } from './ItemDetail';
 import { Notice } from './Notice';
-import { type Entry, type ListTab, type TabId, buildView, cardLine, defaultTab, entriesOf, fillableIds, moveIndex, primaryAction } from './rows';
+import { type Entry, type ListTab, type TabId, buildView, cardLine, codeItems, defaultTab, entriesOf, fillableIds, moveIndex, primaryAction } from './rows';
+import { Codes } from './Codes';
 
 const TABS: [TabId, string, typeof Globe][] = [
   ['page', t.thisPage, Globe],
   ['favorites', t.favorites, Star],
   ['recent', t.recent, History],
   ['all', t.allItems, LayoutGrid],
+  ['codes', t.tabCodes, Timer],
   ['generator', t.tabGenerator, WandSparkles],
 ];
 const LABELS = { thisPage: t.thisPage, favorites: t.favorites, recent: t.recent, allItems: t.allItems, uncategorized: t.uncategorized, otherResults: t.otherResults };
@@ -193,7 +195,8 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
   useEffect(() => void load(), [load]);
 
   const tab: TabId = picked ?? defaultTab(data);
-  const view = useMemo(() => (data && tab !== 'generator' ? buildView(data, { tab, category, query }, LABELS) : null), [data, tab, category, query]);
+  const view = useMemo(() => (data && tab !== 'generator' && tab !== 'codes' ? buildView(data, { tab, category, query }, LABELS) : null), [data, tab, category, query]);
+  const codes = useMemo(() => (data && tab === 'codes' ? codeItems(data, query) : []), [data, tab, query]);
   const entries = useMemo(() => (view ? entriesOf(view) : []), [view]);
   const fillable = useMemo(() => fillableIds(data), [data]);
   const at = Math.min(index, Math.max(0, entries.length - 1));
@@ -286,7 +289,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
     if (e.defaultPrevented || target.closest('[role="menu"], [role="alertdialog"], [role="dialog"]')) return;
     const inSearch = target === search.current;
     const typing = !inSearch && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement);
-    if (typing || tab === 'generator' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typing || tab === 'generator' || tab === 'codes' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'PageUp') {
       e.preventDefault();
       setIndex(moveIndex(at, entries.length, e.key));
@@ -490,6 +493,8 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
                 onError={fail}
               />
             </div>
+          ) : tab === 'codes' ? (
+            data ? <Codes items={codes} searching={!!query.trim()} onCopy={(item) => void copyTotp(item)} onError={fail} /> : <SkeletonRows count={6} label={t.loading} className="p-1.5 pt-3" />
           ) : list ? (
             list
           ) : error ? (
@@ -502,7 +507,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
             <SkeletonRows count={6} label={t.loading} className="p-1.5 pt-3" />
           )}
         </main>
-        {tab !== 'generator' && (
+        {tab !== 'generator' && tab !== 'codes' && (
           <footer aria-hidden className="flex h-8 shrink-0 items-center gap-3 border-t bg-surface px-3 text-2xs text-fg-subtle">
             {entries.length > 1 && (
               <span className="flex items-center gap-1">

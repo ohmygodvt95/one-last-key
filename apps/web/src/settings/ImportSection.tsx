@@ -15,10 +15,11 @@ import {
   runImport,
   importTotal,
 } from '@my-password/core';
-import { FileUp } from 'lucide-react';
+import { FileUp, QrCode } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { Alert, Button, Field, PasswordInput } from '../components/ui';
 import { useT } from '../i18n';
+import { QrImportError, QrScanError, googleImportFromQrTexts, readQrText } from '../vault/qr';
 
 type Step =
   | { kind: 'idle' }
@@ -34,6 +35,7 @@ export function ImportSection({ store }: { store: VaultStore }) {
   const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const qrRef = useRef<HTMLInputElement>(null);
 
   const preview = async (file: string, parsed: ParsedImport) =>
     setStep({ kind: 'preview', file, parsed, plan: await prepareImport(store, parsed) });
@@ -59,6 +61,33 @@ export function ImportSection({ store }: { store: VaultStore }) {
       else setError(e instanceof Error ? e.message : String(e));
     } finally {
       if (fileRef.current) fileRef.current.value = '';
+    }
+  }
+
+  /** Google Authenticator: the transfer QR codes in the chosen screenshots, read here in the page. */
+  async function onQrPictures(list: FileList | null) {
+    const files = Array.from(list ?? []);
+    if (qrRef.current) qrRef.current.value = '';
+    if (!files.length) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const pictures = [];
+      for (const f of files) {
+        let text: string | null = null;
+        try {
+          text = await readQrText(f);
+        } catch (e) {
+          if (e instanceof QrScanError && e.code === 'too_large') return setError(t.qrTooLarge);
+        }
+        pictures.push({ name: f.name, text });
+      }
+      await preview(t.googleFiles(files.length), googleImportFromQrTexts(pictures));
+    } catch (e) {
+      if (e instanceof QrImportError) setError(e.code === 'not_found' ? t.googleNotFound(e.file) : t.googleNotMigration(e.file));
+      else setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -110,6 +139,13 @@ export function ImportSection({ store }: { store: VaultStore }) {
           <Button variant="secondary" onClick={() => fileRef.current?.click()}>
             <FileUp size={16} /> {step.kind === 'done' ? t.importAnother : t.chooseFile}
           </Button>
+          <div className="mt-5 space-y-2 border-t border-border pt-4">
+            <input ref={qrRef} type="file" accept="image/*" multiple className="sr-only" id="import-google" aria-label={t.importGoogle} onChange={(e) => void onQrPictures(e.target.files)} />
+            <Button variant="secondary" disabled={busy} onClick={() => qrRef.current?.click()}>
+              <QrCode size={16} /> {t.importGoogle}
+            </Button>
+            <p className="max-w-2xl text-xs text-fg-subtle">{t.importGoogleHint}</p>
+          </div>
         </div>
       )}
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemSummary, ListResult } from '../shared/messages';
-import { buildView, cardLine, defaultTab, entriesOf, fillableIds, fold, moveIndex, primaryAction } from './rows';
+import { buildView, cardLine, codeItems, defaultTab, entriesOf, fillableIds, fold, moveIndex, primaryAction } from './rows';
 
 const item = (id: string, p: Partial<ItemSummary> = {}): ItemSummary => ({ id, kind: 'login', name: id, username: `${id}@mail`, url: `https://${id}.example`, categoryId: null, favorite: false, insecure: false, hasTotp: false, ...p });
 const labels = { thisPage: 'Trang này', favorites: 'Yêu thích', recent: 'Gần đây', allItems: 'Tất cả', uncategorized: 'Chưa phân loại', otherResults: 'Kết quả khác' };
@@ -143,5 +143,19 @@ describe('payment cards in the list', () => {
     expect(cardLine(visa.card!)).toBe('Visa •••• 1111');
     expect(cardLine({ ...visa.card!, brand: '' })).toBe('•••• 1111');
     expect(cardLine({ ...visa.card!, brand: '', last4: '' })).toBe('NGUYEN VAN AN');
+  });
+});
+
+describe('codeItems', () => {
+  const all = [item('zeta', { hasTotp: true }), item('alpha', { hasTotp: true, username: 'me@work' }), item('fav', { hasTotp: true, favorite: true }), item('plain'), item('card', { kind: 'card', hasTotp: true })];
+  const data = { all } as Pick<ListResult, 'all'>;
+
+  it('lists the logins with a 2FA key, favourites first then by name', () => {
+    expect(codeItems(data, '').map((i) => i.id)).toEqual(['fav', 'alpha', 'zeta']);
+  });
+
+  it('follows the search box', () => {
+    expect(codeItems(data, 'ME@WORK').map((i) => i.id)).toEqual(['alpha']);
+    expect(codeItems(data, 'zeta.example').map((i) => i.id)).toEqual(['zeta']);
   });
 });

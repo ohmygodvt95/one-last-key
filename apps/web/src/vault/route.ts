@@ -13,6 +13,7 @@ export type GuideSection = (typeof GUIDE_SECTIONS)[number];
  *
  *   /                      all items            /sites      list of sites
  *   /favorites             favourites           /health     password health
+ *   /authenticator         every 2FA code
  *   /logins /notes /profiles   one item kind    /settings[/security|import|export|account]
  *   /category/<id>         a category (/category/none: uncategorized)
  *   /site/<domain>         logins of one site
@@ -29,6 +30,7 @@ export type Route =
   | { view: 'list'; filter: Filter; itemId: string | null }
   | { view: 'sites' }
   | { view: 'health' }
+  | { view: 'authenticator' }
   | { view: 'settings'; section: SettingsSection | null }
   | { view: 'guide'; section: GuideSection | null };
 
@@ -58,6 +60,7 @@ function filterSegments(f: Filter): string[] {
 export function routePath(r: Route): string {
   if (r.view === 'sites') return '/sites';
   if (r.view === 'health') return '/health';
+  if (r.view === 'authenticator') return '/authenticator';
   if (r.view === 'settings') return r.section ? `/settings/${r.section}` : '/settings';
   if (r.view === 'guide') return r.section ? `/guide/${r.section}` : '/guide';
   const segs = filterSegments(r.filter);
@@ -75,6 +78,7 @@ export function parseRoute(pathname: string): Route {
   const [head, ...rest] = segs;
   if (head === 'sites' && rest.length === 0) return { view: 'sites' };
   if (head === 'health' && rest.length === 0) return { view: 'health' };
+  if (head === 'authenticator' && rest.length === 0) return { view: 'authenticator' };
   if (head === 'settings') {
     const section = rest.length === 1 ? SETTINGS_SECTIONS.find((s) => s === rest[0]) : undefined;
     return { view: 'settings', section: section ?? null };

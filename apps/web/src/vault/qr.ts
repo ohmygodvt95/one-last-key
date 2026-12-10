@@ -1,4 +1,4 @@
-import { parseTotp } from '@my-password/core';
+import { GoogleMigrationError, type ParsedImport, googleMigrationToImport, parseTotp } from '@my-password/core';
 
 export const QR_MAX_BYTES = 10 * 1024 * 1024;
 /** Larger pictures are scaled down before decoding: a QR code does not need more, and it bounds the work. */
@@ -31,10 +31,10 @@ export function totpFromQrText(text: string): string {
 }
 
 /**
- * Reads a 2FA setup QR code from a picture the person chose or pasted. Everything happens in
- * this page: the image is drawn to an off-screen canvas and decoded locally, never uploaded.
+ * The text of the QR code in a picture the person chose or pasted, or null if there is none.
+ * Everything happens in this page: the image is drawn to an off-screen canvas and decoded locally, never uploaded.
  */
-export async function scanTotpQr(file: Blob): Promise<string> {
+export async function readQrText(file: Blob): Promise<string | null> {
   if (file.size > QR_MAX_BYTES) throw new QrScanError('too_large');
   let bitmap: ImageBitmap;
   try {
@@ -54,12 +54,38 @@ export async function scanTotpQr(file: Blob): Promise<string> {
     ctx.fillStyle = '#fff'; // pixel data, not UI: a transparent screenshot must decode as dark-on-white
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(bitmap, 0, 0, w, h);
-    const text = await decodeQrPixels(ctx.getImageData(0, 0, w, h).data, w, h);
-    if (!text) throw new QrScanError('not_found');
-    return totpFromQrText(text);
+    return await decodeQrPixels(ctx.getImageData(0, 0, w, h).data, w, h);
   } finally {
     bitmap.close();
   }
+}
+
+/** Reads a 2FA setup QR code from a picture: its otpauth://totp link, or a QrScanError. */
+export async function scanTotpQr(file: Blob): Promise<string> {
+  const text = await readQrText(file);
+  if (!text) throw new QrScanError('not_found');
+  return totpFromQrText(text);
+}
+
+export class QrImportError extends Error {
+  constructor(public code: 'not_found' | 'not_migration', public file: string) {
+    super(`qr import: ${code} in ${file}`);
+    this.name = 'QrImportError';
+  }
+}
+
+/** One import from the Google Authenticator transfer QR codes read from the chosen pictures, in order. */
+export function googleImportFromQrTexts(pictures: { name: string; text: string | null }[]): ParsedImport {
+  for (const p of pictures) {
+    if (!p.text) throw new QrImportError('not_found', p.name);
+    try {
+      googleMigrationToImport([p.text]);
+    } catch (e) {
+      if (e instanceof GoogleMigrationError) throw new QrImportError('not_migration', p.name);
+      throw e;
+    }
+  }
+  return googleMigrationToImport(pictures.map((p) => p.text!));
 }
 
 /** The first image among pasted or dropped clipboard items, if any. */

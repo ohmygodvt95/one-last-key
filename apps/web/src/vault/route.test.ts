@@ -23,6 +23,7 @@ const CASES: [string, Route][] = [
   ['/tag/C%C3%B4ng%20vi%E1%BB%87c%2F2026/i/9', list({ type: 'tag', tag: 'Công việc/2026' }, '9')],
   ['/sites', { view: 'sites' }],
   ['/health', { view: 'health' }],
+  ['/authenticator', { view: 'authenticator' }],
   ['/settings', { view: 'settings', section: null }],
   ['/settings/import', { view: 'settings', section: 'import' }],
 ];

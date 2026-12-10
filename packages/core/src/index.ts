@@ -18,3 +18,4 @@ export * from './breach';
 export * from './twofa';
 export * from './totp';
 export * from './history';
+export * from './googleMigration';

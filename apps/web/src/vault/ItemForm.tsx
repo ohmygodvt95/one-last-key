@@ -39,7 +39,7 @@ function CategoryField({ value, categories, onChange }: { value: string | null; 
 
 type FieldsProps<D> = { d: D; set: <K extends keyof D>(k: K, v: D[K]) => void; categories: Category[]; store: VaultStore };
 
-function LoginForm({ d, set, categories, store }: FieldsProps<LoginData>) {
+function LoginForm({ d, set, categories, store, short, onMore }: FieldsProps<LoginData> & { short?: boolean; onMore?: () => void }) {
   const t = useT();
   const [genOpen, setGenOpen] = useState(false);
   const [pwKey, setPwKey] = useState(0);
@@ -59,25 +59,8 @@ function LoginForm({ d, set, categories, store }: FieldsProps<LoginData>) {
       if (qrFile.current) qrFile.current.value = '';
     }
   }
-  return (
+  const totpField = (
     <>
-      <Card>
-        <Field label={t.name}>{(id) => <Input id={id} autoFocus value={d.name} onChange={(e) => set('name', e.target.value)} />}</Field>
-        <Field label={t.username}>{(id) => <Input id={id} autoComplete="off" spellCheck={false} value={d.username} onChange={(e) => set('username', e.target.value)} />}</Field>
-        <Field label={t.password}>
-          {(id) => (
-            <div className="flex gap-2">
-              <div className="min-w-0 flex-1">
-                <PasswordInput key={pwKey} id={id} autoComplete="new-password" value={d.password} onChange={(e) => set('password', e.target.value)} showLabel={t.show} hideLabel={t.hide} />
-              </div>
-              <Tooltip label={t.generator}>
-                <Button type="button" variant="secondary" onClick={() => setGenOpen(true)} aria-label={t.generator} className="px-3">
-                  <WandSparkles size={16} />
-                </Button>
-              </Tooltip>
-            </div>
-          )}
-        </Field>
         <Field
           label={t.totp}
           error={qr.error}
@@ -115,6 +98,41 @@ function LoginForm({ d, set, categories, store }: FieldsProps<LoginData>) {
             </div>
           )}
         </Field>
+    </>
+  );
+  if (short) {
+    // "Add 2FA code": what an authenticator app asks for; everything else is one click away.
+    return (
+      <Card>
+        <Field label={t.name}>{(id) => <Input id={id} autoFocus value={d.name} onChange={(e) => set('name', e.target.value)} />}</Field>
+        {totpField}
+        <Field label={t.username}>{(id) => <Input id={id} autoComplete="off" spellCheck={false} value={d.username} onChange={(e) => set('username', e.target.value)} />}</Field>
+        <Button type="button" variant="ghost" size="sm" className="-ml-1.5" onClick={onMore}>
+          <Plus size={14} /> {t.moreFields}
+        </Button>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <Card>
+        <Field label={t.name}>{(id) => <Input id={id} autoFocus value={d.name} onChange={(e) => set('name', e.target.value)} />}</Field>
+        <Field label={t.username}>{(id) => <Input id={id} autoComplete="off" spellCheck={false} value={d.username} onChange={(e) => set('username', e.target.value)} />}</Field>
+        <Field label={t.password}>
+          {(id) => (
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <PasswordInput key={pwKey} id={id} autoComplete="new-password" value={d.password} onChange={(e) => set('password', e.target.value)} showLabel={t.show} hideLabel={t.hide} />
+              </div>
+              <Tooltip label={t.generator}>
+                <Button type="button" variant="secondary" onClick={() => setGenOpen(true)} aria-label={t.generator} className="px-3">
+                  <WandSparkles size={16} />
+                </Button>
+              </Tooltip>
+            </div>
+          )}
+        </Field>
+        {totpField}
       </Card>
       <Card>
         <div className="space-y-2">
@@ -250,7 +268,7 @@ function CardForm({ d, set, categories }: FieldsProps<CardData>) {
 }
 
 /** Tidies a draft before it is saved (trim, default the name); throws FormError to stop with a message. */
-function prepare(raw: ListData, messages: { totp: string; expiry: string }): ListData {
+function prepare(raw: ListData, messages: { totp: string; expiry: string; totpRequired: string }, opts: { totpOnly?: boolean } = {}): ListData {
   // Empty tags/fields leave no key behind, so an item that never used them keeps its old shape.
   const d = withExtras(raw, { tags: raw.tags ?? [], fields: raw.fields ?? [] });
   if (d.kind === 'card') {
@@ -261,17 +279,21 @@ function prepare(raw: ListData, messages: { totp: string; expiry: string }): Lis
   if (d.kind === 'note') return { ...d, name: d.name.trim() || d.notes.split('\n')[0]!.slice(0, 60) };
   if (d.kind === 'profile') return { ...d, name: d.name.trim() || d.fullName.trim() };
   const urls = d.urls.map((u) => ({ ...u, url: u.url.trim() })).filter((u) => u.url);
-  const name = d.name.trim() || (urls[0] && registrableDomain(urls[0].url)) || '';
+  let name = d.name.trim() || (urls[0] && registrableDomain(urls[0].url)) || '';
+  let username = d.username;
   const totp = (d.totp ?? '').trim();
+  if (!totp && opts.totpOnly) throw new FormError(messages.totpRequired);
   if (totp) {
     try {
-      parseTotp(totp);
+      const p = parseTotp(totp);
+      name ||= p.issuer ?? p.account ?? ''; // a 2FA code named after who issued it, as authenticator apps do
+      if (opts.totpOnly && !username.trim()) username = p.account ?? '';
     } catch (err) {
       throw new FormError(err instanceof TotpError ? messages.totp : String(err));
     }
   }
   // passwordUpdatedAt and history are maintained by withPasswordChange on save.
-  return { ...d, name, urls, totp: totp || undefined };
+  return { ...d, name, username, urls, totp: totp || undefined };
 }
 
 /**
@@ -279,9 +301,11 @@ function prepare(raw: ListData, messages: { totp: string; expiry: string }): Lis
  * cards of inputs. Reports whether the draft differs from what it started as (`onDirtyChange`),
  * so the caller can ask before the edits are thrown away.
  */
-export function ItemForm({ kind, isNew, initial, categories, knownTags = [], store, onSave, onCancel, onDirtyChange }: {
+export function ItemForm({ kind, isNew, totpOnly = false, initial, categories, knownTags = [], store, onSave, onCancel, onDirtyChange }: {
   kind: KindId;
   isNew: boolean;
+  /** "Add 2FA code": the short login form, which needs a 2FA key. */
+  totpOnly?: boolean;
   initial: ListData;
   categories: Category[];
   /** Tags used elsewhere in the vault, offered while typing. */
@@ -297,6 +321,7 @@ export function ItemForm({ kind, isNew, initial, categories, knownTags = [], sto
   // Tags and fields are read tolerantly once; an item without them starts (and stays) without the keys.
   const [d, setD] = useState<ListData>(() => withExtras(initial, { tags: tagsOf(initial), fields: fieldsOf(initial) }));
   const [busy, setBusy] = useState(false);
+  const [short, setShort] = useState(totpOnly);
   const [error, setError] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const start = useRef(JSON.stringify(d));
@@ -318,7 +343,7 @@ export function ItemForm({ kind, isNew, initial, categories, knownTags = [], sto
     setBusy(true);
     setError(null);
     try {
-      await onSave(prepare(d, { totp: t.totpInvalid, expiry: t.cardExpiryInvalid }));
+      await onSave(prepare(d, { totp: t.totpInvalid, expiry: t.cardExpiryInvalid, totpRequired: t.totpRequired }, { totpOnly }));
     } catch (err) {
       setError(err instanceof FormError ? err.message : saveErrorText(t, err));
       setBusy(false);
@@ -332,7 +357,7 @@ export function ItemForm({ kind, isNew, initial, categories, knownTags = [], sto
         header={
           <DetailHeader
             icon={<EntryIcon data={d} size={36} />}
-            title={isNew ? def.newLabel(t) : def.editLabel(t)}
+            title={totpOnly ? t.newTotpTitle : isNew ? def.newLabel(t) : def.editLabel(t)}
             subtitle={t.kindNames[kind]}
             actions={
               <>
@@ -352,13 +377,17 @@ export function ItemForm({ kind, isNew, initial, categories, knownTags = [], sto
             <Alert>{error}</Alert>
           </div>
         )}
-        {d.kind === 'login' ? <LoginForm d={d} {...fields} /> : d.kind === 'note' ? <NoteForm d={d} {...fields} /> : d.kind === 'card' ? <CardForm d={d} {...fields} /> : <ProfileForm d={d} {...fields} />}
-        <Card>
-          <TagsInput value={d.tags ?? []} onChange={(tags) => set('tags', tags)} known={knownTags} />
-        </Card>
-        <Card>
-          <FieldsEditor value={d.fields ?? []} onChange={(f) => set('fields', f)} />
-        </Card>
+        {d.kind === 'login' ? <LoginForm d={d} {...fields} short={short} onMore={() => setShort(false)} /> : d.kind === 'note' ? <NoteForm d={d} {...fields} /> : d.kind === 'card' ? <CardForm d={d} {...fields} /> : <ProfileForm d={d} {...fields} />}
+        {!short && (
+          <>
+            <Card>
+              <TagsInput value={d.tags ?? []} onChange={(tags) => set('tags', tags)} known={knownTags} />
+            </Card>
+            <Card>
+              <FieldsEditor value={d.fields ?? []} onChange={(f) => set('fields', f)} />
+            </Card>
+          </>
+        )}
       </DetailShell>
     </form>
   );

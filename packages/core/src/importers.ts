@@ -25,7 +25,7 @@ export type ImportedProfile = Omit<import('./items').ProfileData, 'kind' | 'cate
 
 export type ImportedCard = Omit<CardData, 'kind' | 'categoryId'> & { categoryName: string | null };
 
-export type ImportSource = 'lastpass' | 'chrome' | 'my-password' | 'bitwarden' | 'bitwarden-csv' | '1password' | 'keepass' | 'firefox';
+export type ImportSource = 'lastpass' | 'chrome' | 'my-password' | 'bitwarden' | 'bitwarden-csv' | '1password' | 'keepass' | 'firefox' | 'google-authenticator';
 
 export type ParsedImport = {
   source: ImportSource;
