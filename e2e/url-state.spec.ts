@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addLogin } from './extension';
-import { createVault, listItem, nav, resetDb, signIn, unlock } from './helpers';
+import { MASTER, createVault, listItem, nav, resetDb, signIn, unlock } from './helpers';
 
 test.beforeEach(() => resetDb());
 
@@ -112,4 +112,20 @@ test('leaving a form with unsaved changes asks first', async ({ page }) => {
   await ask.getByRole('button', { name: 'Bỏ thay đổi' }).click();
   await expect(page.getByRole('heading', { name: 'GitHub' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sao chép username' })).toContainText('octo'); // nothing was saved
+});
+
+test('a long screen scrolls in its own pane, never the whole page (one scrollbar)', async ({ page }) => {
+  await signIn(page);
+  await createVault(page);
+  for (const [width, height] of [[1440, 800], [800, 700], [390, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const view of ['/settings', '/guide', '/health', '/sites', '/authenticator']) {
+      await page.goto(view);
+      await page.getByLabel('Master password').fill(MASTER);
+      await page.getByRole('button', { name: 'Mở khóa' }).click();
+      await expect(page.getByRole('main')).toBeVisible();
+      const overflow = await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight);
+      expect(overflow, `${view} at ${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
 });

@@ -94,7 +94,7 @@ export function Sidebar(p: SidebarProps) {
       </div>
 
       <nav aria-label={t.navigation} className="flex min-h-0 flex-1 flex-col">
-        <div data-tour="nav" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-3">
+        <div data-tour="nav" className="relative min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-3">
           {list({ type: 'all' }, <Inbox size={16} />, t.all, p.counts.all)}
           {list({ type: 'favorites' }, <Star size={16} />, t.favorites, p.counts.favorites)}
           <Row active={route.view === 'health'} icon={<ShieldCheck size={16} />} label={t.health} tour="health" onClick={() => p.onNavigate({ view: 'health' })} />

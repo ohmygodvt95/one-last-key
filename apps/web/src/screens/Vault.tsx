@@ -501,11 +501,11 @@ function Vault() {
 
         <div className="flex min-h-0 flex-1">
           {route.view === 'settings' ? (
-            <main className="min-w-0 flex-1 overflow-y-auto">
+            <main className="relative min-w-0 flex-1 overflow-y-auto">
               <SettingsView store={store} section={route.section} onSection={(section) => navigate({ view: 'settings', section }, { replace: true, force: true })} onBack={() => void go(HOME)} />
             </main>
           ) : route.view === 'guide' ? (
-            <main className="min-w-0 flex-1 overflow-y-auto">
+            <main className="relative min-w-0 flex-1 overflow-y-auto">
               <GuideView
                 section={route.section}
                 onSection={(section) => navigate({ view: 'guide', section }, { force: true })}
@@ -514,11 +514,11 @@ function Vault() {
               />
             </main>
           ) : route.view === 'sites' ? (
-            <main className="min-w-0 flex-1 overflow-y-auto">
+            <main className="relative min-w-0 flex-1 overflow-y-auto">
               <SitesView sites={sites} onOpen={(domain) => void go({ view: 'list', filter: { type: 'site', domain }, itemId: null })} />
             </main>
           ) : route.view === 'authenticator' ? (
-            <main className="min-w-0 flex-1 overflow-y-auto">
+            <main className="relative min-w-0 flex-1 overflow-y-auto">
               <AuthenticatorView
                 entries={authShown}
                 query={authQuery}
@@ -530,7 +530,7 @@ function Vault() {
               />
             </main>
           ) : route.view === 'health' ? (
-            <main className="min-w-0 flex-1 overflow-y-auto">
+            <main className="relative min-w-0 flex-1 overflow-y-auto">
               <HealthView
                 report={health}
                 breach={breach}

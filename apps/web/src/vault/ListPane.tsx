@@ -132,7 +132,7 @@ export function ListPane({
           </MenuItem>
         </Menu>
       </div>
-      <section ref={scroller} aria-label={regionLabel} className="min-h-0 flex-1 overflow-y-auto">
+      <section ref={scroller} aria-label={regionLabel} className="relative min-h-0 flex-1 overflow-y-auto">
         {entries.length === 0 ? (
           empty
         ) : (
