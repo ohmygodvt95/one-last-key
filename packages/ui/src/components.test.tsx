@@ -13,6 +13,7 @@ import {
   ItemAvatar,
   Menu,
   MenuItem,
+  MenuSub,
   SearchInput,
   Select,
   ToastProvider,
@@ -230,6 +231,30 @@ describe('Menu', () => {
     expect(screen.getAllByRole('menuitem')).toHaveLength(3);
     await user.click(screen.getByRole('menuitem', { name: /Khóa/ }));
     expect(lock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('keeps a pick-one list in a submenu: one row with the current value, the choices beside it', async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    render(
+      <Menu trigger={<Button>Tài khoản</Button>}>
+        <MenuItem>Đồng bộ</MenuItem>
+        <MenuSub label="Ngôn ngữ" value="Tiếng Việt">
+          <MenuItem checked>Tiếng Việt</MenuItem>
+          <MenuItem onSelect={pick}>English</MenuItem>
+        </MenuSub>
+      </Menu>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Tài khoản' }));
+    expect(screen.queryByRole('menuitem', { name: 'English' })).toBeNull();
+    const row = screen.getByRole('menuitem', { name: /Ngôn ngữ/ });
+    expect(row.textContent).toContain('Tiếng Việt');
+    expect(row.getAttribute('aria-haspopup')).toBe('menu');
+    row.focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(await screen.findByRole('menuitem', { name: 'English' }));
+    expect(pick).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).toBeNull();
   });
 });

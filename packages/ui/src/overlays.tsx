@@ -1,5 +1,5 @@
 import { AlertDialog as RAlert, Dialog as RDialog, DropdownMenu as RMenu } from 'radix-ui';
-import { Check, X } from 'lucide-react';
+import { Check, ChevronRight, X } from 'lucide-react';
 import { type ReactElement, type ReactNode, useCallback, useRef, useState } from 'react';
 import { cx } from './cx';
 import { Button, IconButton, dialogContentClass } from './index';
@@ -190,6 +190,28 @@ export function MenuItem({
       {checked && <Check size={14} aria-hidden="true" className="shrink-0 text-accent-text" />}
       {shortcut && <span className="shrink-0 pl-4 text-xs text-fg-subtle">{shortcut}</span>}
     </RMenu.Item>
+  );
+}
+
+/**
+ * A row that opens a submenu beside the menu (hover, click, or the right arrow key): for a pick-one
+ * list such as theme or language, so the main menu shows one row with the current `value`.
+ */
+export function MenuSub({ icon, label, value, children }: { icon?: ReactNode; label: string; value?: ReactNode; children: ReactNode }) {
+  return (
+    <RMenu.Sub>
+      <RMenu.SubTrigger className={cx(menuItemClass, 'data-[state=open]:bg-surface-hover')}>
+        {icon && <span className="flex shrink-0 text-fg-subtle">{icon}</span>}
+        <span className="shrink-0">{label}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-fg-subtle">{value}</span>
+        <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
+      </RMenu.SubTrigger>
+      <RMenu.Portal>
+        <RMenu.SubContent sideOffset={4} collisionPadding={8} className={menuContentClass}>
+          {children}
+        </RMenu.SubContent>
+      </RMenu.Portal>
+    </RMenu.Sub>
   );
 }
 

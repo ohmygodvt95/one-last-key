@@ -158,10 +158,13 @@ test('the guide leads straight to features, in English too, and fits a phone', a
 
   // English through the same switch as the rest of the app.
   await page.getByRole('button', { name: /^Tài khoản:/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'English' })).toHaveCount(0); // the languages sit in a submenu
+  await page.getByRole('menuitem', { name: /^Ngôn ngữ/ }).click();
   await page.getByRole('menuitem', { name: 'English' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'User guide' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Sync and what the server sees' })).toBeAttached();
   await page.getByRole('button', { name: /^Account:/ }).click();
+  await page.getByRole('menuitem', { name: /^Language/ }).click();
   await page.getByRole('menuitem', { name: 'Tiếng Việt' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Hướng dẫn sử dụng' })).toBeVisible();
 

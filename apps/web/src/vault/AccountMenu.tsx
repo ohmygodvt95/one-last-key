@@ -1,10 +1,10 @@
-import { BookOpen, Keyboard, Lock, LogOut, RefreshCw, Settings, Sparkles } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui';
-import { getLang, setLang, useT } from '../i18n';
-import { LANGS, LANG_NAMES } from '../langs';
+import { BookOpen, Keyboard, Languages, Lock, LogOut, RefreshCw, Settings, Sparkles } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { LanguageItems, THEME_ICONS, ThemeItems, themeLabel, useTheme } from '../components/Preferences';
+import { Menu, MenuItem, MenuSeparator, MenuSub } from '../components/ui';
+import { getLang, useT } from '../i18n';
+import { LANG_NAMES } from '../langs';
 import { useSession } from '../session';
-import { type Theme, getTheme, setTheme } from '../theme';
 
 /**
  * Everything about the signed-in person and this device in one menu: who is signed in, sync,
@@ -29,12 +29,9 @@ export function AccountMenu({
 }) {
   const t = useT();
   const s = useSession();
-  const [theme, setThemeState] = useState<Theme>(getTheme());
+  const [theme, pickTheme] = useTheme();
+  const ThemeIcon = THEME_ICONS[theme];
   const lang = getLang();
-  const pickTheme = (v: Theme) => {
-    setTheme(v);
-    setThemeState(v);
-  };
   return (
     <Menu trigger={trigger} align={align} className="w-64">
       <div className="px-2 pt-1.5 pb-2">
@@ -58,24 +55,12 @@ export function AccountMenu({
         {t.settings}
       </MenuItem>
       <MenuSeparator />
-      <MenuLabel>{t.theme}</MenuLabel>
-      {(
-        [
-          ['light', t.themeLight],
-          ['dark', t.themeDark],
-          ['system', t.themeSystem],
-        ] as const
-      ).map(([v, label]) => (
-        <MenuItem key={v} checked={theme === v} onSelect={() => pickTheme(v)}>
-          {label}
-        </MenuItem>
-      ))}
-      <MenuLabel>{t.language}</MenuLabel>
-      {LANGS.map((l) => (
-        <MenuItem key={l} checked={lang === l} onSelect={() => setLang(l)}>
-          <span lang={l}>{LANG_NAMES[l]}</span>
-        </MenuItem>
-      ))}
+      <MenuSub icon={<ThemeIcon size={15} />} label={t.theme} value={themeLabel(t, theme)}>
+        <ThemeItems theme={theme} onPick={pickTheme} />
+      </MenuSub>
+      <MenuSub icon={<Languages size={15} />} label={t.language} value={<span lang={lang}>{LANG_NAMES[lang]}</span>}>
+        <LanguageItems />
+      </MenuSub>
       <MenuSeparator />
       <MenuItem icon={<Lock size={15} />} onSelect={() => s.lock()}>
         {t.lock}
