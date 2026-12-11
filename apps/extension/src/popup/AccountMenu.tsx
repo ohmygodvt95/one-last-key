@@ -1,7 +1,8 @@
-import { ItemAvatar, Menu, MenuItem, MenuLabel, MenuSeparator, useConfirm } from '@my-password/ui';
-import { ChevronDown, ExternalLink, KeyRound, LogOut, RefreshCw } from 'lucide-react';
+import { ItemAvatar, Menu, MenuItem, MenuSeparator, MenuSub, useConfirm } from '@my-password/ui';
+import { ChevronDown, ExternalLink, KeyRound, Languages, LogOut, RefreshCw, Timer } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { type LangPref, lang, langPref, saveLangPref, t } from '../i18n';
+import { LANGS, LANG_NAMES } from '../langs';
 import { LOCK_CHOICES, type StateInfo, rpc } from '../shared/messages';
 
 /** Asks before signing out: it removes this device's copy of the vault. Render `dialog` somewhere. */
@@ -30,6 +31,12 @@ export function AccountMenu({ state, onSync, onSignOut, onForgot }: { state: Sta
     const before = lockMinutes;
     setLockMinutes(minutes);
     rpc({ type: 'setLockMinutes', minutes }).catch(() => setLockMinutes(before));
+  };
+  const [pref, setPref] = useState<LangPref>('auto');
+  useEffect(() => void langPref().then(setPref), []);
+  const chooseLang = async (v: LangPref) => {
+    await saveLangPref(v);
+    location.reload(); // every screen in the new language at once
   };
   return (
     <Menu
@@ -64,13 +71,25 @@ export function AccountMenu({ state, onSync, onSignOut, onForgot }: { state: Sta
         </MenuItem>
       )}
       <MenuSeparator />
-      <MenuLabel>{t.lockAfter}</MenuLabel>
-      {LOCK_CHOICES.map((m) => (
-        <MenuItem key={m} checked={lockMinutes === m} onSelect={() => chooseLock(m)}>
-          {t.lockChoices[m]}
+      <MenuSub inline icon={<Languages size={15} />} label={t.language} value={pref === 'auto' ? t.langAuto : <span lang={lang}>{LANG_NAMES[lang]}</span>}>
+        <MenuItem checked={pref === 'auto'} onSelect={() => void chooseLang('auto')}>
+          {t.langAuto}
         </MenuItem>
-      ))}
-      <p className="px-2 pt-1 pb-1.5 text-xs text-fg-subtle">{t.lockKeptNote}</p>
+        <MenuSeparator />
+        {LANGS.map((l) => (
+          <MenuItem key={l} checked={pref === l} onSelect={() => void chooseLang(l)}>
+            <span lang={l}>{LANG_NAMES[l]}</span>
+          </MenuItem>
+        ))}
+      </MenuSub>
+      <MenuSub inline icon={<Timer size={15} />} label={t.lockAfter} value={t.lockChoices[lockMinutes]}>
+        {LOCK_CHOICES.map((m) => (
+          <MenuItem key={m} checked={lockMinutes === m} onSelect={() => chooseLock(m)}>
+            {t.lockChoices[m]}
+          </MenuItem>
+        ))}
+        <p className="px-2 pt-1 pb-1.5 text-xs text-fg-subtle">{t.lockKeptNote}</p>
+      </MenuSub>
       <MenuSeparator />
       {onForgot && (
         <MenuItem icon={<KeyRound size={15} />} onSelect={onForgot}>

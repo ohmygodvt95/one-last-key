@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { langReady, t } from '../i18n';
 import { RpcError, type ScanOutcome, type TotpDraft } from '../shared/messages';
 import { prepareKey } from './addCode';
 import { type Rect, decodeScreenshot, readTotpText } from './qrScan';
@@ -35,6 +35,7 @@ export async function scanPage(): Promise<TotpDraft> {
 export async function startAreaPick(): Promise<void> {
   const tab = await visiblePage();
   await setSession({ areaPick: { tabId: tab.id, until: Date.now() + PICK_MS } });
+  await langReady();
   const res = (await chrome.tabs.sendMessage(tab.id, { type: 'pickArea', hint: t.scanAreaHint }, { frameId: 0 }).catch(() => undefined)) as { ok?: boolean } | undefined;
   if (!res?.ok) {
     await removeSession('areaPick');
@@ -63,6 +64,7 @@ export async function areaPicked(msg: { rect?: Rect; viewportWidth?: number } | 
     outcome = { error: e instanceof RpcError ? e.code : 'error' };
   }
   await setSession({ scanOutcome: { outcome, until: Date.now() + PICK_MS } });
+  await langReady();
   const opened = await chrome.action.openPopup().then(
     () => true,
     () => false,

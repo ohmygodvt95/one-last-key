@@ -41,3 +41,17 @@ for (const width of [1280, 1600, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test('the landing header stays on top while scrolling, and a section link does not hide the heading under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  await page.mouse.wheel(0, 2500);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+  expect((await header.boundingBox())!.y).toBe(0);
+  await expect(header.getByRole('button', { name: 'Đăng nhập' })).toBeInViewport();
+
+  await page.getByRole('navigation', { name: 'Các phần của trang' }).getByRole('link').nth(2).click();
+  const target = page.locator(new URL(page.url()).hash || '#extension').getByRole('heading', { level: 2 }).first();
+  await expect.poll(async () => (await target.boundingBox())!.y).toBeGreaterThanOrEqual((await header.boundingBox())!.height);
+});

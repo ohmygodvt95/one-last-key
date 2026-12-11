@@ -1,5 +1,5 @@
 import { ApiError } from '@my-password/core';
-import { t } from '../i18n';
+import { langReady, t, watchLang } from '../i18n';
 import { type PopupRequest, type Response, RpcError, VAULT_CHANGED } from '../shared/messages';
 import { handleCallback, loadConfig, normalizeServer, signIn, signOut } from './auth';
 import { type FrameMsg, handleContent, handleFrame, openMenuInActiveTab } from './content';
@@ -172,11 +172,20 @@ onVaultChange(() => {
 });
 initBadge();
 
-chrome.runtime.onInstalled.addListener(() => {
+// Right-click entries, in the picked language (made again when it changes).
+async function setUpContextMenus() {
+  await langReady();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'mp-generate', title: t.contextGenerate, contexts: ['editable'] });
     chrome.contextMenus.create({ id: 'mp-open', title: t.openWebVault, contexts: ['action'] });
   });
+}
+chrome.runtime.onInstalled.addListener(() => void setUpContextMenus());
+// A language picked in the popup: the worker's own text follows (menus, toolbar titles, page notes).
+void langReady();
+watchLang(() => {
+  void setUpContextMenus();
+  void refreshBadges();
 });
 chrome.contextMenus.onClicked.addListener((info, tab) => void handleContextMenu(info, tab));
 

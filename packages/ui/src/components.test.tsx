@@ -259,6 +259,30 @@ describe('Menu', () => {
   });
 });
 
+describe('MenuSub inline', () => {
+  it('opens its list in place, inside the menu, for a menu too narrow for a side menu', async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    render(
+      <Menu trigger={<Button>Tài khoản</Button>}>
+        <MenuSub inline label="Ngôn ngữ" value="Tiếng Việt">
+          <MenuItem checked>Tiếng Việt</MenuItem>
+          <MenuItem onSelect={pick}>English</MenuItem>
+        </MenuSub>
+      </Menu>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Tài khoản' }));
+    const row = screen.getByRole('menuitem', { name: /Ngôn ngữ/ });
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('menuitem', { name: 'English' })).toBeNull();
+    await user.click(row);
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByRole('menu')).toHaveLength(1); // the same menu, not a second one
+    await user.click(screen.getByRole('menuitem', { name: 'English' }));
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Tooltip', () => {
   it('shows the label and shortcut keys on keyboard focus and closes on Escape', async () => {
     const user = userEvent.setup();

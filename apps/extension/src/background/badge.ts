@@ -1,6 +1,6 @@
 import { matchingLogins } from '@my-password/core';
 import { BRAND_GOLD, BRAND_INK } from '@my-password/ui/brand';
-import { t } from '../i18n';
+import { langReady, t } from '../i18n';
 import { getStore, localStatus } from './vault';
 
 type LocalStatus = Awaited<ReturnType<typeof localStatus>>;
@@ -30,6 +30,7 @@ async function count(url: string | undefined): Promise<number> {
 
 async function paint(tabId: number, status: LocalStatus, url: string | undefined) {
   const state = badgeState(status, status === 'unlocked' ? await count(url) : 0);
+  await langReady();
   const title = state.locked ? t.badgeLocked : state.text ? t.badgeCount.replace('{n}', state.text) : t.appName;
   // The tab may be gone by now.
   await chrome.action.setBadgeText({ tabId, text: state.text }).catch(() => {});

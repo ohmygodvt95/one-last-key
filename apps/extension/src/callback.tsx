@@ -3,7 +3,7 @@ import { LogoTile, Spinner } from '@my-password/ui';
 import { Check, CircleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { errorText, t } from './i18n';
+import { errorText, loadLang, t } from './i18n';
 import { rpc } from './shared/messages';
 import { followSystemTheme } from './theme';
 
@@ -59,6 +59,9 @@ function Callback() {
   );
 }
 
-followSystemTheme();
-document.title = t.appName;
-createRoot(document.getElementById('root')!).render(<Callback />);
+// The picked language is read before anything is drawn.
+void loadLang().then(() => {
+  followSystemTheme();
+  document.title = t.appName;
+  createRoot(document.getElementById('root')!).render(<Callback />);
+});

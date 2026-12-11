@@ -175,225 +175,230 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
     </div>,
   ];
   return (
-    <div className="relative min-h-full overflow-x-hidden bg-surface-raised text-fg">
+    <div className="relative min-h-full bg-surface-raised text-fg">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[44rem] bg-[radial-gradient(64rem_30rem_at_50%_-8rem,var(--olk-accent-soft),transparent)]" />
 
-      <header className="relative mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-        <Logo size={30} name={t.appName} />
-        <nav aria-label={L.navLabel} className="hidden items-center gap-1 text-sm text-fg-muted lg:flex">
-          {anchors.map(([href, label]) => (
-            <a key={href} href={href} className="rounded-control px-3 py-1.5 hover:bg-surface-hover hover:text-fg focus-ring">
-              {label}
-            </a>
-          ))}
-        </nav>
-        <div className="flex items-center gap-1 sm:gap-2">
-          <Preferences />
-          <SignIn plain onLogin={onLogin} className="h-9 bg-primary px-3.5 text-sm text-on-primary hover:bg-primary-hover">
-            {t.signIn}
-          </SignIn>
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-surface-raised/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <Logo size={30} name={t.appName} />
+          <nav aria-label={L.navLabel} className="hidden items-center gap-1 text-sm text-fg-muted lg:flex">
+            {anchors.map(([href, label]) => (
+              <a key={href} href={href} className="rounded-control px-3 py-1.5 hover:bg-surface-hover hover:text-fg focus-ring">
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Preferences />
+            <SignIn plain onLogin={onLogin} className="h-9 bg-primary px-3.5 text-sm text-on-primary hover:bg-primary-hover">
+              {t.signIn}
+            </SignIn>
+          </div>
         </div>
       </header>
 
-      <main className="relative">
-        <noscript>
-          <p className="mx-auto max-w-3xl px-4 pt-2 text-center text-sm text-fg-muted sm:px-6">{L.noScript}</p>
-        </noscript>
+      {/* Wide pictures are clipped here, below the header: a clipping box around the header would stop it sticking. */}
+      <div className="overflow-x-hidden">
+        <main className="relative">
+          <noscript>
+            <p className="mx-auto max-w-3xl px-4 pt-2 text-center text-sm text-fg-muted sm:px-6">{L.noScript}</p>
+          </noscript>
 
-        <section className={cx(section, 'pt-10 pb-20 text-center lg:pt-16 lg:pb-28')}>
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-accent-soft px-3 py-1 text-xs font-medium text-accent-text">
-            <ShieldCheck size={13} /> {L.eyebrow}
-          </p>
-          <h1 className="mx-auto mt-5 max-w-4xl text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">{L.title}</h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-fg-muted text-pretty">{L.lead}</p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <SignIn onLogin={onLogin} className={primary}>
-              {L.cta}
-              <ArrowRight size={17} />
-            </SignIn>
-            <a href="#how" className="inline-flex h-12 items-center gap-2 rounded-control px-4 text-md font-medium text-fg-muted hover:bg-surface-hover hover:text-fg focus-ring">
-              {L.seeHow} <ArrowDown size={17} />
-            </a>
-          </div>
-          {free}
-
-          <div className="relative isolate mx-auto mt-12 max-w-5xl lg:mt-16">
-            <div aria-hidden="true" className="absolute -inset-x-4 -inset-y-6 -z-10 rounded-[3rem] bg-accent/20 blur-3xl" />
-            <Window url="onelastkey.com">
-              <Shot name="vault" alt={L.shots.vault} eager sizes="(min-width: 1072px) 1022px, calc(100vw - 2rem)" />
-            </Window>
-            <div aria-hidden="true" className="olk-drift absolute -right-10 -bottom-14 hidden w-56 overflow-hidden rounded-2xl border border-border shadow-overlay xl:block">
-              <Shot name="popup" alt="" sizes="224px" />
-            </div>
-          </div>
-        </section>
-
-        <section id="features" className="scroll-mt-6 border-t border-border py-20 lg:py-24">
-          <div className={cx(section, 'space-y-20 lg:space-y-28')}>
-            {L.benefits.map((b, i) => {
-              const Icon = BENEFIT_ICONS[i]!;
-              return (
-                <div key={b.title} className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-                  <div className={cx('mx-auto max-w-xl lg:mx-0', i % 2 === 1 && 'lg:order-2')}>
-                    <div className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-text ring-1 ring-accent-border">
-                      <Icon size={21} />
-                    </div>
-                    <h2 className="mt-5 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{b.title}</h2>
-                    <p className="mt-4 text-lg leading-relaxed text-fg-muted text-pretty">{b.body}</p>
-                    {b.note && <p className="mt-3 text-sm text-fg-subtle">{b.note}</p>}
-                  </div>
-                  <div className="olk-reveal min-w-0">{visuals[i]}</div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section id="how" className="scroll-mt-6 border-y border-border bg-surface-sunken py-20">
-          <div className={section}>
-            <h2 className={h2}>{L.howTitle}</h2>
-            <ol className="mt-12 grid gap-4 md:grid-cols-3">
-              {L.how.map((h, i) => (
-                <li key={h.title} className="olk-reveal rounded-2xl border border-border bg-surface-raised p-6">
-                  <span className="grid size-9 place-items-center rounded-full bg-accent text-sm font-semibold text-on-accent">{i + 1}</span>
-                  <h3 className="mt-4 text-lg font-semibold">{h.title}</h3>
-                  <p className="mt-1.5 leading-relaxed text-fg-muted">{h.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section id="extension" className="scroll-mt-6 py-20 lg:py-24">
-          <div className={cx(section, 'grid items-center gap-12 lg:grid-cols-2 lg:gap-16')}>
-            <div className="mx-auto max-w-xl lg:mx-0">
-              <h2 className="text-3xl font-bold tracking-tight text-balance">{L.extTitle}</h2>
-              <p className="mt-4 text-lg leading-relaxed text-fg-muted">{L.extLead}</p>
-              <ul className="mt-6 space-y-3 text-fg-muted">
-                {L.extPoints.map((p) => (
-                  <li key={p} className="flex items-start gap-3">
-                    <Check size={18} className="mt-0.5 shrink-0 text-success-text" /> {p}
-                  </li>
-                ))}
-              </ul>
-              <a
-                href={EXTENSION_URL}
-                download
-                className="mt-8 inline-flex h-11 items-center gap-2 rounded-control border border-border-strong bg-surface-raised px-4 font-medium text-fg shadow-raised hover:bg-surface-hover focus-ring"
-              >
-                <Download size={17} /> {L.getExtension}
-              </a>
-              <details className="group mt-4 text-sm text-fg-muted">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-accent-text focus-ring [&::-webkit-details-marker]:hidden">
-                  {L.installTitle} <ChevronDown size={15} className="transition-transform group-open:rotate-180" />
-                </summary>
-                <ol className="mt-3 list-decimal space-y-1.5 pl-5 leading-relaxed">
-                  {L.installSteps.map((s) => (
-                    <li key={s}>{s}</li>
-                  ))}
-                </ol>
-              </details>
-            </div>
-            <div className="olk-reveal relative isolate mx-auto w-full max-w-[22.5rem]">
-              <div aria-hidden="true" className="absolute -inset-8 -z-10 rounded-[3rem] bg-accent/15 blur-3xl" />
-              <div className="olk-lift overflow-hidden rounded-2xl border border-border shadow-overlay">
-                <Shot name="popup" alt={L.shots.popup} sizes="(min-width: 392px) 360px, calc(100vw - 2rem)" />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="security" className="scroll-mt-6 border-y border-border bg-surface-sunken py-20">
-          <div className={section}>
-            <h2 className={h2}>{L.securityTitle}</h2>
-            <p className={lead}>{L.securityLead}</p>
-            <ul className="mx-auto mt-10 grid max-w-4xl gap-3 text-sm text-fg-muted md:grid-cols-3">
-              {L.facts.map((f) => (
-                <li key={f} className="flex items-start gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3">
-                  <Check size={16} className="mt-0.5 shrink-0 text-success-text" /> {f}
-                </li>
-              ))}
-            </ul>
-            <div className="mx-auto mt-6 flex max-w-4xl gap-4 rounded-2xl border border-warning-border bg-warning-soft p-5 text-warning-text">
-              <TriangleAlert className="mt-0.5 shrink-0 text-warning-text" size={20} />
-              <div>
-                <h3 className="font-semibold">{L.warningTitle}</h3>
-                <p className="mt-1 text-sm leading-relaxed">{L.warning}</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="free" className="scroll-mt-6 py-20 lg:py-24">
-          <div className={section}>
-            <h2 className={h2}>{L.freeTitle}</h2>
-            <p className={lead}>{L.freeLead}</p>
-            <ul className="mt-12 grid gap-4 md:grid-cols-3">
-              {L.freePoints.map((point, i) => {
-                const Icon = FREE_ICONS[i]!;
-                // Without Google there is no "use the account you have": say what is true instead.
-                const p = i === 1 && googleLogin === false ? L.freeNoGoogle : point;
-                return (
-                  <li key={point.title} className="olk-reveal min-h-44 rounded-2xl border border-border bg-surface-raised p-6">
-                    <div className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text">
-                      <Icon size={20} />
-                    </div>
-                    <h3 className="mt-4 text-lg font-semibold">{p.title}</h3>
-                    <p className="mt-1.5 leading-relaxed text-fg-muted">{p.body}</p>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
-
-        <section className="border-t border-border py-20">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6">
-            <h2 className={h2}>{L.faqTitle}</h2>
-            <div className="mt-10 divide-y divide-border rounded-2xl border border-border">
-              {L.faq.map((f) => (
-                <details key={f.q} className="group px-5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium focus-ring [&::-webkit-details-marker]:hidden">
-                    {f.q}
-                    <ChevronDown size={18} className="shrink-0 text-fg-subtle transition-transform group-open:rotate-180" />
-                  </summary>
-                  <p className="pb-5 leading-relaxed text-fg-muted">{f.a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="px-4 pb-20 sm:px-6">
-          <div className="mx-auto max-w-4xl rounded-3xl border border-border bg-surface-sunken px-6 py-14 text-center">
-            <LogoTile size={64} className="mx-auto block" />
-            <h2 className="mt-6 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{L.ctaTitle}</h2>
-            <div className="mt-8 flex justify-center">
+          <section className={cx(section, 'pt-10 pb-20 text-center lg:pt-16 lg:pb-28')}>
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-accent-soft px-3 py-1 text-xs font-medium text-accent-text">
+              <ShieldCheck size={13} /> {L.eyebrow}
+            </p>
+            <h1 className="mx-auto mt-5 max-w-4xl text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">{L.title}</h1>
+            <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-fg-muted text-pretty">{L.lead}</p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <SignIn onLogin={onLogin} className={primary}>
                 {L.cta}
                 <ArrowRight size={17} />
               </SignIn>
+              <a href="#how" className="inline-flex h-12 items-center gap-2 rounded-control px-4 text-md font-medium text-fg-muted hover:bg-surface-hover hover:text-fg focus-ring">
+                {L.seeHow} <ArrowDown size={17} />
+              </a>
             </div>
             {free}
-          </div>
-        </section>
-      </main>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-fg-subtle sm:flex-row sm:px-6">
-          <div className="flex items-center gap-2">
-            <LogoTile size={20} /> {t.appName} · {L.ctaTitle}
+            <div className="relative isolate mx-auto mt-12 max-w-5xl lg:mt-16">
+              <div aria-hidden="true" className="absolute -inset-x-4 -inset-y-6 -z-10 rounded-[3rem] bg-accent/20 blur-3xl" />
+              <Window url="onelastkey.com">
+                <Shot name="vault" alt={L.shots.vault} eager sizes="(min-width: 1072px) 1022px, calc(100vw - 2rem)" />
+              </Window>
+              <div aria-hidden="true" className="olk-drift absolute -right-10 -bottom-14 hidden w-56 overflow-hidden rounded-2xl border border-border shadow-overlay xl:block">
+                <Shot name="popup" alt="" sizes="224px" />
+              </div>
+            </div>
+          </section>
+
+          <section id="features" className="scroll-mt-16 border-t border-border py-20 lg:py-24">
+            <div className={cx(section, 'space-y-20 lg:space-y-28')}>
+              {L.benefits.map((b, i) => {
+                const Icon = BENEFIT_ICONS[i]!;
+                return (
+                  <div key={b.title} className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+                    <div className={cx('mx-auto max-w-xl lg:mx-0', i % 2 === 1 && 'lg:order-2')}>
+                      <div className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-text ring-1 ring-accent-border">
+                        <Icon size={21} />
+                      </div>
+                      <h2 className="mt-5 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{b.title}</h2>
+                      <p className="mt-4 text-lg leading-relaxed text-fg-muted text-pretty">{b.body}</p>
+                      {b.note && <p className="mt-3 text-sm text-fg-subtle">{b.note}</p>}
+                    </div>
+                    <div className="olk-reveal min-w-0">{visuals[i]}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section id="how" className="scroll-mt-16 border-y border-border bg-surface-sunken py-20">
+            <div className={section}>
+              <h2 className={h2}>{L.howTitle}</h2>
+              <ol className="mt-12 grid gap-4 md:grid-cols-3">
+                {L.how.map((h, i) => (
+                  <li key={h.title} className="olk-reveal rounded-2xl border border-border bg-surface-raised p-6">
+                    <span className="grid size-9 place-items-center rounded-full bg-accent text-sm font-semibold text-on-accent">{i + 1}</span>
+                    <h3 className="mt-4 text-lg font-semibold">{h.title}</h3>
+                    <p className="mt-1.5 leading-relaxed text-fg-muted">{h.body}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          <section id="extension" className="scroll-mt-16 py-20 lg:py-24">
+            <div className={cx(section, 'grid items-center gap-12 lg:grid-cols-2 lg:gap-16')}>
+              <div className="mx-auto max-w-xl lg:mx-0">
+                <h2 className="text-3xl font-bold tracking-tight text-balance">{L.extTitle}</h2>
+                <p className="mt-4 text-lg leading-relaxed text-fg-muted">{L.extLead}</p>
+                <ul className="mt-6 space-y-3 text-fg-muted">
+                  {L.extPoints.map((p) => (
+                    <li key={p} className="flex items-start gap-3">
+                      <Check size={18} className="mt-0.5 shrink-0 text-success-text" /> {p}
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  href={EXTENSION_URL}
+                  download
+                  className="mt-8 inline-flex h-11 items-center gap-2 rounded-control border border-border-strong bg-surface-raised px-4 font-medium text-fg shadow-raised hover:bg-surface-hover focus-ring"
+                >
+                  <Download size={17} /> {L.getExtension}
+                </a>
+                <details className="group mt-4 text-sm text-fg-muted">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-accent-text focus-ring [&::-webkit-details-marker]:hidden">
+                    {L.installTitle} <ChevronDown size={15} className="transition-transform group-open:rotate-180" />
+                  </summary>
+                  <ol className="mt-3 list-decimal space-y-1.5 pl-5 leading-relaxed">
+                    {L.installSteps.map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ol>
+                </details>
+              </div>
+              <div className="olk-reveal relative isolate mx-auto w-full max-w-[22.5rem]">
+                <div aria-hidden="true" className="absolute -inset-8 -z-10 rounded-[3rem] bg-accent/15 blur-3xl" />
+                <div className="olk-lift overflow-hidden rounded-2xl border border-border shadow-overlay">
+                  <Shot name="popup" alt={L.shots.popup} sizes="(min-width: 392px) 360px, calc(100vw - 2rem)" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="security" className="scroll-mt-16 border-y border-border bg-surface-sunken py-20">
+            <div className={section}>
+              <h2 className={h2}>{L.securityTitle}</h2>
+              <p className={lead}>{L.securityLead}</p>
+              <ul className="mx-auto mt-10 grid max-w-4xl gap-3 text-sm text-fg-muted md:grid-cols-3">
+                {L.facts.map((f) => (
+                  <li key={f} className="flex items-start gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3">
+                    <Check size={16} className="mt-0.5 shrink-0 text-success-text" /> {f}
+                  </li>
+                ))}
+              </ul>
+              <div className="mx-auto mt-6 flex max-w-4xl gap-4 rounded-2xl border border-warning-border bg-warning-soft p-5 text-warning-text">
+                <TriangleAlert className="mt-0.5 shrink-0 text-warning-text" size={20} />
+                <div>
+                  <h3 className="font-semibold">{L.warningTitle}</h3>
+                  <p className="mt-1 text-sm leading-relaxed">{L.warning}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="free" className="scroll-mt-16 py-20 lg:py-24">
+            <div className={section}>
+              <h2 className={h2}>{L.freeTitle}</h2>
+              <p className={lead}>{L.freeLead}</p>
+              <ul className="mt-12 grid gap-4 md:grid-cols-3">
+                {L.freePoints.map((point, i) => {
+                  const Icon = FREE_ICONS[i]!;
+                  // Without Google there is no "use the account you have": say what is true instead.
+                  const p = i === 1 && googleLogin === false ? L.freeNoGoogle : point;
+                  return (
+                    <li key={point.title} className="olk-reveal min-h-44 rounded-2xl border border-border bg-surface-raised p-6">
+                      <div className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text">
+                        <Icon size={20} />
+                      </div>
+                      <h3 className="mt-4 text-lg font-semibold">{p.title}</h3>
+                      <p className="mt-1.5 leading-relaxed text-fg-muted">{p.body}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </section>
+
+          <section className="border-t border-border py-20">
+            <div className="mx-auto max-w-3xl px-4 sm:px-6">
+              <h2 className={h2}>{L.faqTitle}</h2>
+              <div className="mt-10 divide-y divide-border rounded-2xl border border-border">
+                {L.faq.map((f) => (
+                  <details key={f.q} className="group px-5">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium focus-ring [&::-webkit-details-marker]:hidden">
+                      {f.q}
+                      <ChevronDown size={18} className="shrink-0 text-fg-subtle transition-transform group-open:rotate-180" />
+                    </summary>
+                    <p className="pb-5 leading-relaxed text-fg-muted">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="px-4 pb-20 sm:px-6">
+            <div className="mx-auto max-w-4xl rounded-3xl border border-border bg-surface-sunken px-6 py-14 text-center">
+              <LogoTile size={64} className="mx-auto block" />
+              <h2 className="mt-6 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{L.ctaTitle}</h2>
+              <div className="mt-8 flex justify-center">
+                <SignIn onLogin={onLogin} className={primary}>
+                  {L.cta}
+                  <ArrowRight size={17} />
+                </SignIn>
+              </div>
+              {free}
+            </div>
+          </section>
+        </main>
+
+        <footer className="border-t border-border">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-fg-subtle sm:flex-row sm:px-6">
+            <div className="flex items-center gap-2">
+              <LogoTile size={20} /> {t.appName} · {L.ctaTitle}
+            </div>
+            <nav className="flex gap-5">
+              <a href="/privacy" className="hover:text-fg">
+                {L.terms}
+              </a>
+              <a href={CONTACT_PATH} target="_blank" rel="noopener noreferrer" className="hover:text-fg">
+                {L.contact}
+              </a>
+            </nav>
           </div>
-          <nav className="flex gap-5">
-            <a href="/privacy" className="hover:text-fg">
-              {L.terms}
-            </a>
-            <a href={CONTACT_PATH} target="_blank" rel="noopener noreferrer" className="hover:text-fg">
-              {L.contact}
-            </a>
-          </nav>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

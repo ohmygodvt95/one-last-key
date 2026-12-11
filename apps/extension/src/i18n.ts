@@ -1,4 +1,4 @@
-import { type Lang, pickLang } from './langs';
+import { type Lang, isLang, pickLang } from './langs';
 import { es } from './locales/es';
 import { ja } from './locales/ja';
 import { ko } from './locales/ko';
@@ -47,6 +47,8 @@ const vi = {
   lockAfter: 'Tự khóa sau',
   lockChoices: { 15: '15 phút', 60: '1 giờ', 240: '4 giờ', 1440: '1 ngày', 10080: '7 ngày', 43200: '30 ngày' } as Record<number, string>,
   lockKeptNote: 'Từ 1 ngày trở lên, khóa kho được lưu trên máy này để tắt trình duyệt không làm khóa kho. Chỉ nên dùng trên máy của riêng bạn.',
+  language: 'Ngôn ngữ',
+  langAuto: 'Theo trình duyệt',
   forgotMaster: 'Quên master password?',
   resetTitle: 'Đặt master password mới',
   resetLead: 'Kho đang mở trên máy này, nên bạn đặt được master password mới mà không cần mật khẩu cũ. Nhập mã từ app authenticator để xác nhận đó là bạn.',
@@ -289,6 +291,8 @@ const en: Dict = {
   lockAfter: 'Lock after',
   lockChoices: { 15: '15 minutes', 60: '1 hour', 240: '4 hours', 1440: '1 day', 10080: '7 days', 43200: '30 days' },
   lockKeptNote: 'From 1 day up, the vault key is kept on this computer so that closing the browser does not lock the vault. Use it only on a computer of your own.',
+  language: 'Language',
+  langAuto: 'Same as browser',
   forgotMaster: 'Forgot master password?',
   resetTitle: 'Set a new master password',
   resetLead: 'Your vault is open on this computer, so you can set a new master password without the old one. Enter a code from your authenticator app to confirm it is you.',
@@ -483,10 +487,55 @@ const en: Dict = {
   },
 };
 
-// The browser UI language picks the dictionary; Vietnamese is the default.
-export const lang: Lang = pickLang([navigator.language]);
 const dicts: Record<Lang, Dict> = { vi, en, ja, ko, es, zh };
-export const t: Dict = dicts[lang];
+const browserLang = (): Lang => pickLang([navigator.language]);
+
+/**
+ * The language of every screen. It follows the browser's UI language (Vietnamese when the extension
+ * does not have that one) unless a language was picked in the popup's account menu; that pick is
+ * kept on this device. Each page and the service worker call `loadLang()` before they show text;
+ * `lang` and `t` are live bindings, so code reads them when it runs, never once at import.
+ */
+export let lang: Lang = browserLang();
+export let t: Dict = dicts[lang];
+
+export type LangPref = Lang | 'auto';
+const LANG_KEY = 'lang';
+
+function useLang(pref: LangPref): Lang {
+  lang = pref === 'auto' ? browserLang() : pref;
+  t = dicts[lang];
+  return lang;
+}
+
+/** The language picked on this device, or 'auto' (the browser's). */
+export async function langPref(): Promise<LangPref> {
+  const stored = (await chrome.storage.local.get(LANG_KEY).catch(() => ({}) as Record<string, unknown>))[LANG_KEY];
+  return isLang(stored) ? stored : 'auto';
+}
+
+/** Reads the picked language and switches `lang` and `t` to it. */
+export async function loadLang(): Promise<Lang> {
+  return useLang(await langPref());
+}
+
+let loaded: Promise<Lang> | null = null;
+/** `loadLang()` once per context: the service worker awaits it before it writes text anywhere. */
+export const langReady = (): Promise<Lang> => (loaded ??= loadLang());
+
+export async function saveLangPref(pref: LangPref): Promise<void> {
+  if (pref === 'auto') await chrome.storage.local.remove(LANG_KEY);
+  else await chrome.storage.local.set({ [LANG_KEY]: pref });
+}
+
+/** For a context that stays alive (the service worker): follows a language picked meanwhile. */
+export function watchLang(onChange: (l: Lang) => void): void {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !(LANG_KEY in changes)) return;
+    const v = changes[LANG_KEY]!.newValue;
+    onChange(useLang(isLang(v) ? v : 'auto'));
+  });
+}
 
 /** A sentence a person can act on; raw codes and stack-trace text never reach the UI. */
 export const errorText = (e: unknown) => {

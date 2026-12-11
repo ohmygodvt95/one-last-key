@@ -44,6 +44,8 @@ export const es: Dict = {
   lockAfter: 'Bloquear tras',
   lockChoices: { 15: '15 minutos', 60: '1 hora', 240: '4 horas', 1440: '1 día', 10080: '7 días', 43200: '30 días' },
   lockKeptNote: 'A partir de 1 día, la clave de la caja fuerte se guarda en este equipo para que cerrar el navegador no la bloquee. Úsala solo en un equipo propio.',
+  language: 'Idioma',
+  langAuto: 'Igual que el navegador',
   forgotMaster: '¿Olvidaste tu contraseña maestra?',
   resetTitle: 'Crear una nueva contraseña maestra',
   resetLead: 'Tu caja fuerte está abierta en este equipo, así que puedes crear una nueva contraseña maestra sin la anterior. Escribe un código de tu app de autenticación para confirmar que eres tú.',

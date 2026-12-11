@@ -24,7 +24,7 @@ const TABS: [TabId, string, typeof Globe][] = [
   ['codes', t.tabCodes, Timer],
   ['generator', t.tabGenerator, WandSparkles],
 ];
-const LABELS = { thisPage: t.thisPage, favorites: t.favorites, recent: t.recent, allItems: t.allItems, uncategorized: t.uncategorized, otherResults: t.otherResults };
+const labels = () => ({ thisPage: t.thisPage, favorites: t.favorites, recent: t.recent, allItems: t.allItems, uncategorized: t.uncategorized, otherResults: t.otherResults });
 const EMPTY: Record<ListTab | 'noResults', [string, string]> = {
   page: [t.emptyPage, t.emptyPageHint],
   favorites: [t.emptyFavorites, t.emptyFavoritesHint],
@@ -205,7 +205,7 @@ export function VaultScreen({ state, onLocked, onSignedOut }: { state: StateInfo
   }, []);
 
   const tab: TabId = picked ?? defaultTab(data);
-  const view = useMemo(() => (data && tab !== 'generator' && tab !== 'codes' ? buildView(data, { tab, category, query }, LABELS) : null), [data, tab, category, query]);
+  const view = useMemo(() => (data && tab !== 'generator' && tab !== 'codes' ? buildView(data, { tab, category, query }, labels()) : null), [data, tab, category, query]);
   const codes = useMemo(() => (data && tab === 'codes' ? codeItems(data, query) : []), [data, tab, query]);
   const entries = useMemo(() => (view ? entriesOf(view) : []), [view]);
   const fillable = useMemo(() => fillableIds(data), [data]);

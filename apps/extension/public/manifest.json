@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "__MSG_extDescription__",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6KCcmab8iYMw6BRhXm0LpgxZ+sdGTUgxzOGi+XJcOn52vMSVWqmxSOxwR99prZ+CEFpvKxgW2KUxDtbFGVaBYrOgBl69ABTofojnMFrRzIgOGvHUtkar0eWC7V57AeWmdTNrpRV2P7Osc48HyWya12CFQxL/lML+s+OvkAT/2AImEY9qf/KfyNdxZmq/3+3li9jnm45Vv1pifdxpu+pV3QA/vPmeRwUOKs84NGDvjECfRKXjbud8jUxxMWXQLmBtFrxJwUsjAr6XhEzFJGHPhq8UApqKMmQmfg0acKE0iMqclOlFMYmrJvzAPJGQ66PVI12n+Xt4uANZS9FzMN/y3QIDAQAB",
   "minimum_chrome_version": "116",

@@ -1,5 +1,5 @@
 import { AlertDialog as RAlert, Dialog as RDialog, DropdownMenu as RMenu } from 'radix-ui';
-import { Check, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { type ReactElement, type ReactNode, useCallback, useRef, useState } from 'react';
 import { cx } from './cx';
 import { Button, IconButton, dialogContentClass } from './index';
@@ -129,7 +129,7 @@ export function Drawer({
   );
 }
 
-export const menuContentClass = 'z-50 min-w-48 animate-menu-in rounded-card border bg-surface-raised p-1 text-fg shadow-overlay focus:outline-none';
+export const menuContentClass = 'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto animate-menu-in rounded-card border bg-surface-raised p-1 text-fg shadow-overlay focus:outline-none';
 const menuItemClass =
   'flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-hover';
 
@@ -196,14 +196,38 @@ export function MenuItem({
 /**
  * A row that opens a submenu beside the menu (hover, click, or the right arrow key): for a pick-one
  * list such as theme or language, so the main menu shows one row with the current `value`.
+ * `inline` opens the list in place, under the row, for a menu with no room beside it (a popup).
  */
-export function MenuSub({ icon, label, value, children }: { icon?: ReactNode; label: string; value?: ReactNode; children: ReactNode }) {
+export function MenuSub({ icon, label, value, inline, children }: { icon?: ReactNode; label: string; value?: ReactNode; inline?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const row = (
+    <>
+      {icon && <span className="flex shrink-0 text-fg-subtle">{icon}</span>}
+      <span className="shrink-0">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-right text-fg-subtle">{value}</span>
+    </>
+  );
+  if (inline)
+    return (
+      <>
+        <RMenu.Item
+          aria-expanded={open}
+          className={menuItemClass}
+          onSelect={(e) => {
+            e.preventDefault(); // keeps the menu open
+            setOpen((o) => !o);
+          }}
+        >
+          {row}
+          <ChevronDown size={14} aria-hidden="true" className={cx('shrink-0 text-fg-subtle transition-transform', open && 'rotate-180')} />
+        </RMenu.Item>
+        {open && <RMenu.Group className="ml-4 border-l pl-1">{children}</RMenu.Group>}
+      </>
+    );
   return (
     <RMenu.Sub>
       <RMenu.SubTrigger className={cx(menuItemClass, 'data-[state=open]:bg-surface-hover')}>
-        {icon && <span className="flex shrink-0 text-fg-subtle">{icon}</span>}
-        <span className="shrink-0">{label}</span>
-        <span className="min-w-0 flex-1 truncate text-right text-fg-subtle">{value}</span>
+        {row}
         <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-fg-subtle" />
       </RMenu.SubTrigger>
       <RMenu.Portal>
