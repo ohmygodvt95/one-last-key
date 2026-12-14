@@ -44,6 +44,13 @@ export const landingZh: typeof landingVi = {
   extPoints: ['填写用户名、密码、2FA 验证码、银行卡和个人资料', '在你注册或更改密码时提示保存', '只提供与网站域名匹配的登录信息', '直接在页面上扫描 2FA 二维码，可扫描整个页面或你选择的区域'],
   getExtension: '前往 Chrome 应用商店安装',
   store: { top: '获取于', name: 'Chrome 应用商店' },
+  source: {
+    nav: '源代码',
+    title: '源代码在 GitHub 上公开',
+    body: '不必只听我们怎么说：服务器、网页应用和扩展程序的代码全部公开，你可以亲自验证所有数据在离开设备之前都已加密。你可以阅读、修改并自行运行它，只是不能用它来开办与我们竞争的服务。',
+    license: 'FSL-1.1 许可证，两年后转为 Apache 2.0。',
+    cta: '在 GitHub 上查看源代码',
+  },
   videoTitle: '30 秒了解 One Last Key',
   videoPlay: '播放 One Last Key 介绍视频',
   videoNote: '点击后，视频将从 YouTube 播放。',

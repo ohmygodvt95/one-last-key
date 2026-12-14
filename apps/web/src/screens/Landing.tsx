@@ -4,8 +4,17 @@ import { SIGNIN_PATH } from '../boot/hint';
 import { Preferences } from '../components/Preferences';
 import { ItemAvatar, Logo, LogoTile, cx } from '../components/ui';
 import { useT } from '../i18n';
-import { CONTACT_PATH, EXTENSION_URL, VIDEO_EMBED, VIDEO_URL } from '../links';
+import { CONTACT_PATH, EXTENSION_URL, SOURCE_URL, VIDEO_EMBED, VIDEO_URL } from '../links';
 import shotSizes from './shots/shots.json';
+
+/** GitHub's mark, inline (lucide has no brand icons). */
+function GitHubMark({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true" className="shrink-0">
+      <path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.6-2.67-.31-5.47-1.34-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.62-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3" />
+    </svg>
+  );
+}
 
 /** The Chrome Web Store's own logo (public/chrome-web-store.svg), served from this site. */
 function StoreLogo({ size }: { size: number }) {
@@ -14,20 +23,20 @@ function StoreLogo({ size }: { size: number }) {
 
 /**
  * "Available in the Chrome Web Store", as a link to the extension's page there. `compact` is the
- * header's version: the logo and the store's name, the name only from `sm` up.
+ * header's version, from `sm` up (on a phone the hero's badge is right below): the logo, and the store's name where the section links leave room for it.
  */
 function StoreBadge({ compact = false }: { compact?: boolean }) {
   const L = useT().landing;
-  const common = 'inline-flex items-center rounded-control border border-border-strong bg-surface-raised text-left text-fg shadow-raised hover:bg-surface-hover focus-ring';
+  const common = 'items-center rounded-control border border-border-strong bg-surface-raised text-left text-fg shadow-raised hover:bg-surface-hover focus-ring';
   if (compact)
     return (
-      <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer" aria-label={`${L.store.top} ${L.store.name}`} className={cx(common, 'h-9 gap-2 px-2 text-sm font-medium sm:px-3')}>
+      <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer" aria-label={`${L.store.top} ${L.store.name}`} className={cx(common, 'hidden h-9 gap-2 px-3 text-sm font-medium sm:inline-flex')}>
         <StoreLogo size={20} />
-        <span className="hidden sm:inline">{L.store.name}</span>
+        <span className="hidden sm:inline xl:hidden 2xl:inline">{L.store.name}</span>
       </a>
     );
   return (
-    <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer" aria-label={`${L.store.top} ${L.store.name}`} className={cx(common, 'h-14 gap-3 px-4')}>
+    <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer" aria-label={`${L.store.top} ${L.store.name}`} className={cx(common, 'inline-flex h-14 gap-3 px-4')}>
       <StoreLogo size={32} />
       <span className="flex flex-col leading-tight">
         <span className="text-xs text-fg-muted">{L.store.top}</span>
@@ -254,15 +263,28 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
 
       <header className="sticky top-0 z-30 border-b border-border/60 bg-surface-raised/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Logo size={30} name={t.appName} />
-          <nav aria-label={L.navLabel} className="hidden items-center gap-1 text-sm text-fg-muted lg:flex">
+          <div className="shrink-0 whitespace-nowrap">
+            <Logo size={30} name={t.appName} />
+          </div>
+          {/* Nothing in the header wraps: the section links only show where all six languages fit on one line. */}
+          <nav aria-label={L.navLabel} className="hidden items-center gap-0.5 text-sm whitespace-nowrap text-fg-muted xl:flex">
             {anchors.map(([href, label]) => (
-              <a key={href} href={href} className="rounded-control px-3 py-1.5 hover:bg-surface-hover hover:text-fg focus-ring">
+              <a key={href} href={href} className="rounded-control px-2.5 py-1.5 hover:bg-surface-hover hover:text-fg focus-ring">
                 {label}
               </a>
             ))}
           </nav>
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2">
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={L.source.cta}
+              title={L.source.cta}
+              className="hidden size-9 place-items-center rounded-control text-fg-muted hover:bg-surface-hover hover:text-fg focus-ring sm:grid"
+            >
+              <GitHubMark size={19} />
+            </a>
             <StoreBadge compact />
             <Preferences />
             <SignIn plain onLogin={onLogin} className="h-9 bg-primary px-3.5 text-sm text-on-primary hover:bg-primary-hover">
@@ -404,6 +426,24 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
                   <p className="mt-1 text-sm leading-relaxed">{L.warning}</p>
                 </div>
               </div>
+              <div className="mx-auto mt-6 flex max-w-4xl flex-col gap-5 rounded-2xl border border-border bg-surface-raised p-6 sm:flex-row sm:items-center">
+                <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-sunken text-fg ring-1 ring-border">
+                  <GitHubMark size={22} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">{L.source.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-fg-muted">{L.source.body}</p>
+                  <p className="mt-2 text-xs text-fg-subtle">{L.source.license}</p>
+                </div>
+                <a
+                  href={SOURCE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control border border-border-strong bg-surface-raised px-4 text-sm font-medium text-fg shadow-raised hover:bg-surface-hover focus-ring"
+                >
+                  <GitHubMark size={16} /> {L.source.cta}
+                </a>
+              </div>
             </div>
           </section>
 
@@ -468,6 +508,9 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
               <LogoTile size={20} /> {t.appName} · {L.ctaTitle}
             </div>
             <nav className="flex gap-5">
+              <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-fg">
+                {L.source.nav}
+              </a>
               <a href="/privacy" className="hover:text-fg">
                 {L.terms}
               </a>

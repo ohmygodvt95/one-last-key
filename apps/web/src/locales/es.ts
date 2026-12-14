@@ -44,6 +44,13 @@ export const landingEs: typeof landingVi = {
   extPoints: ['Rellena nombres de usuario, contraseñas, códigos 2FA, tarjetas y perfiles', 'Ofrece guardar cuando te registras o cambias una contraseña', 'Solo ofrece credenciales que coinciden con el dominio del sitio', 'Escanea códigos QR de 2FA en la propia página, entera o en la zona que elijas'],
   getExtension: 'Consíguela en Chrome Web Store',
   store: { top: 'Disponible en', name: 'Chrome Web Store' },
+  source: {
+    nav: 'Código fuente',
+    title: 'El código fuente es público en GitHub',
+    body: 'No te fíes solo de nuestra palabra: el código del servidor, la aplicación web y la extensión es público, para que compruebes por ti mismo que todo se cifra en tu dispositivo antes de salir. Puedes leerlo, modificarlo y ejecutarlo para ti; solo no puedes usarlo para crear un servicio de la competencia.',
+    license: 'Licencia FSL-1.1, que pasa a ser Apache 2.0 a los dos años.',
+    cta: 'Ver el código en GitHub',
+  },
   videoTitle: 'Mira One Last Key en 30 segundos',
   videoPlay: 'Reproducir el vídeo de presentación de One Last Key',
   videoNote: 'El vídeo se reproduce desde YouTube cuando haces clic.',

@@ -44,6 +44,13 @@ export const landingJa: typeof landingVi = {
   extPoints: ['ユーザー名、パスワード、2FAコード、カード、プロフィールを入力', '登録時やパスワード変更時に保存を提案', 'サイトのドメインに一致するログイン情報だけを提示', 'ページ上の 2FA 用 QR コードを、ページ全体または選んだ範囲から読み取り'],
   getExtension: 'Chrome ウェブストアで入手',
   store: { top: '入手先', name: 'Chrome ウェブストア' },
+  source: {
+    nav: 'ソースコード',
+    title: 'ソースコードは GitHub で公開しています',
+    body: '私たちの言葉を信じるだけでなく、確かめてください。サーバー、Web アプリ、拡張機能のコードはすべて公開されており、すべてがデバイス上で暗号化されてから送信されることをご自身で検証できます。読む、改変する、自分のために動かすことは自由です。競合するサービスを始めるために使うことだけはできません。',
+    license: 'FSL-1.1 ライセンス。2 年後に Apache 2.0 になります。',
+    cta: 'GitHub でソースコードを見る',
+  },
   videoTitle: '30 秒でわかる One Last Key',
   videoPlay: 'One Last Key の紹介動画を再生',
   videoNote: '動画はクリックすると YouTube から再生されます。',

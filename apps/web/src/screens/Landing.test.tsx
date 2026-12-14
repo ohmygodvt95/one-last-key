@@ -4,7 +4,7 @@ import { TooltipProvider } from '@my-password/ui';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { setRenderLang } from '../i18n';
-import { EXTENSION_URL, VIDEO_EMBED, VIDEO_URL } from '../links';
+import { EXTENSION_URL, SOURCE_URL, VIDEO_EMBED, VIDEO_URL } from '../links';
 import { Landing } from './Landing';
 import { Privacy } from './Privacy';
 import { landingEn, landingVi } from './landingContent';
@@ -68,6 +68,16 @@ describe('Landing', () => {
       expect(b.querySelector('img')!.getAttribute('src')).toBe('/chrome-web-store.svg');
     }
     expect(document.querySelector('header')!.contains(badges[0]!)).toBe(true);
+    // The source code on GitHub: in the header, in the security section and in the footer, each in its own tab.
+    const source = [...document.querySelectorAll<HTMLAnchorElement>(`a[href="${SOURCE_URL}"]`)];
+    expect(source).toHaveLength(3);
+    for (const a of source) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+    expect(screen.getAllByRole('link', { name: 'Xem mã nguồn trên GitHub' })).toHaveLength(2);
+    expect(screen.getByRole('heading', { level: 3, name: 'Mã nguồn công khai trên GitHub' })).toBeTruthy();
+    expect(screen.getByText(/FSL-1\.1/)).toBeTruthy();
   });
 
   it('plays the video in place, and loads nothing of YouTube until then', () => {
@@ -116,12 +126,13 @@ describe('Landing', () => {
 
   it.each(['vi', 'en'] as const)('the ready-made HTML (%s) claims nothing the product does not do', (lang) => {
     const html = staticHtml(lang);
-    // Not open source, not self-hosted, no link to the repository or to anything outside this site,
-    // but the extension's page on the Chrome Web Store and the video on YouTube.
-    expect(html).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|docker|curl /i);
+    // Source-available, not "open source" (the license forbids competing services); no self-hosting
+    // instructions; no link outside this site but the store, the video and the source code.
+    expect(html).not.toMatch(/open.?source|mã nguồn mở|self.?host|tự host|docker|curl /i);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!);
     expect(hrefs.length).toBeGreaterThan(5);
-    for (const href of hrefs.filter((h) => h !== EXTENSION_URL && h !== VIDEO_URL)) expect(href).toMatch(/^(#|\/)/);
+    for (const href of hrefs.filter((h) => h !== EXTENSION_URL && h !== VIDEO_URL && h !== SOURCE_URL)) expect(href).toMatch(/^(#|\/)/);
+    expect(hrefs).toContain(SOURCE_URL);
     expect(hrefs).toContain(EXTENSION_URL);
     expect(hrefs).toContain(VIDEO_URL);
     expect(html).not.toContain('<iframe');

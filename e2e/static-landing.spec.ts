@@ -108,13 +108,15 @@ test('without JavaScript the landing page is complete: content, logo, links, met
     await expect(page.getByText(/cần bật JavaScript/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Điều khoản & quyền riêng tư' })).toHaveAttribute('href', '/privacy');
     await expect(page.getByRole('main').getByRole('button', { name: CTA }).first()).toBeVisible();
-    // Nothing about source code, running it yourself or teams; every link stays on this site, but the
-    // extension's page on the Chrome Web Store and the video on YouTube, which open in their own tab.
+    // Not "open source", nothing about running it yourself or teams; every link stays on this site, but the
+    // extension's page on the Chrome Web Store, the video on YouTube and the source on GitHub, which open in their own tab.
     const body = html.slice(html.indexOf('<body'));
-    expect(body).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|for teams|share access/i);
+    expect(body).not.toMatch(/open.?source|mã nguồn mở|self.?host|tự host|for teams|share access/i);
     const STORE = 'https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn';
     const VIDEO = 'https://www.youtube.com/watch?v=60y-wdzLPcA';
-    for (const [, href] of body.matchAll(/<a [^>]*href="([^"]*)"/g)) if (href !== STORE && href !== VIDEO) expect(href).toMatch(/^(#|\/)/);
+    const SOURCE = 'https://github.com/ohmygodvt95/one-last-key';
+    for (const [, href] of body.matchAll(/<a [^>]*href="([^"]*)"/g)) if (href !== STORE && href !== VIDEO && href !== SOURCE) expect(href).toMatch(/^(#|\/)/);
+    await expect(page.getByRole('link', { name: 'Xem mã nguồn trên GitHub' }).first()).toHaveAttribute('href', SOURCE);
     await expect(page.getByRole('link', { name: 'Phát video giới thiệu One Last Key' })).toHaveAttribute('href', VIDEO);
     await expect(page.getByRole('link', { name: 'Cài từ Chrome Web Store' }).first()).toHaveAttribute('href', STORE);
 

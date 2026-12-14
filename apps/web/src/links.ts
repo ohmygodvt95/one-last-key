@@ -18,3 +18,6 @@ export const VIDEO_URL = 'https://www.youtube.com/watch?v=60y-wdzLPcA';
  * cookies until it plays, and nothing of YouTube loads until the visitor clicks (deploy/Caddyfile lets it in frame-src).
  */
 export const VIDEO_EMBED = 'https://www.youtube-nocookie.com/embed/60y-wdzLPcA?autoplay=1&rel=0';
+
+/** The source code on GitHub (source-available under FSL-1.1-ALv2, see LICENSE.md). Always opened in a new tab. */
+export const SOURCE_URL = 'https://github.com/ohmygodvt95/one-last-key';

@@ -44,6 +44,13 @@ export const landingKo: typeof landingVi = {
   extPoints: ['사용자 이름, 비밀번호, 2FA 코드, 카드, 프로필 입력', '가입하거나 비밀번호를 변경할 때 저장 제안', '사이트 도메인과 일치하는 로그인 정보만 제안', '페이지의 2FA QR 코드를 전체 또는 선택한 영역에서 바로 스캔'],
   getExtension: 'Chrome 웹 스토어에서 받기',
   store: { top: '다운로드', name: 'Chrome 웹 스토어' },
+  source: {
+    nav: '소스 코드',
+    title: '소스 코드는 GitHub에 공개되어 있습니다',
+    body: '저희 말만 믿지 마세요. 서버, 웹 앱, 확장 프로그램의 코드가 모두 공개되어 있어, 모든 데이터가 전송되기 전에 기기에서 암호화된다는 것을 직접 확인할 수 있습니다. 읽고, 고치고, 직접 실행하는 것은 자유이며, 경쟁 서비스를 만드는 데에만 쓸 수 없습니다.',
+    license: 'FSL-1.1 라이선스이며, 2년 뒤 Apache 2.0이 됩니다.',
+    cta: 'GitHub에서 소스 코드 보기',
+  },
   videoTitle: '30초 만에 보는 One Last Key',
   videoPlay: 'One Last Key 소개 동영상 재생',
   videoNote: '동영상은 클릭하면 YouTube에서 재생됩니다.',
