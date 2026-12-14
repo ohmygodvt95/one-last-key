@@ -2,6 +2,8 @@
 
 A zero-knowledge password manager. Your vault is encrypted in the browser with your master password, and the server only ever stores ciphertext.
 
+[![Watch One Last Key in 30 seconds](apps/web/public/video-poster.webp)](https://www.youtube.com/watch?v=60y-wdzLPcA)
+
 - Hosted service: https://onelastkey.com
 - Source: https://github.com/ohmygodvt95/one-last-key
 - Browser extension: [Chrome Web Store](https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn) (Chrome, Edge, Brave and other Chromium browsers)
