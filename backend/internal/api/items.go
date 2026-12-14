@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/auth"
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/auth"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 // MaxItemData is the largest accepted ciphertext for one item (64 KiB).

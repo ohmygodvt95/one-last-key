@@ -8,7 +8,7 @@ Máy chủ chỉ cần Docker. Không cần clone repo hay build gì: các image
 2. Chạy trên máy chủ:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/my-password/main/deploy/install.sh | sudo bash
+   curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/one-last-key/main/deploy/install.sh | sudo bash
    ```
 
    Lệnh này:
@@ -21,7 +21,7 @@ Máy chủ chỉ cần Docker. Không cần clone repo hay build gì: các image
    Muốn chạy không cần trả lời câu hỏi thì truyền sẵn tham số:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/my-password/main/deploy/install.sh | sudo bash -s -- --domain onelastkey.com --sso-domain sso.onelastkey.com --email ban@gmail.com --yes
+   curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/one-last-key/main/deploy/install.sh | sudo bash -s -- --domain onelastkey.com --sso-domain sso.onelastkey.com --email ban@gmail.com --yes
    ```
 
 3. Tạo tài khoản đăng nhập:

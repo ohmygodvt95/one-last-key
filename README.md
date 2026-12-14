@@ -1,25 +1,30 @@
 # One Last Key
 
-Trình quản lý mật khẩu tự host, zero-knowledge: dữ liệu được mã hóa trong trình duyệt bằng master password; server chỉ lưu bản mã.
+A zero-knowledge password manager. Your vault is encrypted in the browser with your master password, and the server only ever stores ciphertext.
 
-- Thiết kế: [`docs/superpowers/specs/2026-11-25-password-manager-design.md`](docs/superpowers/specs/2026-11-25-password-manager-design.md)
-- Kế hoạch đang thực hiện: [`docs/superpowers/plans/`](docs/superpowers/plans/)
+- Hosted service: https://onelastkey.com
+- Source: https://github.com/ohmygodvt95/one-last-key
+- Browser extension: [Chrome Web Store](https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn) (Chrome, Edge, Brave and other Chromium browsers)
+- Design: [`docs/superpowers/specs/2026-11-25-password-manager-design.md`](docs/superpowers/specs/2026-11-25-password-manager-design.md)
+- Plans in progress: [`docs/superpowers/plans/`](docs/superpowers/plans/)
 
-## Cấu trúc
+The source is available under the [Functional Source License 1.1 (Apache 2.0 future license)](LICENSE.md). See [License](#license).
 
-| Thư mục | Nội dung |
+## Layout
+
+| Directory | Contents |
 |---|---|
-| `backend/` | API Go Fiber (MySQL hoặc SQLite) |
-| `packages/core/` | TypeScript dùng chung: mật mã, API client, đồng bộ |
+| `backend/` | Go Fiber API (MySQL or SQLite) |
+| `packages/core/` | Shared TypeScript: crypto, API client, sync |
 | `apps/web/` | Web vault (React 19, Radix UI, Tailwind) |
-| `apps/extension/` | Extension Chromium (MV3): điền, lưu, sinh mật khẩu, hồ sơ |
-| `packages/ui/` | Component giao diện dùng chung |
-| `deploy/` | Docker compose, realm Keycloak |
-| `e2e/` | Kịch bản Playwright end-to-end |
+| `apps/extension/` | Chromium extension (MV3): fill, save, generate passwords, profiles |
+| `packages/ui/` | Shared UI components |
+| `deploy/` | Docker Compose files, Keycloak realms, Caddy |
+| `e2e/` | Playwright end-to-end scenarios |
 
-## Chạy môi trường dev
+## Development environment
 
-Yêu cầu: Docker với Compose v2. Nếu muốn chạy test ngoài Docker thì cần thêm Go 1.26+, Node 22 và pnpm 10.
+Requirements: Docker with Compose v2. To run the tests outside Docker you also need Go 1.26+, Node 22 and pnpm 10.
 
 ```bash
 cp .env.example deploy/.env
@@ -29,58 +34,58 @@ cp .env.example deploy/.env
 docker compose -f deploy/compose.dev.yaml up --build
 ```
 
-| Dịch vụ | Địa chỉ |
+| Service | Address |
 |---|---|
 | Web vault | http://localhost:5173 |
 | API | http://localhost:8080 |
-| Keycloak | http://localhost:8081 (quản trị: `admin` / `admin`) |
+| Keycloak | http://localhost:8081 (admin: `admin` / `admin`) |
 | MySQL | localhost:3306 |
 
-Nếu các cổng trên đang bận, đổi cổng host bằng biến môi trường `WEB_PORT`, `API_PORT`, `KEYCLOAK_PORT`, `MYSQL_PORT` (mặc định như bảng). Mọi URL trong stack tự đổi theo. Realm chỉ được nhập lần đầu, nên khi đổi cổng hãy dùng một project Compose mới (`-p`) hoặc `down -v` trước:
+If those ports are taken, change the host ports with `WEB_PORT`, `API_PORT`, `KEYCLOAK_PORT` and `MYSQL_PORT` (defaults as in the table). Every URL in the stack follows. The realm is only imported the first time, so when you change ports use a new Compose project (`-p`) or run `down -v` first:
 
 ```bash
 WEB_PORT=15173 API_PORT=18080 KEYCLOAK_PORT=18081 MYSQL_PORT=13306 docker compose -p olk-alt -f deploy/compose.dev.yaml up -d --build
 ```
 
-Realm dev có sẵn người dùng thử `dev@example.com` / `devpassword`, nên không cần Google để phát triển.
+The dev realm comes with a test user, `dev@example.com` / `devpassword`, so you don't need Google to develop.
 
-Realm dev tên là `onelastkey` và chỉ được nhập lần đầu Keycloak khởi động. Nếu stack dev của bạn có từ trước khi đổi tên (realm `my-password`), chạy `down -v` rồi `up` lại.
+The dev realm is called `onelastkey` and is only imported the first time Keycloak starts. If your dev stack predates the rename (realm `my-password`), run `down -v` and `up` again.
 
-Muốn API tự build lại khi sửa code Go:
+To rebuild the API automatically when the Go code changes:
 
 ```bash
 docker compose -f deploy/compose.dev.yaml watch
 ```
 
-Xóa sạch dữ liệu (DB của app và Keycloak):
+To wipe all data (the app's database and Keycloak's):
 
 ```bash
 docker compose -f deploy/compose.dev.yaml down -v
 ```
 
-### Bật đăng nhập Google
+### Google sign-in
 
-1. Trên Google Cloud Console, tạo OAuth client loại *Web application* với redirect URI `http://localhost:8081/realms/onelastkey/broker/google/endpoint`.
-2. Trong `deploy/.env`, đặt `GOOGLE_IDP_ENABLED=true`, `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`.
-3. Realm chỉ được nhập lần đầu Keycloak khởi động. Nếu Keycloak đã chạy trước đó, chạy `down -v` rồi `up` lại, hoặc bật provider *google* trong trang quản trị Keycloak.
+1. In Google Cloud Console, create an OAuth client of type *Web application* with the redirect URI `http://localhost:8081/realms/onelastkey/broker/google/endpoint`.
+2. In `deploy/.env`, set `GOOGLE_IDP_ENABLED=true`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. The realm is only imported the first time Keycloak starts. If Keycloak has already run, run `down -v` and `up` again, or enable the *google* provider in the Keycloak admin console.
 
-### Giới hạn người dùng
+### Restricting users
 
-Đặt `ALLOWED_EMAILS=ban@gmail.com,nguoi-khac@gmail.com` trong `deploy/.env`. Khi biến này được đặt, API từ chối mọi email khác. Nếu để trống, bất kỳ ai đăng nhập được vào Keycloak (kể cả qua Google) đều tạo được kho trên server của bạn.
+Set `ALLOWED_EMAILS=you@gmail.com,someone@gmail.com` in `deploy/.env`. When it is set, the API refuses every other email. When it is empty, anyone who can sign in to Keycloak (including through Google) can create a vault on your server.
 
-## Chạy test
+## Tests
 
 ```bash
 cd backend && go test ./...
 ```
 
-Kiểm thử công cụ deploy `mp` trên container thật (cần image tag `:local` và cổng 80/443 trống):
+Test the `mp` deploy tool against real containers (needs the `:local` image tags and free ports 80/443):
 
 ```bash
 deploy/test/mp.test.sh
 ```
 
-Chạy lại test API trên MySQL của stack dev (bảng của app sẽ bị xóa sạch):
+Run the API tests against the dev stack's MySQL (the app's tables are wiped):
 
 ```bash
 cd backend && TEST_MYSQL_DSN='vault:vault@tcp(127.0.0.1:3306)/vault?charset=utf8mb4&parseTime=True&loc=UTC' go test ./internal/api/
@@ -90,7 +95,7 @@ cd backend && TEST_MYSQL_DSN='vault:vault@tcp(127.0.0.1:3306)/vault?charset=utf8
 pnpm install && pnpm test
 ```
 
-Kịch bản end-to-end cần stack dev đang chạy (các test tự xóa dữ liệu của app trước mỗi kịch bản) và extension đã build:
+The end-to-end scenarios need the dev stack running (each scenario wipes the app's data first) and the extension built:
 
 ```bash
 docker compose -f deploy/compose.dev.yaml up -d --build
@@ -100,72 +105,84 @@ docker compose -f deploy/compose.dev.yaml up -d --build
 pnpm --filter extension build:e2e && pnpm --filter e2e test
 ```
 
-`build:e2e` dựng extension không có máy chủ mặc định (file `apps/extension/.env.e2e`), để test không bao giờ gọi tới máy chủ chính thức.
+`build:e2e` builds the extension with no default server (`apps/extension/.env.e2e`), so the tests never call the production server.
 
-Với stack chạy trên cổng khác (ví dụ ở trên), chỉ cho e2e biết địa chỉ mới. `E2E_SITE_A_PORT` và `E2E_SITE_B_PORT` (mặc định 8090, 8091) đổi cổng của hai trang thử nếu cần:
+For a stack on other ports (as above), just tell e2e the new addresses. `E2E_SITE_A_PORT` and `E2E_SITE_B_PORT` (default 8090, 8091) move the two test sites if needed:
 
 ```bash
 E2E_BASE_URL=http://localhost:15173 E2E_API_URL=http://localhost:18080 E2E_MYSQL_CONTAINER=olk-alt-mysql-1 pnpm --filter e2e test
 ```
 
-## Extension khi phát triển
+## The extension in development
 
 ```bash
 pnpm --filter extension build
 ```
 
-Nạp thư mục `apps/extension/dist` ở `chrome://extensions` (bật *Developer mode* → *Load unpacked*).
+Load `apps/extension/dist` at `chrome://extensions` (turn on *Developer mode*, then *Load unpacked*).
 
-Bản build mặc định tự kết nối tới máy chủ trong `VITE_DEFAULT_SERVER_URL` (file `apps/extension/.env.production`, hiện là `https://onelastkey.com`) ngay lần mở đầu tiên, không hỏi địa chỉ. Khi phát triển, build với máy chủ dev, hoặc để trống để popup hỏi địa chỉ trước như cũ:
+The default build connects to the server in `VITE_DEFAULT_SERVER_URL` (`apps/extension/.env.production`, currently `https://onelastkey.com`) the first time it opens, without asking. For development, build against the dev server, or leave it empty so the popup asks for an address first:
 
 ```bash
 VITE_DEFAULT_SERVER_URL=http://localhost:8080 pnpm --filter extension build
 ```
 
-Nếu không kết nối được máy chủ mặc định, popup hiện màn hình nhập địa chỉ kèm lỗi. Ở màn hình đăng nhập, "Đổi máy chủ" vẫn cho trỏ sang máy chủ khác.
+If the default server can't be reached, the popup shows the address screen with the error. On the sign-in screen, "Change server" still points it at another server.
 
-## Logo và trang chủ
+For a Chrome Web Store upload, zip the production build with `apps/extension/scripts/store-zip.sh <out.zip>`: it removes the manifest's `key`, which the store refuses (the `key` only pins the ID of unpacked development builds).
 
-Logo là hai file gốc trong `packages/ui/brand/artwork/` (ô nền tối và ô nền sáng). Mọi kích thước khác (icon extension, favicon, apple-touch-icon, ảnh chia sẻ, logo Keycloak, ảnh dùng trong giao diện) được sinh lại từ hai file đó, không vẽ lại:
+## Logo and landing page
+
+The logo is two source files in `packages/ui/brand/artwork/` (a dark tile and a light tile). Every other size (extension icons, favicon, apple-touch-icon, social image, Keycloak logo, in-app images) is generated from them, never redrawn:
 
 ```bash
 pnpm --filter @my-password/ui brand
 ```
 
-Ảnh chia sẻ (`apps/web/public/social.png`) cần Chromium của Playwright; thêm `-- --no-social` để bỏ qua. Ô nền tối là nhận diện chính (icon, favicon, Keycloak); trong giao diện, `LogoTile` dùng ô tối ở nền sáng và ô sáng ở nền tối.
+The social image (`apps/web/public/social.png`) needs Playwright's Chromium; add `-- --no-social` to skip it. The dark tile is the main identity (icons, favicon, Keycloak); in the UI, `LogoTile` uses the dark tile on light backgrounds and the light tile on dark ones.
 
-Trang chủ (`/`) là HTML tĩnh: khi build (và cả trên dev server), `apps/web/vite.config.ts` dựng component `Landing` thành HTML và ghi vào `index.html`, nên khách thấy nội dung ngay, kể cả khi tắt JavaScript. Một script nhỏ trong `<head>` (`apps/web/src/boot/entry.ts`) chọn giao diện sáng/tối, ngôn ngữ và quyết định hiện trang chủ hay màn hình chờ trước khi trình duyệt vẽ khung hình đầu tiên. Open Graph cần URL tuyệt đối: đặt `VITE_SITE_URL` khi build cho tên miền khác `https://onelastkey.com`.
+The home page (`/`) is static HTML: at build time (and on the dev server), `apps/web/vite.config.ts` renders the `Landing` component to HTML and writes it into `index.html`, so visitors see the content at once, even with JavaScript off. A small script in `<head>` (`apps/web/src/boot/entry.ts`) picks the light or dark theme and the language, and decides between the landing page and the splash screen before the browser paints the first frame. Open Graph needs absolute URLs: set `VITE_SITE_URL` at build time for a domain other than `https://onelastkey.com`.
 
-### Ảnh chụp màn hình trên trang chủ
+### Screenshots on the landing page
 
-Các ảnh trên trang chủ là ảnh chụp ứng dụng thật với dữ liệu bịa (`e2e/screenshots/demo-vault.json`: tên chung chung, tên miền `.example`, không có thương hiệu hay người thật). Ảnh chụp giao diện tiếng Anh và dùng chung cho mọi ngôn ngữ của trang. Sau khi đổi giao diện, chụp lại bằng một lệnh, với stack dev đang chạy và extension đã build cho e2e (cùng các biến `E2E_*` như phần Kiểm thử):
+The pictures on the landing page are screenshots of the real app with made-up data (`e2e/screenshots/demo-vault.json`: generic names, `.example` domains, no brands or real people). They are taken in English and shared by every language of the page. After changing the UI, retake them with one command, with the dev stack running and the extension built for e2e (and the same `E2E_*` variables as in [Tests](#tests)):
 
 ```bash
 pnpm --filter extension build:e2e && pnpm screenshots
 ```
 
-Lệnh này xóa dữ liệu của app trong database dev, tạo kho mẫu, chụp kho web, màn hình kiểm tra mật khẩu, trình tạo mật khẩu, menu của extension trên trang đăng nhập của một cửa hàng bịa (`e2e/screenshots/demo-site.html`) và popup của extension, ở giao diện sáng và tối (`e2e/screenshots/landing.shots.ts`). Sau đó `e2e/screenshots/optimize.mjs` ghi ra `apps/web/src/screens/shots/`: mỗi ảnh có bản AVIF và WebP ở 1x và 2x, kèm kích thước trong `shots.json`. `Landing.tsx` đọc thư mục đó nên không phải sửa code; nếu nội dung ảnh đổi (số điểm, số tài khoản), sửa mô tả ảnh (`shots`) trong `apps/web/src/screens/landingContent.ts`. Đặt `SHOT_RAW_DIR=<thư mục>` để giữ lại ảnh PNG gốc.
+This wipes the app's data in the dev database, creates a sample vault, and captures the web vault, the password health screen, the password generator, the extension's menu on the sign-in page of a made-up shop (`e2e/screenshots/demo-site.html`) and the extension popup, in light and dark (`e2e/screenshots/landing.shots.ts`). `e2e/screenshots/optimize.mjs` then writes `apps/web/src/screens/shots/`: AVIF and WebP for each picture at 1x and 2x, with their sizes in `shots.json`. `Landing.tsx` reads that directory, so no code changes are needed; if what a picture shows changes (a score, a number of logins), update its description (`shots`) in `apps/web/src/screens/landingContent.ts`. Set `SHOT_RAW_DIR=<dir>` to keep the original PNGs.
 
-Nội dung trang chủ nằm trong `landingContent.ts` (tiếng Việt và tiếng Anh); các ngôn ngữ khác (tiếng Nhật, Hàn, Tây Ban Nha, Trung giản thể) nằm trong `apps/web/src/locales/`, cùng với bản dịch giao diện và hướng dẫn. Danh sách ngôn ngữ ở `apps/web/src/langs.ts`; người chưa chọn ngôn ngữ thấy ngôn ngữ của trình duyệt nếu app có, còn lại là tiếng Việt. Extension có bản dịch tương ứng trong `apps/extension/src/locales/` và `public/_locales/`, và theo ngôn ngữ của trình duyệt. Trang chỉ được nói những gì sản phẩm làm được: tự điền chỉ có trong extension cho trình duyệt Chromium trên máy tính, chưa có chia sẻ theo nhóm hay ứng dụng di động, mỗi tài khoản có giới hạn số mục (`MAX_ITEMS_PER_USER`). Chuyển động trên trang gắn với vị trí cuộn hoặc con trỏ (`apps/web/src/index.css`), không chạy lúc trang được dựng, để không lặp lại khi app thay thế HTML tĩnh.
+The landing page text lives in `landingContent.ts` (Vietnamese and English); the other languages (Japanese, Korean, Spanish, Simplified Chinese) live in `apps/web/src/locales/`, together with the UI and user guide translations. The list of languages is in `apps/web/src/langs.ts`; visitors who haven't picked one get their browser's language if the app has it, Vietnamese otherwise. The extension has matching translations in `apps/extension/src/locales/` and `public/_locales/`, and follows the browser's language. The page only claims what the product does: filling in is only in the extension for Chromium browsers on a computer, there is no team sharing and no mobile app, and each account has an item limit (`MAX_ITEMS_PER_USER`). Motion on the page is tied to the scroll position or the pointer (`apps/web/src/index.css`), never started when the page is rendered, so it doesn't replay when the app takes over the static HTML.
 
-Nút cài extension (trang chủ, màn hình kho trống, Hướng dẫn sử dụng) trỏ tới trang của extension trên Chrome Web Store (`EXTENSION_URL` trong `apps/web/src/links.ts`).
+The extension install buttons (landing page, empty vault, user guide) link to the extension on the Chrome Web Store (`EXTENSION_URL` in `apps/web/src/links.ts`). The landing page's introduction video plays from YouTube only once a visitor clicks it (`VIDEO_URL`, `VIDEO_EMBED`).
 
-## Triển khai production
+## Production deployment
 
-Máy chủ chỉ cần Docker và hai bản ghi DNS trỏ về nó: tên miền chính (web + API, ví dụ `onelastkey.com`) và tên miền đăng nhập cho Keycloak (mặc định `sso.<tên miền>`, ví dụ `sso.onelastkey.com`):
+The server only needs Docker and two DNS records pointing at it: the main domain (web + API, e.g. `onelastkey.com`) and the sign-in domain for Keycloak (by default `sso.<domain>`, e.g. `sso.onelastkey.com`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/my-password/main/deploy/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/ohmygodvt95/one-last-key/main/deploy/install.sh | sudo bash
 ```
 
-Cập nhật:
+To update:
 
 ```bash
 sudo mp update
 ```
 
-Chi tiết (tạo người dùng, Google, mở cho mọi người, sao lưu/khôi phục, quay lại bản trước, cài extension): [`docs/operations.md`](docs/operations.md).
+Details (creating users, Google, opening sign-up to everyone, backup and restore, rolling back, installing the extension): [`docs/operations.md`](docs/operations.md).
 
 ## SQLite
 
-API dùng SQLite khi `DB_DRIVER=sqlite` (mặc định khi chạy ngoài Docker); file mặc định là `backend/data/vault.db`. MySQL là lựa chọn chính cho production. Keycloak luôn dùng DB riêng của nó.
+The API uses SQLite when `DB_DRIVER=sqlite` (the default outside Docker); the default file is `backend/data/vault.db`. MySQL is the main choice for production. Keycloak always uses its own database.
+
+## License
+
+One Last Key is source-available under the [Functional Source License, Version 1.1, ALv2 Future License](LICENSE.md) (FSL-1.1-ALv2).
+
+- You may read, use, modify and redistribute the code for any purpose other than a *Competing Use*: running it for yourself, your family or your organization, studying it, and non-commercial education or research are all fine.
+- You may not offer it, or something substantially similar built from it, to others as a commercial product or service, such as a hosted password manager (SaaS).
+- Two years after each version is published, that version also becomes available under the Apache License 2.0.
+
+The One Last Key name and logo are not covered by the license.

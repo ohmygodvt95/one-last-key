@@ -9,7 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/auth"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/auth"
 	"gorm.io/gorm"
 )
 

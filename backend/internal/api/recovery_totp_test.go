@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/totp"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/totp"
 )
 
 var (

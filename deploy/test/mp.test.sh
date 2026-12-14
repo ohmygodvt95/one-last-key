@@ -7,7 +7,7 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 export MP_HOME=${MP_HOME:-$(mktemp -d)}
 export MP_OFFLINE=1 MP_SKIP_PULL=1 MP_YES=1
-export MP_IMAGE_PREFIX=${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}
+export MP_IMAGE_PREFIX=${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/one-last-key}
 cp "$REPO/deploy/compose.yaml" "$REPO/deploy/mp" "$MP_HOME/"
 MP="$MP_HOME/mp"
 # Fake crontab (the test machine has none): stores the table in a file.

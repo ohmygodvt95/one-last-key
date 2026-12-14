@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077 # .env, backups and logs are readable by root only
 
 MP_HOME=${MP_HOME:-/opt/my-password}
-MP_REPO=${MP_REPO:-ohmygodvt95/my-password}
+MP_REPO=${MP_REPO:-ohmygodvt95/one-last-key}
 ENV_FILE="$MP_HOME/.env"
 COMPOSE_FILE="$MP_HOME/compose.yaml"
 PROJECT=my-password

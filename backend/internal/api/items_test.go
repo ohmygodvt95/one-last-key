@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/api"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/api"
 )
 
 const idA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"

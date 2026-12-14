@@ -7,8 +7,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
-	"github.com/ohmygodvt95/my-password/backend/internal/totp"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/totp"
 )
 
 // The recovery authenticator. A device that still holds the vault key (an unlocked extension) may

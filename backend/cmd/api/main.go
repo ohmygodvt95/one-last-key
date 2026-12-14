@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/api"
-	"github.com/ohmygodvt95/my-password/backend/internal/auth"
-	"github.com/ohmygodvt95/my-password/backend/internal/config"
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/api"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/auth"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/config"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 func main() {

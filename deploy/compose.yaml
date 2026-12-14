@@ -4,7 +4,7 @@ name: my-password
 
 services:
   caddy:
-    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}-web:${MP_VERSION:-latest}
+    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/one-last-key}-web:${MP_VERSION:-latest}
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
@@ -22,7 +22,7 @@ services:
       keycloak: { condition: service_healthy }
 
   api:
-    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}-api:${MP_VERSION:-latest}
+    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/one-last-key}-api:${MP_VERSION:-latest}
     restart: unless-stopped
     environment:
       DB_DRIVER: mysql
@@ -48,7 +48,7 @@ services:
       keycloak: { condition: service_healthy }
 
   keycloak:
-    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/my-password}-keycloak:${MP_VERSION:-latest}
+    image: ${MP_IMAGE_PREFIX:-ghcr.io/ohmygodvt95/one-last-key}-keycloak:${MP_VERSION:-latest}
     restart: unless-stopped
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin

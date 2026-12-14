@@ -3,7 +3,7 @@ package api_test
 import (
 	"testing"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 func TestAccountNotInitialized(t *testing.T) {

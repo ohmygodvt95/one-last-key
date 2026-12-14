@@ -6,7 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 // TrashRetention is how long a deleted item keeps its ciphertext.

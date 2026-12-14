@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 type Config struct {

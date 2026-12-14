@@ -1,6 +1,7 @@
 {
   "name": "my-password",
   "private": true,
+  "license": "FSL-1.1-ALv2",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "test": "node deploy/sync-prod-realm.mjs --check && pnpm -r --filter=!e2e test",

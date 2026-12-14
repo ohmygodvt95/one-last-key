@@ -9,3 +9,5 @@ test-results/
 playwright-report/
 coverage/
 deploy/.env
+.claude/worktrees/
+.claude/settings.local.json

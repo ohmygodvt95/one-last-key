@@ -1,4 +1,4 @@
-module github.com/ohmygodvt95/my-password/backend
+module github.com/ohmygodvt95/one-last-key/backend
 
 go 1.26.0
 

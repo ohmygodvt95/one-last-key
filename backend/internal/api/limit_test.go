@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/api"
-	"github.com/ohmygodvt95/my-password/backend/internal/auth"
-	"github.com/ohmygodvt95/my-password/backend/internal/testutil"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/api"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/auth"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/testutil"
 )
 
 func newLimitedApp(t *testing.T, limit int) *testEnv {

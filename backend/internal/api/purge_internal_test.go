@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 // An item restored after PurgeTrash listed it must not be purged.

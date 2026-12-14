@@ -11,8 +11,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/auth"
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/auth"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 type kdfParams struct {

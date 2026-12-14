@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ohmygodvt95/my-password/backend/internal/totp"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/totp"
 )
 
 // RFC 6238 appendix B (SHA-1), last six digits.

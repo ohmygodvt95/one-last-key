@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/ohmygodvt95/my-password/backend/internal/api"
-	"github.com/ohmygodvt95/my-password/backend/internal/store"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/api"
+	"github.com/ohmygodvt95/one-last-key/backend/internal/store"
 )
 
 func TestHealthz(t *testing.T) {
