@@ -1,11 +1,84 @@
-import { ArrowDown, ArrowRight, Check, ChevronDown, CreditCard, Infinity as InfinityIcon, KeyRound, Lock, LogIn, MousePointerClick, Puzzle, ShieldCheck, Timer, TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, CreditCard, Infinity as InfinityIcon, KeyRound, Lock, LogIn, MousePointerClick, Play, Puzzle, ShieldCheck, Timer, TriangleAlert } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { SIGNIN_PATH } from '../boot/hint';
 import { Preferences } from '../components/Preferences';
 import { ItemAvatar, Logo, LogoTile, cx } from '../components/ui';
 import { useT } from '../i18n';
-import { CONTACT_PATH, EXTENSION_URL } from '../links';
+import { CONTACT_PATH, EXTENSION_URL, VIDEO_EMBED, VIDEO_URL } from '../links';
 import shotSizes from './shots/shots.json';
+
+/** The Chrome Web Store's own logo (public/chrome-web-store.svg), served from this site. */
+function StoreLogo({ size }: { size: number }) {
+  return <img src="/chrome-web-store.svg" alt="" width={size} height={size} className="shrink-0" />;
+}
+
+/**
+ * "Available in the Chrome Web Store", as a link to the extension's page there. `compact` is the
+ * header's version: the logo and the store's name, the name only from `sm` up.
+ */
+function StoreBadge({ compact = false }: { compact?: boolean }) {
+  const L = useT().landing;
+  const common = 'inline-flex items-center rounded-control border border-border-strong bg-surface-raised text-left text-fg shadow-raised hover:bg-surface-hover focus-ring';
+  if (compact)
+    return (
+      <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer" aria-label={`${L.store.top} ${L.store.name}`} className={cx(common, 'h-9 gap-2 px-2 text-sm font-medium sm:px-3')}>
+        <StoreLogo size={20} />
+        <span className="hidden sm:inline">{L.store.name}</span>
+      </a>
+    );
+  return (
+    <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer" aria-label={`${L.store.top} ${L.store.name}`} className={cx(common, 'h-14 gap-3 px-4')}>
+      <StoreLogo size={32} />
+      <span className="flex flex-col leading-tight">
+        <span className="text-xs text-fg-muted">{L.store.top}</span>
+        <span className="text-md font-semibold">{L.store.name}</span>
+      </span>
+    </a>
+  );
+}
+
+/**
+ * The introduction video. Before the app has loaded it is a link to YouTube; once it is running, a
+ * click plays it in place. Nothing of YouTube loads until then: the picture is ours (public/video-poster.webp).
+ * The iframe sends YouTube this site's origin as the referrer (the page itself sends none), which its player needs.
+ */
+function PromoVideo() {
+  const L = useT().landing;
+  const [playing, setPlaying] = useState(false);
+  return (
+    <div className="relative aspect-video overflow-hidden rounded-2xl border border-border bg-black shadow-overlay">
+      {playing ? (
+        <iframe
+          src={VIDEO_EMBED}
+          title={L.videoTitle}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          className="absolute inset-0 size-full"
+        />
+      ) : (
+        <a
+          href={VIDEO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={L.videoPlay}
+          onClick={(e) => {
+            e.preventDefault();
+            setPlaying(true);
+          }}
+          className="group absolute inset-0 block focus-ring"
+        >
+          <img src="/video-poster.webp" alt="" width={1280} height={720} loading="lazy" className="size-full object-cover" />
+          <span className="absolute inset-0 grid place-items-center bg-black/10 transition group-hover:bg-black/0">
+            <span className="grid size-20 place-items-center rounded-full bg-primary text-on-primary shadow-overlay transition-transform group-hover:scale-105">
+              <Play size={30} className="ml-1" fill="currentColor" />
+            </span>
+          </span>
+        </a>
+      )}
+    </div>
+  );
+}
 
 /*
  * This page is also rendered to plain HTML when the app is built (prerender.tsx) and is what a
@@ -145,6 +218,7 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
   const t = useT();
   const L = t.landing;
   const anchors = [
+    ['#video', L.nav.video],
     ['#features', L.nav.features],
     ['#how', L.nav.how],
     ['#extension', L.nav.extension],
@@ -189,6 +263,7 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
             ))}
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
+            <StoreBadge compact />
             <Preferences />
             <SignIn plain onLogin={onLogin} className="h-9 bg-primary px-3.5 text-sm text-on-primary hover:bg-primary-hover">
               {t.signIn}
@@ -220,6 +295,9 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
               </a>
             </div>
             {free}
+            <div className="mt-6 flex justify-center">
+              <StoreBadge />
+            </div>
 
             <div className="relative isolate mx-auto mt-12 max-w-5xl lg:mt-16">
               <div aria-hidden="true" className="absolute -inset-x-4 -inset-y-6 -z-10 rounded-[3rem] bg-accent/20 blur-3xl" />
@@ -229,6 +307,16 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
               <div aria-hidden="true" className="olk-drift absolute -right-10 -bottom-14 hidden w-56 overflow-hidden rounded-2xl border border-border shadow-overlay xl:block">
                 <Shot name="popup" alt="" sizes="224px" />
               </div>
+            </div>
+          </section>
+
+          <section id="video" className="scroll-mt-16 border-t border-border py-20 lg:py-24">
+            <div className="mx-auto max-w-4xl px-4 sm:px-6">
+              <h2 className={h2}>{L.videoTitle}</h2>
+              <div className="olk-reveal mt-10">
+                <PromoVideo />
+              </div>
+              <p className="mt-4 text-center text-sm text-fg-subtle">{L.videoNote}</p>
             </div>
           </section>
 
@@ -286,7 +374,7 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
                   rel="noopener noreferrer"
                   className="mt-8 inline-flex h-11 items-center gap-2 rounded-control border border-border-strong bg-surface-raised px-4 font-medium text-fg shadow-raised hover:bg-surface-hover focus-ring"
                 >
-                  <Puzzle size={17} /> {L.getExtension}
+                  <StoreLogo size={20} /> {L.getExtension}
                 </a>
               </div>
               <div className="olk-reveal relative isolate mx-auto w-full max-w-[22.5rem]">

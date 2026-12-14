@@ -5,7 +5,7 @@ import type { GuideText, TourText } from '../guide/content';
 import type { landingVi } from '../screens/landingContent';
 
 export const landingJa: typeof landingVi = {
-  nav: { features: '機能', how: '使い方', extension: '拡張機能', security: 'セキュリティ', free: '無料' },
+  nav: { video: '動画', features: '機能', how: '使い方', extension: '拡張機能', security: 'セキュリティ', free: '無料' },
   navLabel: 'このページのセクション',
   noScript: 'このページは JavaScript なしでも読めますが、サインインと保管庫を開くには JavaScript が必要です。パスワードはお使いのブラウザ内で復号されます。',
   metaTitle: '必要な鍵は、これが最後',
@@ -43,6 +43,10 @@ export const landingJa: typeof landingVi = {
   extLead: 'パソコン版の Chrome、Edge、Brave、その他の Chromium 系ブラウザに対応。サインイン欄に鍵アイコンが表示されます。クリックするか、ショートカットキーでログイン情報を選べます。',
   extPoints: ['ユーザー名、パスワード、2FAコード、カード、プロフィールを入力', '登録時やパスワード変更時に保存を提案', 'サイトのドメインに一致するログイン情報だけを提示', 'ページ上の 2FA 用 QR コードを、ページ全体または選んだ範囲から読み取り'],
   getExtension: 'Chrome ウェブストアで入手',
+  store: { top: '入手先', name: 'Chrome ウェブストア' },
+  videoTitle: '30 秒でわかる One Last Key',
+  videoPlay: 'One Last Key の紹介動画を再生',
+  videoNote: '動画はクリックすると YouTube から再生されます。',
   securityTitle: 'あなたの秘密を、私たちが決して見ないように作られています。',
   securityLead: '保管庫の中身はすべて、私たちのサーバーに届く前にあなたの鍵で暗号化されます。鍵があなたのデバイスから出ることはないため、万一こちら側で侵害が起きても、攻撃者が手にするのは暗号化されたデータであり、あなたのパスワードではありません。',
   facts: ['デバイス上で AES-256-GCM 暗号化', 'マスターパスワードから Argon2id で鍵を導出', 'サーバーが保持するのは暗号文のみ'],

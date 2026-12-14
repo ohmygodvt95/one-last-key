@@ -5,7 +5,7 @@ import type { GuideText, TourText } from '../guide/content';
 import type { landingVi } from '../screens/landingContent';
 
 export const landingZh: typeof landingVi = {
-  nav: { features: '功能', how: '工作原理', extension: '扩展程序', security: '安全', free: '免费' },
+  nav: { video: '视频', features: '功能', how: '工作原理', extension: '扩展程序', security: '安全', free: '免费' },
   navLabel: '本页各部分',
   noScript: '关闭 JavaScript 也能阅读本页，但登录和打开密码库需要它：密码是在你自己的浏览器中解密的。',
   metaTitle: '你需要的最后一把钥匙',
@@ -43,6 +43,10 @@ export const landingZh: typeof landingVi = {
   extLead: '适用于电脑上的 Chrome、Edge、Brave 及其他 Chromium 浏览器。登录字段中会出现钥匙图标；点击它或使用快捷键来选择登录信息。',
   extPoints: ['填写用户名、密码、2FA 验证码、银行卡和个人资料', '在你注册或更改密码时提示保存', '只提供与网站域名匹配的登录信息', '直接在页面上扫描 2FA 二维码，可扫描整个页面或你选择的区域'],
   getExtension: '前往 Chrome 应用商店安装',
+  store: { top: '获取于', name: 'Chrome 应用商店' },
+  videoTitle: '30 秒了解 One Last Key',
+  videoPlay: '播放 One Last Key 介绍视频',
+  videoNote: '点击后，视频将从 YouTube 播放。',
   securityTitle: '我们的设计让我们永远看不到你的秘密。',
   securityLead: '密码库中的所有内容在到达我们的服务器之前，都已用你的密钥加密。你的密钥从不离开你的设备，因此即使我们这边遭到入侵，攻击者得到的也只是加密数据，而不是你的密码。',
   facts: ['在你的设备上进行 AES-256-GCM 加密', '使用 Argon2id 从主密码派生密钥', '我们的服务器只保存密文'],

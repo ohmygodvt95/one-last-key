@@ -37,8 +37,9 @@
 			# origin: connect-src lets the app call its token endpoint, frame-src lets the hidden
 			# silent sign-in iframe start there. frame-ancestors 'self' lets that iframe come back
 			# to /silent on this site while blocking every other site from framing the vault.
+			# youtube-nocookie.com in frame-src: the landing page's video, loaded only when a visitor plays it.
 			# GTM_CSP (empty unless GTM_ID is set, see compose.yaml) lets in Google Tag Manager and Analytics.
-			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {$GTM_CSP}; style-src 'self' 'unsafe-inline'; img-src 'self' data: {$GTM_CSP}; connect-src 'self' {$SSO_ORIGIN} https://api.pwnedpasswords.com {$GTM_CSP}; frame-src 'self' {$SSO_ORIGIN}; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {$GTM_CSP}; style-src 'self' 'unsafe-inline'; img-src 'self' data: {$GTM_CSP}; connect-src 'self' {$SSO_ORIGIN} https://api.pwnedpasswords.com {$GTM_CSP}; frame-src 'self' {$SSO_ORIGIN} https://www.youtube-nocookie.com; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
 			Strict-Transport-Security "max-age=31536000"
 			X-Content-Type-Options nosniff
 			Referrer-Policy no-referrer

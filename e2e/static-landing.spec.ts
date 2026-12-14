@@ -54,7 +54,7 @@ const picturesLoaded = (page: Page) =>
   expect
     .poll(() =>
       page.evaluate(() =>
-        [...document.querySelectorAll<HTMLImageElement>('picture > img')]
+        [...document.querySelectorAll<HTMLImageElement>('img')]
           .filter((i) => {
             const r = i.getBoundingClientRect();
             return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
@@ -109,11 +109,13 @@ test('without JavaScript the landing page is complete: content, logo, links, met
     await expect(page.getByRole('link', { name: 'Điều khoản & quyền riêng tư' })).toHaveAttribute('href', '/privacy');
     await expect(page.getByRole('main').getByRole('button', { name: CTA }).first()).toBeVisible();
     // Nothing about source code, running it yourself or teams; every link stays on this site, but the
-    // extension's page on the Chrome Web Store, which opens in its own tab.
+    // extension's page on the Chrome Web Store and the video on YouTube, which open in their own tab.
     const body = html.slice(html.indexOf('<body'));
     expect(body).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|for teams|share access/i);
     const STORE = 'https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn';
-    for (const [, href] of body.matchAll(/<a [^>]*href="([^"]*)"/g)) if (href !== STORE) expect(href).toMatch(/^(#|\/)/);
+    const VIDEO = 'https://www.youtube.com/watch?v=60y-wdzLPcA';
+    for (const [, href] of body.matchAll(/<a [^>]*href="([^"]*)"/g)) if (href !== STORE && href !== VIDEO) expect(href).toMatch(/^(#|\/)/);
+    await expect(page.getByRole('link', { name: 'Phát video giới thiệu One Last Key' })).toHaveAttribute('href', VIDEO);
     await expect(page.getByRole('link', { name: 'Cài từ Chrome Web Store' }).first()).toHaveAttribute('href', STORE);
 
     // Screenshots: files of their own (not inlined), each with its size, in the colour scheme of the page.

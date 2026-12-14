@@ -10,3 +10,11 @@ export const EXTENSION_URL = 'https://chromewebstore.google.com/detail/one-last-
  * tab, which does not share this tab's session storage.
  */
 export const CONTACT_PATH = '/contact';
+
+/** The introduction video on YouTube: the page's link to it, opened in a new tab before the app has loaded. */
+export const VIDEO_URL = 'https://www.youtube.com/watch?v=60y-wdzLPcA';
+/**
+ * The same video, played in place once the app is running. youtube-nocookie.com: YouTube sets no
+ * cookies until it plays, and nothing of YouTube loads until the visitor clicks (deploy/Caddyfile lets it in frame-src).
+ */
+export const VIDEO_EMBED = 'https://www.youtube-nocookie.com/embed/60y-wdzLPcA?autoplay=1&rel=0';

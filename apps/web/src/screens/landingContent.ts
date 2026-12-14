@@ -7,7 +7,7 @@
 // The two slogans (`title`, `ctaTitle`) are also used inside the app (i18n.ts: sloganKey, sloganRemember).
 
 export const landingVi = {
-  nav: { features: 'Tính năng', how: 'Cách hoạt động', extension: 'Extension', security: 'Bảo mật', free: 'Miễn phí' },
+  nav: { video: 'Video', features: 'Tính năng', how: 'Cách hoạt động', extension: 'Extension', security: 'Bảo mật', free: 'Miễn phí' },
   navLabel: 'Các phần của trang',
   noScript: 'Trang này đọc được khi tắt JavaScript, nhưng để đăng nhập và mở kho bạn cần bật JavaScript: mật khẩu được giải mã ngay trong trình duyệt của bạn.',
   metaTitle: 'Chiếc chìa khóa cuối cùng bạn cần',
@@ -45,6 +45,10 @@ export const landingVi = {
   extLead: 'Cho Chrome, Edge, Brave và các trình duyệt nhân Chromium trên máy tính. Biểu tượng chìa khóa hiện trong ô đăng nhập; bấm vào, hoặc dùng phím tắt, để chọn tài khoản.',
   extPoints: ['Điền tên đăng nhập, mật khẩu, mã 2FA, thẻ và hồ sơ', 'Đề nghị lưu khi bạn đăng ký hoặc đổi mật khẩu', 'Chỉ gợi ý tài khoản khớp tên miền của trang', 'Quét mã QR 2FA ngay trên trang, cả trang hoặc vùng bạn chọn'],
   getExtension: 'Cài từ Chrome Web Store',
+  store: { top: 'Có trên', name: 'Chrome Web Store' },
+  videoTitle: 'Xem One Last Key trong 30 giây',
+  videoPlay: 'Phát video giới thiệu One Last Key',
+  videoNote: 'Video phát từ YouTube khi bạn bấm vào.',
   securityTitle: 'Được xây để chúng tôi không bao giờ thấy bí mật của bạn.',
   securityLead: 'Mọi thứ trong kho được mã hóa bằng chìa khóa của bạn trước khi tới máy chủ của chúng tôi. Chìa khóa không bao giờ rời thiết bị của bạn, nên nếu máy chủ bị xâm nhập, kẻ tấn công chỉ lấy được dữ liệu đã mã hóa, không phải mật khẩu của bạn.',
   facts: ['Mã hóa AES-256-GCM ngay trên thiết bị', 'Khóa tạo từ master password bằng Argon2id', 'Máy chủ chỉ giữ bản mã'],
@@ -84,7 +88,7 @@ export const landingVi = {
 };
 
 export const landingEn: typeof landingVi = {
-  nav: { features: 'Features', how: 'How it works', extension: 'Extension', security: 'Security', free: 'Free' },
+  nav: { video: 'Video', features: 'Features', how: 'How it works', extension: 'Extension', security: 'Security', free: 'Free' },
   navLabel: 'Sections of this page',
   noScript: 'You can read this page without JavaScript, but signing in and opening a vault need it: passwords are decrypted in your own browser.',
   metaTitle: 'The last key you’ll ever need',
@@ -122,6 +126,10 @@ export const landingEn: typeof landingVi = {
   extLead: 'For Chrome, Edge, Brave and other Chromium browsers on a computer. A key icon appears in sign-in fields; click it, or use the shortcut, to pick a login.',
   extPoints: ['Fills usernames, passwords, 2FA codes, cards and profiles', 'Offers to save when you sign up or change a password', 'Only offers logins that match the site’s domain', 'Scans 2FA QR codes right on the page, all of it or an area you pick'],
   getExtension: 'Get it on the Chrome Web Store',
+  store: { top: 'Available in the', name: 'Chrome Web Store' },
+  videoTitle: 'See One Last Key in 30 seconds',
+  videoPlay: 'Play the One Last Key introduction video',
+  videoNote: 'The video plays from YouTube once you click it.',
   securityTitle: 'Built so we never see your secrets.',
   securityLead: 'Everything in your vault is encrypted with your key before it reaches our servers. Your key never leaves your devices, so a breach on our side would give an attacker encrypted data, not your passwords.',
   facts: ['AES-256-GCM encryption on your device', 'Key derived from your master password with Argon2id', 'Our servers keep ciphertext only'],

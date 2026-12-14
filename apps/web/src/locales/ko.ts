@@ -5,7 +5,7 @@ import type { GuideText, TourText } from '../guide/content';
 import type { landingVi } from '../screens/landingContent';
 
 export const landingKo: typeof landingVi = {
-  nav: { features: '기능', how: '작동 방식', extension: '확장 프로그램', security: '보안', free: '무료' },
+  nav: { video: '동영상', features: '기능', how: '작동 방식', extension: '확장 프로그램', security: '보안', free: '무료' },
   navLabel: '이 페이지의 섹션',
   noScript: '이 페이지는 JavaScript 없이도 읽을 수 있지만, 로그인하고 보관함을 열려면 JavaScript가 필요합니다. 비밀번호는 사용자의 브라우저 안에서 복호화되기 때문입니다.',
   metaTitle: '마지막으로 필요한 단 하나의 열쇠',
@@ -43,6 +43,10 @@ export const landingKo: typeof landingVi = {
   extLead: '컴퓨터의 Chrome, Edge, Brave 및 기타 Chromium 브라우저용입니다. 로그인 입력란에 열쇠 아이콘이 나타납니다. 아이콘을 클릭하거나 단축키를 사용해 로그인 정보를 선택하세요.',
   extPoints: ['사용자 이름, 비밀번호, 2FA 코드, 카드, 프로필 입력', '가입하거나 비밀번호를 변경할 때 저장 제안', '사이트 도메인과 일치하는 로그인 정보만 제안', '페이지의 2FA QR 코드를 전체 또는 선택한 영역에서 바로 스캔'],
   getExtension: 'Chrome 웹 스토어에서 받기',
+  store: { top: '다운로드', name: 'Chrome 웹 스토어' },
+  videoTitle: '30초 만에 보는 One Last Key',
+  videoPlay: 'One Last Key 소개 동영상 재생',
+  videoNote: '동영상은 클릭하면 YouTube에서 재생됩니다.',
   securityTitle: '저희가 사용자의 비밀을 절대 볼 수 없도록 만들었습니다.',
   securityLead: '보관함의 모든 내용은 저희 서버에 도달하기 전에 사용자의 열쇠로 암호화됩니다. 열쇠는 사용자의 기기를 떠나지 않으므로, 저희 쪽에서 침해가 발생하더라도 공격자가 얻는 것은 비밀번호가 아니라 암호화된 데이터입니다.',
   facts: ['기기에서 AES-256-GCM 암호화', 'Argon2id로 마스터 비밀번호에서 키 생성', '저희 서버에는 암호문만 저장'],

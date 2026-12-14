@@ -5,7 +5,7 @@ import type { GuideText, TourText } from '../guide/content';
 import type { landingVi } from '../screens/landingContent';
 
 export const landingEs: typeof landingVi = {
-  nav: { features: 'Funciones', how: 'Cómo funciona', extension: 'Extensión', security: 'Seguridad', free: 'Gratis' },
+  nav: { video: 'Video', features: 'Funciones', how: 'Cómo funciona', extension: 'Extensión', security: 'Seguridad', free: 'Gratis' },
   navLabel: 'Secciones de esta página',
   noScript: 'Puedes leer esta página sin JavaScript, pero para iniciar sesión y abrir una caja fuerte lo necesitas: las contraseñas se descifran en tu propio navegador.',
   metaTitle: 'La última llave que necesitarás',
@@ -43,6 +43,10 @@ export const landingEs: typeof landingVi = {
   extLead: 'Para Chrome, Edge, Brave y otros navegadores Chromium en el escritorio. En los campos de inicio de sesión aparece un icono de llave; haz clic en él, o usa el atajo, para elegir una credencial.',
   extPoints: ['Rellena nombres de usuario, contraseñas, códigos 2FA, tarjetas y perfiles', 'Ofrece guardar cuando te registras o cambias una contraseña', 'Solo ofrece credenciales que coinciden con el dominio del sitio', 'Escanea códigos QR de 2FA en la propia página, entera o en la zona que elijas'],
   getExtension: 'Consíguela en Chrome Web Store',
+  store: { top: 'Disponible en', name: 'Chrome Web Store' },
+  videoTitle: 'Mira One Last Key en 30 segundos',
+  videoPlay: 'Reproducir el vídeo de presentación de One Last Key',
+  videoNote: 'El vídeo se reproduce desde YouTube cuando haces clic.',
   securityTitle: 'Diseñado para que nunca veamos tus secretos.',
   securityLead: 'Todo lo que hay en tu caja fuerte se cifra con tu clave antes de llegar a nuestros servidores. Tu clave nunca sale de tus dispositivos, así que una brecha en nuestro lado le daría a un atacante datos cifrados, no tus contraseñas.',
   facts: ['Cifrado AES-256-GCM en tu dispositivo', 'Clave derivada de tu contraseña maestra con Argon2id', 'Nuestros servidores solo guardan texto cifrado'],

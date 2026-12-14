@@ -4,7 +4,7 @@ import { TooltipProvider } from '@my-password/ui';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { setRenderLang } from '../i18n';
-import { EXTENSION_URL } from '../links';
+import { EXTENSION_URL, VIDEO_EMBED, VIDEO_URL } from '../links';
 import { Landing } from './Landing';
 import { Privacy } from './Privacy';
 import { landingEn, landingVi } from './landingContent';
@@ -60,6 +60,32 @@ describe('Landing', () => {
     expect(ext.getAttribute('target')).toBe('_blank');
     expect(ext.getAttribute('rel')).toBe('noopener noreferrer');
     expect(screen.queryByText(/chrome:\/\/extensions|Load unpacked/)).toBeNull();
+    // "Available in the Chrome Web Store" in the header and under the hero, with the store's logo.
+    const badges = screen.getAllByRole('link', { name: 'Có trên Chrome Web Store' });
+    expect(badges).toHaveLength(2);
+    for (const b of badges) {
+      expect(b.getAttribute('href')).toBe(EXTENSION_URL);
+      expect(b.querySelector('img')!.getAttribute('src')).toBe('/chrome-web-store.svg');
+    }
+    expect(document.querySelector('header')!.contains(badges[0]!)).toBe(true);
+  });
+
+  it('plays the video in place, and loads nothing of YouTube until then', () => {
+    wrap(<Landing onLogin={() => {}} />);
+    expect(screen.getByRole('link', { name: 'Video' }).getAttribute('href')).toBe('#video');
+    expect(document.querySelector('#video h2')?.textContent).toBe('Xem One Last Key trong 30 giây');
+    expect(document.querySelector('iframe')).toBeNull();
+    const play = screen.getByRole('link', { name: 'Phát video giới thiệu One Last Key' });
+    // Before the app has loaded, the same link opens the video on YouTube.
+    expect(play.getAttribute('href')).toBe(VIDEO_URL);
+    expect(play.querySelector('img')!.getAttribute('src')).toBe('/video-poster.webp');
+    fireEvent.click(play);
+    const frame = document.querySelector('iframe')!;
+    expect(frame.getAttribute('src')).toBe(VIDEO_EMBED);
+    expect(frame.getAttribute('src')).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    // The page sends no referrer; YouTube's player needs one.
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+    expect(screen.queryByRole('link', { name: 'Phát video giới thiệu One Last Key' })).toBeNull();
   });
 
   it('does not promise Google sign-in on a server without it, and nothing changes size', () => {
@@ -91,12 +117,14 @@ describe('Landing', () => {
   it.each(['vi', 'en'] as const)('the ready-made HTML (%s) claims nothing the product does not do', (lang) => {
     const html = staticHtml(lang);
     // Not open source, not self-hosted, no link to the repository or to anything outside this site,
-    // but the extension's page on the Chrome Web Store.
+    // but the extension's page on the Chrome Web Store and the video on YouTube.
     expect(html).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|docker|curl /i);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!);
     expect(hrefs.length).toBeGreaterThan(5);
-    for (const href of hrefs.filter((h) => h !== EXTENSION_URL)) expect(href).toMatch(/^(#|\/)/);
+    for (const href of hrefs.filter((h) => h !== EXTENSION_URL && h !== VIDEO_URL)) expect(href).toMatch(/^(#|\/)/);
     expect(hrefs).toContain(EXTENSION_URL);
+    expect(hrefs).toContain(VIDEO_URL);
+    expect(html).not.toContain('<iframe');
     // No sharing between people, no mobile app, no autofill outside the browser, no unlimited storage.
     expect(html).not.toMatch(/for teams|your team|share access|cho nhóm|chia sẻ quyền/i);
     expect(html).not.toMatch(/site and app|every device|mọi thiết bị bạn dùng|unlimited|không giới hạn|forever|mãi mãi|trọn đời/i);
