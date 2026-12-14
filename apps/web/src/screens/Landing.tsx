@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Check, ChevronDown, CreditCard, Download, Infinity as InfinityIcon, KeyRound, Lock, LogIn, MousePointerClick, ShieldCheck, Timer, TriangleAlert } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, CreditCard, Infinity as InfinityIcon, KeyRound, Lock, LogIn, MousePointerClick, Puzzle, ShieldCheck, Timer, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SIGNIN_PATH } from '../boot/hint';
 import { Preferences } from '../components/Preferences';
@@ -137,7 +137,7 @@ const primary = 'h-12 bg-primary px-6 text-md text-on-primary shadow-raised hove
 /** The width a screenshot is laid out at when it shares a row with text. */
 const HALF = '(min-width: 1024px) 544px, calc(100vw - 2rem)';
 
-const BENEFIT_ICONS = [KeyRound, MousePointerClick, ShieldCheck, Timer];
+const BENEFIT_ICONS = [KeyRound, MousePointerClick, Puzzle, ShieldCheck, Timer];
 const FREE_ICONS = [CreditCard, LogIn, InfinityIcon];
 
 /** `googleLogin` is null until the server's configuration is known (always, in the static HTML). */
@@ -282,21 +282,12 @@ export function Landing({ googleLogin = null, onLogin }: { googleLogin?: boolean
                 </ul>
                 <a
                   href={EXTENSION_URL}
-                  download
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="mt-8 inline-flex h-11 items-center gap-2 rounded-control border border-border-strong bg-surface-raised px-4 font-medium text-fg shadow-raised hover:bg-surface-hover focus-ring"
                 >
-                  <Download size={17} /> {L.getExtension}
+                  <Puzzle size={17} /> {L.getExtension}
                 </a>
-                <details className="group mt-4 text-sm text-fg-muted">
-                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-accent-text focus-ring [&::-webkit-details-marker]:hidden">
-                    {L.installTitle} <ChevronDown size={15} className="transition-transform group-open:rotate-180" />
-                  </summary>
-                  <ol className="mt-3 list-decimal space-y-1.5 pl-5 leading-relaxed">
-                    {L.installSteps.map((s) => (
-                      <li key={s}>{s}</li>
-                    ))}
-                  </ol>
-                </details>
               </div>
               <div className="olk-reveal relative isolate mx-auto w-full max-w-[22.5rem]">
                 <div aria-hidden="true" className="absolute -inset-8 -z-10 rounded-[3rem] bg-accent/15 blur-3xl" />

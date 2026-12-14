@@ -4,6 +4,7 @@ import { TooltipProvider } from '@my-password/ui';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { setRenderLang } from '../i18n';
+import { EXTENSION_URL } from '../links';
 import { Landing } from './Landing';
 import { Privacy } from './Privacy';
 import { landingEn, landingVi } from './landingContent';
@@ -53,8 +54,12 @@ describe('Landing', () => {
     expect(contact.getAttribute('href')).toBe('/contact');
     expect(contact.getAttribute('target')).toBe('_blank');
     expect(contact.getAttribute('rel')).toBe('noopener noreferrer');
-    // The extension is a file this site serves.
-    expect(screen.getByRole('link', { name: 'Tải extension' }).getAttribute('href')).toBe('/downloads/one-last-key-extension.zip');
+    // The extension comes from the Chrome Web Store, in its own tab; no zip to unpack, so no steps for it.
+    const ext = screen.getByRole('link', { name: 'Cài từ Chrome Web Store' });
+    expect(ext.getAttribute('href')).toBe('https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn');
+    expect(ext.getAttribute('target')).toBe('_blank');
+    expect(ext.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(screen.queryByText(/chrome:\/\/extensions|Load unpacked/)).toBeNull();
   });
 
   it('does not promise Google sign-in on a server without it, and nothing changes size', () => {
@@ -85,11 +90,13 @@ describe('Landing', () => {
 
   it.each(['vi', 'en'] as const)('the ready-made HTML (%s) claims nothing the product does not do', (lang) => {
     const html = staticHtml(lang);
-    // Not open source, not self-hosted, no link to the repository or to anything outside this site.
+    // Not open source, not self-hosted, no link to the repository or to anything outside this site,
+    // but the extension's page on the Chrome Web Store.
     expect(html).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|docker|curl /i);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!);
     expect(hrefs.length).toBeGreaterThan(5);
-    for (const href of hrefs) expect(href).toMatch(/^(#|\/)/);
+    for (const href of hrefs.filter((h) => h !== EXTENSION_URL)) expect(href).toMatch(/^(#|\/)/);
+    expect(hrefs).toContain(EXTENSION_URL);
     // No sharing between people, no mobile app, no autofill outside the browser, no unlimited storage.
     expect(html).not.toMatch(/for teams|your team|share access|cho nhóm|chia sẻ quyền/i);
     expect(html).not.toMatch(/site and app|every device|mọi thiết bị bạn dùng|unlimited|không giới hạn|forever|mãi mãi|trọn đời/i);

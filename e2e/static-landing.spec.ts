@@ -108,10 +108,13 @@ test('without JavaScript the landing page is complete: content, logo, links, met
     await expect(page.getByText(/cần bật JavaScript/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Điều khoản & quyền riêng tư' })).toHaveAttribute('href', '/privacy');
     await expect(page.getByRole('main').getByRole('button', { name: CTA }).first()).toBeVisible();
-    // Nothing about source code, running it yourself or teams; every link stays on this site.
+    // Nothing about source code, running it yourself or teams; every link stays on this site, but the
+    // extension's page on the Chrome Web Store, which opens in its own tab.
     const body = html.slice(html.indexOf('<body'));
     expect(body).not.toMatch(/github|open.?source|mã nguồn|self.?host|tự host|for teams|share access/i);
-    for (const [, href] of body.matchAll(/<a [^>]*href="([^"]*)"/g)) expect(href).toMatch(/^(#|\/)/);
+    const STORE = 'https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn';
+    for (const [, href] of body.matchAll(/<a [^>]*href="([^"]*)"/g)) if (href !== STORE) expect(href).toMatch(/^(#|\/)/);
+    await expect(page.getByRole('link', { name: 'Cài từ Chrome Web Store' }).first()).toHaveAttribute('href', STORE);
 
     // Screenshots: files of their own (not inlined), each with its size, in the colour scheme of the page.
     expect(body).not.toContain('src="data:image');

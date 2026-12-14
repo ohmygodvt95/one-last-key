@@ -42,13 +42,7 @@ export const landingEs: typeof landingVi = {
   extTitle: 'La extensión lo rellena, dentro del propio campo',
   extLead: 'Para Chrome, Edge, Brave y otros navegadores Chromium en el escritorio. En los campos de inicio de sesión aparece un icono de llave; haz clic en él, o usa el atajo, para elegir una credencial.',
   extPoints: ['Rellena nombres de usuario, contraseñas, códigos 2FA, tarjetas y perfiles', 'Ofrece guardar cuando te registras o cambias una contraseña', 'Solo ofrece credenciales que coinciden con el dominio del sitio', 'Escanea códigos QR de 2FA en la propia página, entera o en la zona que elijas'],
-  getExtension: 'Descargar la extensión',
-  installTitle: 'Cómo instalarla',
-  installSteps: [
-    'Descarga el archivo zip y descomprímelo.',
-    'Abre chrome://extensions, activa Developer mode (Modo de desarrollador), elige Load unpacked (Cargar descomprimida) y selecciona la carpeta descomprimida.',
-    'Haz clic en el icono de One Last Key, inicia sesión y desbloquea.',
-  ],
+  getExtension: 'Consíguela en Chrome Web Store',
   securityTitle: 'Diseñado para que nunca veamos tus secretos.',
   securityLead: 'Todo lo que hay en tu caja fuerte se cifra con tu clave antes de llegar a nuestros servidores. Tu clave nunca sale de tus dispositivos, así que una brecha en nuestro lado le daría a un atacante datos cifrados, no tus contraseñas.',
   facts: ['Cifrado AES-256-GCM en tu dispositivo', 'Clave derivada de tu contraseña maestra con Argon2id', 'Nuestros servidores solo guardan texto cifrado'],
@@ -415,8 +409,7 @@ export const guideEs: GuideText = {
         {
           title: 'Instalar e iniciar sesión',
           steps: [
-            'Presiona “Obtener la extensión” más abajo para descargar el archivo zip más reciente y descomprímelo.',
-            'Abre chrome://extensions, activa Developer mode (Modo de desarrollador), elige Load unpacked (Cargar descomprimida) y selecciona la carpeta descomprimida.',
+            'Presiona “Obtener la extensión” más abajo para abrir One Last Key en Chrome Web Store y luego presiona “Añadir a Chrome”.',
             'Presiona el icono de One Last Key en la barra de herramientas, inicia sesión y escribe tu contraseña maestra para desbloquear.',
           ],
           note: 'Antes hay que crear la caja fuerte en la caja fuerte web.',

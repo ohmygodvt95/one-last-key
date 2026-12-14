@@ -1,8 +1,8 @@
 /**
- * The extension as a zip file, served by this site itself (apps/web/Dockerfile builds it into the
- * image). It is installed by hand: unpack, then "Load unpacked" at chrome://extensions.
+ * The extension on the Chrome Web Store (Edge, Brave and other Chromium browsers install from it too).
+ * Always opened in a new tab.
  */
-export const EXTENSION_URL = '/downloads/one-last-key-extension.zip';
+export const EXTENSION_URL = 'https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn';
 
 /**
  * The contact form (HubSpot). A static page of its own (public/contact.html) with its own CSP

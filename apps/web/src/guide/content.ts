@@ -388,8 +388,7 @@ export const guideVi: GuideText = {
         {
           title: 'Cài đặt và đăng nhập',
           steps: [
-            'Bấm “Cài extension” bên dưới để tải file zip mới nhất, rồi giải nén.',
-            'Mở chrome://extensions, bật Developer mode, chọn Load unpacked và trỏ tới thư mục vừa giải nén.',
+            'Bấm “Cài extension” bên dưới để mở One Last Key trên Chrome Web Store, rồi bấm “Thêm vào Chrome”.',
             'Bấm biểu tượng One Last Key trên thanh công cụ, đăng nhập, rồi nhập master password để mở khóa.',
           ],
           note: 'Kho phải được tạo trong web vault trước.',
@@ -823,8 +822,7 @@ export const guideEn: GuideText = {
         {
           title: 'Installing and signing in',
           steps: [
-            'Press “Get the extension” below to download the latest zip file, and unpack it.',
-            'Open chrome://extensions, turn on Developer mode, choose Load unpacked and point it at the unpacked folder.',
+            'Press “Get the extension” below to open One Last Key on the Chrome Web Store, then press “Add to Chrome”.',
             'Press the One Last Key icon in the toolbar, sign in, then type your master password to unlock.',
           ],
           note: 'The vault has to be created in the web vault first.',

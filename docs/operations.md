@@ -241,9 +241,9 @@ Ghi chú:
 
 ## Extension trình duyệt
 
-Trang web tự phát file extension: image web (`apps/web/Dockerfile`) build extension và đặt ở `https://<tên miền>/downloads/one-last-key-extension.zip`. Trang chủ, màn hình kho trống và Hướng dẫn sử dụng đều trỏ tới file này, nên người dùng không cần truy cập GitHub. Mỗi lần build lại image web là file được cập nhật theo.
+Người dùng cài extension từ Chrome Web Store: https://chromewebstore.google.com/detail/one-last-key/mempjfbmfkmmclhkkimildfjnliingbn (Edge, Brave và các trình duyệt Chromium khác cũng cài được từ đây). Trang chủ, màn hình kho trống và Hướng dẫn sử dụng đều trỏ tới trang này (`EXTENSION_URL` trong `apps/web/src/links.ts`); trang web không còn tự phát file zip. Bản mới lên store bằng file `*-store.zip` (tạo bởi `apps/extension/scripts/store-zip.sh`, bỏ trường `key` của manifest), tải lên ở Chrome Web Store Developer Dashboard.
 
-Mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-extension-vX.Y.Z.zip`. Ngoài ra, mỗi lần `main` có thay đổi liên quan tới extension, GitHub Actions (`.github/workflows/extension.yml`) tự build và cập nhật bản phát hành thử `extension-edge` với file `one-last-key-extension-edge.zip` (bản mới nhất, chưa gắn phiên bản); pull request thì có file zip trong mục *Artifacts* của lần chạy.
+Để cài tay (thử bản chưa lên store hoặc dùng máy chủ riêng): mỗi bản phát hành trên GitHub (tab *Releases*) có file `one-last-key-extension-vX.Y.Z.zip`. Ngoài ra, mỗi lần `main` có thay đổi liên quan tới extension, GitHub Actions (`.github/workflows/extension.yml`) tự build và cập nhật bản phát hành thử `extension-edge` với file `one-last-key-extension-edge.zip` (bản mới nhất, chưa gắn phiên bản); pull request thì có file zip trong mục *Artifacts* của lần chạy.
 
 1. Giải nén file.
 2. Mở `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`), bật *Developer mode*, chọn *Load unpacked* rồi trỏ tới thư mục vừa giải nén.

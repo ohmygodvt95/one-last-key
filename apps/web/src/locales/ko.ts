@@ -42,13 +42,7 @@ export const landingKo: typeof landingVi = {
   extTitle: '확장 프로그램이 입력란 안에서 바로 입력해 줍니다',
   extLead: '컴퓨터의 Chrome, Edge, Brave 및 기타 Chromium 브라우저용입니다. 로그인 입력란에 열쇠 아이콘이 나타납니다. 아이콘을 클릭하거나 단축키를 사용해 로그인 정보를 선택하세요.',
   extPoints: ['사용자 이름, 비밀번호, 2FA 코드, 카드, 프로필 입력', '가입하거나 비밀번호를 변경할 때 저장 제안', '사이트 도메인과 일치하는 로그인 정보만 제안', '페이지의 2FA QR 코드를 전체 또는 선택한 영역에서 바로 스캔'],
-  getExtension: '확장 프로그램 다운로드',
-  installTitle: '설치 방법',
-  installSteps: [
-    'zip 파일을 다운로드하고 압축을 풉니다.',
-    'chrome://extensions를 열고 Developer mode(개발자 모드)를 켠 다음, Load unpacked(압축해제된 확장 프로그램을 로드합니다)를 선택하고 압축을 푼 폴더를 지정합니다.',
-    'One Last Key 아이콘을 클릭하고 로그인한 다음 잠금을 해제합니다.',
-  ],
+  getExtension: 'Chrome 웹 스토어에서 받기',
   securityTitle: '저희가 사용자의 비밀을 절대 볼 수 없도록 만들었습니다.',
   securityLead: '보관함의 모든 내용은 저희 서버에 도달하기 전에 사용자의 열쇠로 암호화됩니다. 열쇠는 사용자의 기기를 떠나지 않으므로, 저희 쪽에서 침해가 발생하더라도 공격자가 얻는 것은 비밀번호가 아니라 암호화된 데이터입니다.',
   facts: ['기기에서 AES-256-GCM 암호화', 'Argon2id로 마스터 비밀번호에서 키 생성', '저희 서버에는 암호문만 저장'],
@@ -415,8 +409,7 @@ export const guideKo: GuideText = {
         {
           title: '설치 및 로그인',
           steps: [
-            '아래의 “확장 프로그램 받기”를 눌러 최신 zip 파일을 다운로드하고 압축을 풉니다.',
-            'chrome://extensions를 열고 Developer mode(개발자 모드)를 켠 다음, Load unpacked(압축해제된 확장 프로그램을 로드합니다)를 선택하고 압축을 푼 폴더를 지정합니다.',
+            '아래의 “확장 프로그램 받기”를 눌러 Chrome 웹 스토어에서 One Last Key를 열고 “Chrome에 추가”를 누릅니다.',
             '도구 모음의 One Last Key 아이콘을 누르고 로그인한 다음, 마스터 비밀번호를 입력해 잠금을 해제합니다.',
           ],
           note: '보관함은 먼저 웹 보관함에서 만들어야 합니다.',

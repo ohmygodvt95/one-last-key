@@ -148,7 +148,7 @@ Lệnh này xóa dữ liệu của app trong database dev, tạo kho mẫu, ch�
 
 Nội dung trang chủ nằm trong `landingContent.ts` (tiếng Việt và tiếng Anh); các ngôn ngữ khác (tiếng Nhật, Hàn, Tây Ban Nha, Trung giản thể) nằm trong `apps/web/src/locales/`, cùng với bản dịch giao diện và hướng dẫn. Danh sách ngôn ngữ ở `apps/web/src/langs.ts`; người chưa chọn ngôn ngữ thấy ngôn ngữ của trình duyệt nếu app có, còn lại là tiếng Việt. Extension có bản dịch tương ứng trong `apps/extension/src/locales/` và `public/_locales/`, và theo ngôn ngữ của trình duyệt. Trang chỉ được nói những gì sản phẩm làm được: tự điền chỉ có trong extension cho trình duyệt Chromium trên máy tính, chưa có chia sẻ theo nhóm hay ứng dụng di động, mỗi tài khoản có giới hạn số mục (`MAX_ITEMS_PER_USER`). Chuyển động trên trang gắn với vị trí cuộn hoặc con trỏ (`apps/web/src/index.css`), không chạy lúc trang được dựng, để không lặp lại khi app thay thế HTML tĩnh.
 
-Nút "Tải extension" trỏ tới `/downloads/one-last-key-extension.zip`: file này được build và đóng gói sẵn trong image web (`apps/web/Dockerfile`), không có trên dev server.
+Nút cài extension (trang chủ, màn hình kho trống, Hướng dẫn sử dụng) trỏ tới trang của extension trên Chrome Web Store (`EXTENSION_URL` trong `apps/web/src/links.ts`).
 
 ## Triển khai production
 

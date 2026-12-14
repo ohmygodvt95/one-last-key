@@ -42,13 +42,7 @@ export const landingZh: typeof landingVi = {
   extTitle: '扩展程序直接在字段中为你填写',
   extLead: '适用于电脑上的 Chrome、Edge、Brave 及其他 Chromium 浏览器。登录字段中会出现钥匙图标；点击它或使用快捷键来选择登录信息。',
   extPoints: ['填写用户名、密码、2FA 验证码、银行卡和个人资料', '在你注册或更改密码时提示保存', '只提供与网站域名匹配的登录信息', '直接在页面上扫描 2FA 二维码，可扫描整个页面或你选择的区域'],
-  getExtension: '下载扩展程序',
-  installTitle: '如何安装',
-  installSteps: [
-    '下载 zip 文件并解压。',
-    '打开 chrome://extensions，开启 Developer mode（开发者模式），选择 Load unpacked（加载已解压的扩展程序），然后指向解压后的文件夹。',
-    '点击 One Last Key 图标，登录并解锁。',
-  ],
+  getExtension: '前往 Chrome 应用商店安装',
   securityTitle: '我们的设计让我们永远看不到你的秘密。',
   securityLead: '密码库中的所有内容在到达我们的服务器之前，都已用你的密钥加密。你的密钥从不离开你的设备，因此即使我们这边遭到入侵，攻击者得到的也只是加密数据，而不是你的密码。',
   facts: ['在你的设备上进行 AES-256-GCM 加密', '使用 Argon2id 从主密码派生密钥', '我们的服务器只保存密文'],
@@ -415,8 +409,7 @@ export const guideZh: GuideText = {
         {
           title: '安装和登录',
           steps: [
-            '点击下方的“获取扩展程序”下载最新的 zip 文件，并将其解压。',
-            '打开 chrome://extensions，开启 Developer mode（开发者模式），选择 Load unpacked（加载已解压的扩展程序），然后指向解压后的文件夹。',
+            '点击下方的“获取扩展程序”，在 Chrome 应用商店中打开 One Last Key，然后点击“添加至 Chrome”。',
             '点击工具栏中的 One Last Key 图标，登录，然后输入主密码解锁。',
           ],
           note: '必须先在网页版密码库中创建密码库。',
